@@ -4,6 +4,11 @@ import type { SavedTopicTest, TopicEntry } from "./types";
 export const DAILY_TOPIC_TEST_LIMIT = 3;
 export const EXAM_PASS_PERCENT = 90;
 
+export function formatDuration(durationMs: number): string {
+  const totalSeconds = Math.max(0, Math.floor(durationMs / 1000));
+  return `${String(Math.floor(totalSeconds / 60)).padStart(2, "0")}:${String(totalSeconds % 60).padStart(2, "0")}`;
+}
+
 export function shuffle<T>(items: T[]): T[] {
   const shuffled = [...items];
   for (let index = shuffled.length - 1; index > 0; index -= 1) {

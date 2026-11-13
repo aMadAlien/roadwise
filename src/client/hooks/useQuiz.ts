@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type Dispatch, type SetStateAction } from "react";
 import { EXAM_PASS_PERCENT } from "../quiz";
 import { ANSWER_MODE_KEY, CURRENT_TEST_KEY, HISTORY_KEY, getAnswerMode, readStorage, writeStorage } from "../storage";
-import type { AnswerMode, HistoryEntry, Question, RandomCategory, SavedTopicTest, TestMode, TopicEntry, TicketProgress, View } from "../types";
+import type { AnswerMode, HistoryEntry, Question, RandomCategory, SavedTopicTest, TestMode, TestResult, TopicEntry, TicketProgress, View } from "../types";
 import type { useReviewQuestions } from "./useReviewQuestions";
 import type { useTopicTests } from "./useTopicTests";
 
@@ -27,7 +27,7 @@ export function useQuiz({
   const [randomCategory, setRandomCategory] = useState<RandomCategory | null>(null);
   const [questions, setQuestions] = useState<Question[]>([]);
   const [currentIndex, setCurrentIndex] = useState(0);
-  const [result, setResult] = useState<{ correct: number; total: number; passed: boolean; durationMs: number | null } | null>(null);
+  const [result, setResult] = useState<TestResult | null>(null);
   const [answerMode, setAnswerMode] = useState(getAnswerMode);
   const [interruptedTest, setInterruptedTest] = useState<SavedTopicTest | null>(null);
   const [pendingTopic, setPendingTopic] = useState<TopicEntry | null>(null);

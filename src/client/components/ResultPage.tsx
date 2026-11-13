@@ -1,10 +1,9 @@
 import type { Dispatch, SetStateAction } from "react";
-import type { useQuiz } from "../hooks/useQuiz";
-import type { Question, TestMode, TopicEntry, View } from "../types";
+import type { Question, TestMode, TestResult, TopicEntry, View } from "../types";
 import { QuestionImage } from "./QuestionImage";
 
 interface Props {
-  result: NonNullable<ReturnType<typeof useQuiz>["result"]>;
+  result: TestResult;
   selectedMode: TestMode;
   missedQuestions: Question[];
   selectedTopic: TopicEntry | null;

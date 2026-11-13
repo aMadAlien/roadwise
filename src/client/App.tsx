@@ -21,8 +21,11 @@ import { CategoryPickerModal, ExamFailedModal, ResumeTestModal, TicketsIntroModa
 import { BugReportThanksModal, RatingModal, ReportQuestionModal } from "./components/FeedbackModals";
 import { ErrorNotice, LoadingNotice, VisitorThanksNotice } from "./components/Notices";
 import { ClearSavedModal } from "./components/ClearSavedModal";
-import { isSavedTopicTest, isTopicAvailable, shuffle } from "./quiz";
+import { formatDuration, isSavedTopicTest, isTopicAvailable, shuffle } from "./quiz";
 import { reportClientError } from "./services/clientError";
+import { sendFeedback, sendQuestionReport } from "./services/feedback";
+import { loadRandomQuestions } from "./services/randomQuestions";
+import { shareResult } from "./services/shareResult";
 import { hasReachedTopicTestLimit } from "./services/topicTests";
 import { CURRENT_TEST_KEY, readStorage } from "./storage";
 import type { Question, RandomCategory, TopicEntry, View } from "./types";
@@ -231,101 +234,12 @@ function App() {
     localStorage.setItem("roadwise-timer-hidden", nextHidden ? "1" : "0");
   }
 
-  function formatDuration(durationMs: number) {
-    const totalSeconds = Math.max(0, Math.floor(durationMs / 1000));
-    return `${String(Math.floor(totalSeconds / 60)).padStart(2, "0")}:${String(totalSeconds % 60).padStart(2, "0")}`;
-  }
-
-  function resultShareModeLabel() {
-    if (selectedMode === "ticket") return `Білет ${selectedTicket}`;
-    if (selectedMode === "random") return "Випадковий іспит";
-    if (selectedMode === "topic") return "Тренування за темою";
-    if (selectedMode === "mistakes") return "Мої помилки";
-    return "Збережені питання";
-  }
-
-  async function createResultShareCard() {
-    if (!result) throw new Error("Немає результату для поширення.");
-    const canvas = document.createElement("canvas");
-    canvas.width = 1200;
-    canvas.height = 630;
-    const context = canvas.getContext("2d");
-    if (!context) throw new Error("Не вдалося створити картку результату.");
-    context.fillStyle = "#f4f8f7";
-    context.fillRect(0, 0, canvas.width, canvas.height);
-    context.fillStyle = "#17231f";
-    context.fillRect(0, 0, canvas.width, 150);
-    context.fillStyle = "#fff";
-    context.font = "700 34px Arsenal, sans-serif";
-    context.fillText("ROADWISE", 72, 94);
-    context.fillStyle = "#deeff5";
-    context.font = "600 20px DM Sans, sans-serif";
-    context.fillText("МОЇ РЕЗУЛЬТАТИ ПДР", 870, 91);
-    context.fillStyle = result.passed ? "#449e48" : "#ff805b";
-    context.font = "700 150px Arsenal, sans-serif";
-    context.fillText(`${Math.round(result.correct / result.total * 100)}%`, 72, 358);
-    context.fillStyle = "#17231f";
-    context.font = "700 34px Arsenal, sans-serif";
-    context.fillText(result.passed ? "Іспит складено" : "Є до чого прагнути", 78, 422);
-    context.fillStyle = "#718078";
-    context.font = "500 24px DM Sans, sans-serif";
-    context.fillText(`Правильних відповідей: ${result.correct} із ${result.total}`, 80, 480);
-    context.fillText(resultShareModeLabel(), 80, 524);
-    if (result.durationMs !== null) context.fillText(`Час: ${formatDuration(result.durationMs)}`, 80, 568);
-    context.fillStyle = "#449e48";
-    context.fillRect(850, 205, 270, 270);
-    context.fillStyle = "#fff";
-    context.textAlign = "center";
-    context.font = "700 52px Arsenal, sans-serif";
-    context.fillText(`${result.correct}/${result.total}`, 985, 330);
-    context.font = "500 22px DM Sans, sans-serif";
-    context.fillText("правильних", 985, 378);
-    context.textAlign = "left";
-    context.fillStyle = "#718078";
-    context.font = "500 18px DM Sans, sans-serif";
-    context.fillText(window.location.host, 80, 606);
-    return new Promise<Blob>((resolve, reject) => {
-      canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error("Не вдалося зберегти картку результату.")), "image/png");
-    });
-  }
-
   async function shareTestResult() {
     if (!result || shareSending) return;
     setShareSending(true);
     setShareStatus("Готуємо картку…");
-    const url = new URL(window.location.pathname, window.location.origin).href;
-    const modeLabel = resultShareModeLabel().toLowerCase();
-    const caption = `Мій результат: ${result.correct} з ${result.total} правильних у форматі «${modeLabel}» (${Math.round(result.correct / result.total * 100)}%).`;
     try {
-      const blob = await createResultShareCard();
-      const file = typeof File === "undefined" ? null : new File([blob], "roadwise-result.png", { type: "image/png" });
-      let canShareFile = false;
-      if (file && navigator.canShare) {
-        try {
-          canShareFile = navigator.canShare({ files: [file] });
-        } catch {
-          canShareFile = false;
-        }
-      }
-      if (navigator.share) {
-        await navigator.share({ title: "Мій результат Roadwise", text: caption, url, ...(canShareFile && file ? { files: [file] } : {}) });
-        setShareStatus("Результатом поділилися.");
-      } else {
-        const downloadUrl = URL.createObjectURL(blob);
-        const link = document.createElement("a");
-        link.href = downloadUrl;
-        link.download = "roadwise-result.png";
-        link.click();
-        window.setTimeout(() => URL.revokeObjectURL(downloadUrl), 1000);
-        let copied = false;
-        try {
-          await navigator.clipboard.writeText(`${caption} ${url}`);
-          copied = true;
-        } catch {
-          copied = false;
-        }
-        setShareStatus(copied ? "Картку завантажено, текст результату скопійовано." : "Картку завантажено. Її можна додати до допису в соцмережі.");
-      }
+      setShareStatus(await shareResult(result, selectedMode, selectedTicket));
     } catch (error) {
       setShareStatus(error instanceof Error && error.name === "AbortError" ? "Поширення скасовано." : error instanceof Error ? error.message : "Не вдалося підготувати результат.");
     } finally {
@@ -377,21 +291,7 @@ function App() {
     setReportSending(true);
     setReportStatus("Надсилаємо…");
     try {
-      const response = await fetch("/api/report-question", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          message,
-          question: {
-            id: question.id,
-            topic: question.topic,
-            text: question.question,
-            selectedAnswer: question.userAnswer === undefined ? null : question.answers[question.userAnswer],
-          },
-        }),
-      });
-      const payload = (await response.json()) as { error?: string };
-      if (!response.ok) throw new Error(payload.error || "Не вдалося надіслати повідомлення.");
+      await sendQuestionReport(message, question);
       setReportStatus("Дякуємо, що повідомили! Звіт надіслано.");
       setReportMessage("");
     } catch (error) {
@@ -408,13 +308,7 @@ function App() {
     setFeedbackSending(true);
     setFeedbackStatus("Надсилаємо…");
     try {
-      const response = await fetch("/api/feedback", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message, contact: feedbackContact.trim() }),
-      });
-      const payload = (await response.json()) as { error?: string };
-      if (!response.ok) throw new Error(payload.error || "Не вдалося надіслати повідомлення.");
+      await sendFeedback(message, feedbackContact.trim());
       setFeedbackMessage("");
       setFeedbackContact("");
       setFeedbackStatus("Дякуємо! Повідомлення надіслано.");
@@ -462,16 +356,8 @@ function App() {
     try {
       let testQuestions: Question[];
       if (mode === "random") {
-        const response = await fetch(`/api/questions/random?count=20&category=${encodeURIComponent(category!)}`, {
-          cache: "no-store",
-        });
-        if (!response.ok) {
-          const payload = (await response.json().catch(() => null)) as { error?: string } | null;
-          throw new Error(payload?.error || `Не вдалося завантажити випадкові питання (${response.status}).`);
-        }
-        const payload = (await response.json()) as { questions?: Question[] };
-        if (!Array.isArray(payload.questions)) throw new Error("Сервер повернув питання в невідомому форматі.");
-        testQuestions = payload.questions;
+        if (!category) throw new Error("Не вибрано категорію для випадкового іспиту.");
+        testQuestions = await loadRandomQuestions(category);
       } else {
         if (errors.length === 0) {
           showError("Поки немає помилок для повторення. Спершу пройди тест за темою.");

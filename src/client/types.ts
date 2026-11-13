@@ -45,6 +45,13 @@ export interface HistoryEntry {
   date: string;
 }
 
+export interface TestResult {
+  correct: number;
+  total: number;
+  passed: boolean;
+  durationMs: number | null;
+}
+
 export interface TopicProgress {
   status: "started" | "completed";
   mistakes?: number;
