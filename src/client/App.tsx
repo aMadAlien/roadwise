@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { RANDOM_TEST_CATEGORIES } from "../../available-topics.js";
 import { QuestionImage } from "./components/QuestionImage";
+import { ErrorsPage } from "./components/ErrorsPage";
+import { useReviewQuestions } from "./hooks/useReviewQuestions";
 import { useStatistics } from "./hooks/useStatistics";
 import { useTargetedSurvey } from "./hooks/useTargetedSurvey";
 import { TopicsPage } from "./components/TopicsPage";
@@ -9,16 +11,18 @@ import { TargetedSurveyModal } from "./components/TargetedSurveyModal";
 import { DAILY_TOPIC_TEST_LIMIT, EXAM_PASS_PERCENT, getLocalDateKey, getTestLabel, isSavedTopicTest, isTopicAvailable, shuffle } from "./quiz";
 import { reportClientError } from "./services/clientError";
 import { loadQuestionsForTopics } from "./services/questions";
-import { ANSWER_MODE_KEY, CURRENT_TEST_KEY, ERRORS_KEY, HISTORY_KEY, SAVED_KEY, TICKET_PROGRESS_KEY, TOPIC_PROGRESS_KEY, getAnswerMode, readStorage, writeStorage } from "./storage";
+import { ANSWER_MODE_KEY, CURRENT_TEST_KEY, HISTORY_KEY, TICKET_PROGRESS_KEY, TOPIC_PROGRESS_KEY, getAnswerMode, readStorage, writeStorage } from "./storage";
 import type { AnswerMode, HistoryEntry, Question, RandomCategory, SavedTopicTest, TestMode, TicketProgress, TopicEntry, TopicProgress, View } from "./types";
 
 function App() {
   const [view, setView] = useState<View>("home");
   const [topics, setTopics] = useState<TopicEntry[]>([]);
   const [history, setHistory] = useState<HistoryEntry[]>(() => readStorage(HISTORY_KEY, []));
-  const [errors, setErrors] = useState<string[]>(() => readStorage(ERRORS_KEY, []));
-  const [savedQuestions, setSavedQuestions] = useState<Question[]>(() => readStorage(SAVED_KEY, []));
-  const [errorQuestions, setErrorQuestions] = useState<Question[]>([]);
+  const {
+    errors, savedQuestions, errorQuestions, expandedSavedId, setExpandedSavedId,
+    confirmClearSaved, setConfirmClearSaved, loadMistakeQuestions, loadErrorQuestions, clearErrorQuestions,
+    getUpdatedErrors, setErrors, persistErrors, toggleSavedQuestion, removeSavedQuestion, clearSavedQuestions,
+  } = useReviewQuestions();
   const [ticketProgress, setTicketProgress] = useState<Record<number, TicketProgress>>(() => readStorage(TICKET_PROGRESS_KEY, {}));
   const [topicProgress, setTopicProgress] = useState<Record<string, TopicProgress>>(() =>
     readStorage(TOPIC_PROGRESS_KEY, {}),
@@ -28,8 +32,6 @@ function App() {
   const [selectedMode, setSelectedMode] = useState<TestMode>("topic");
   const [randomCategory, setRandomCategory] = useState<RandomCategory | null>(null);
   const [tickets, setTickets] = useState<Question[][] | null>(null);
-  const [expandedSavedId, setExpandedSavedId] = useState<string | null>(null);
-  const [confirmClearSaved, setConfirmClearSaved] = useState(false);
   const [showReportModal, setShowReportModal] = useState(false);
   const [reportMessage, setReportMessage] = useState("");
   const [reportStatus, setReportStatus] = useState("");
@@ -542,9 +544,7 @@ function App() {
           showError("Поки немає помилок для повторення. Спершу пройди тест за темою.");
           return;
         }
-        const groups = await loadQuestionsForTopics(availableTopics);
-        const errorIds = new Set(errors);
-        testQuestions = shuffle(groups.flat().filter((question) => errorIds.has(question.id))).slice(0, 20);
+        testQuestions = shuffle(await loadMistakeQuestions(availableTopics)).slice(0, 20);
       }
 
       if (testQuestions.length === 0) {
@@ -691,15 +691,13 @@ function App() {
   async function openErrors() {
     setView("errors");
     if (!errors.length) {
-      setErrorQuestions([]);
+      clearErrorQuestions();
       return;
     }
     setLoadingTopic(true);
     clearError();
     try {
-      const groups = await loadQuestionsForTopics(availableTopics);
-      const questionsById = new Map(groups.flat().map((question) => [question.id, question]));
-      setErrorQuestions(errors.map((id) => questionsById.get(id)).filter((question): question is Question => question !== undefined));
+      await loadErrorQuestions(availableTopics);
     } catch (error) {
       reportClientError(error instanceof Error ? error : String(error));
       showError(error instanceof Error ? error.message : "Не вдалося завантажити питання для повторення.", () => void openErrors());
@@ -746,39 +744,6 @@ function App() {
       return;
     }
     beginTest("saved", shuffle(savedQuestions));
-  }
-
-  function toggleSavedQuestion(question: Question) {
-    const alreadySaved = savedQuestions.some((saved) => saved.id === question.id);
-    const updated = alreadySaved
-      ? savedQuestions.filter((saved) => saved.id !== question.id)
-      : [
-          ...savedQuestions,
-          {
-            id: question.id,
-            topic: question.topic,
-            question: question.question,
-            image: question.image,
-            answers: question.answers,
-            correctAnswer: question.correctAnswer,
-            source: question.source,
-            savedAt: new Date().toISOString(),
-          },
-        ];
-    setSavedQuestions(updated);
-    writeStorage(SAVED_KEY, updated);
-  }
-
-  function removeSavedQuestion(id: string) {
-    const updated = savedQuestions.filter((question) => question.id !== id);
-    setSavedQuestions(updated);
-    writeStorage(SAVED_KEY, updated);
-  }
-
-  function clearSavedQuestions() {
-    setSavedQuestions([]);
-    writeStorage(SAVED_KEY, []);
-    setConfirmClearSaved(false);
   }
 
   function answerQuestion(answerIndex: number) {
@@ -869,12 +834,7 @@ function App() {
     const wrongQuestions = questions.filter((question) => question.userAnswer !== question.correctAnswer);
     const percent = Math.round((correct / questions.length) * 100);
     const passed = selectedMode === "ticket" ? correct >= 18 : percent >= EXAM_PASS_PERCENT;
-    const nextErrors = errors.filter(
-      (id) => !questions.some((question) => question.id === id && question.userAnswer === question.correctAnswer),
-    );
-    wrongQuestions.forEach((question) => {
-      if (!nextErrors.includes(question.id)) nextErrors.push(question.id);
-    });
+    const nextErrors = getUpdatedErrors(questions);
     const entry: HistoryEntry = {
       percent,
       correct,
@@ -927,7 +887,7 @@ function App() {
     setTimerStartedAt(null);
     setExamFailedPrompt(false);
     setExamFailed(false);
-    writeStorage(ERRORS_KEY, nextErrors);
+    persistErrors(nextErrors);
     writeStorage(HISTORY_KEY, nextHistory);
     writeStorage(TOPIC_PROGRESS_KEY, nextProgress);
     localStorage.removeItem(CURRENT_TEST_KEY);
@@ -1311,40 +1271,13 @@ function App() {
         )}
 
         {view === "errors" && (
-          <section className="client-section client-topics-page">
-            <button className="client-back-link" type="button" onClick={() => setView("home")}>← Головна</button>
-            <p className="client-eyebrow">Повторення</p>
-            <h1>Мої помилки</h1>
-            <p className="client-lead">{errors.length} питань для повторення.</p>
-            {errors.length > 0 && (
-              <button className="client-primary client-errors-start" type="button" onClick={() => requestMode("mistakes")}>
-                Почати повторення <span aria-hidden="true">→</span>
-              </button>
-            )}
-            {loadingTopic ? (
-              <p className="client-loading" role="status">Завантажуємо питання для повторення…</p>
-            ) : errorQuestions.length ? (
-              <div className="client-error-list">
-                {errorQuestions.map((question) => (
-                  <article className="client-error-item" key={question.id}>
-                    <p className="client-eyebrow">{question.topic} · {question.id}</p>
-                    <h2>{question.question}</h2>
-                    {question.image && <QuestionImage key={question.id} question={question} loading="lazy" />}
-                    <ol className="client-saved-answers" type="A">
-                      {question.answers.map((answer, index) => (
-                        <li className={index === question.correctAnswer ? "is-correct" : ""} key={`${question.id}-${index}`}>{answer}</li>
-                      ))}
-                    </ol>
-                  </article>
-                ))}
-              </div>
-            ) : (
-              <div className="client-empty-state">
-                <h2>Помилок немає</h2>
-                <p>Тут з’являться питання, у яких ти помилишся.</p>
-              </div>
-            )}
-          </section>
+          <ErrorsPage
+            onHome={() => setView("home")}
+            onStart={() => requestMode("mistakes")}
+            errorsCount={errors.length}
+            loading={loadingTopic}
+            questions={errorQuestions}
+          />
         )}
 
         {view === "settings" && (
