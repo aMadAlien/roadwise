@@ -7,13 +7,15 @@ import { useReviewQuestions } from "./hooks/useReviewQuestions";
 import { useStatistics } from "./hooks/useStatistics";
 import { useTargetedSurvey } from "./hooks/useTargetedSurvey";
 import { useTickets } from "./hooks/useTickets";
+import { useTopicTests } from "./hooks/useTopicTests";
 import { TopicsPage } from "./components/TopicsPage";
 import { SavedPage } from "./components/SavedPage";
 import { TargetedSurveyModal } from "./components/TargetedSurveyModal";
-import { DAILY_TOPIC_TEST_LIMIT, EXAM_PASS_PERCENT, getLocalDateKey, getTestLabel, isSavedTopicTest, isTopicAvailable, shuffle } from "./quiz";
+import { EXAM_PASS_PERCENT, getLocalDateKey, getTestLabel, isSavedTopicTest, isTopicAvailable, shuffle } from "./quiz";
 import { reportClientError } from "./services/clientError";
-import { ANSWER_MODE_KEY, CURRENT_TEST_KEY, HISTORY_KEY, TOPIC_PROGRESS_KEY, getAnswerMode, readStorage, writeStorage } from "./storage";
-import type { AnswerMode, HistoryEntry, Question, RandomCategory, SavedTopicTest, TestMode, TopicEntry, TopicProgress, View } from "./types";
+import { hasReachedTopicTestLimit } from "./services/topicTests";
+import { ANSWER_MODE_KEY, CURRENT_TEST_KEY, HISTORY_KEY, getAnswerMode, readStorage, writeStorage } from "./storage";
+import type { AnswerMode, HistoryEntry, Question, RandomCategory, SavedTopicTest, TestMode, TopicEntry, View } from "./types";
 
 function App() {
   const [view, setView] = useState<View>("home");
@@ -25,9 +27,10 @@ function App() {
     getUpdatedErrors, setErrors, persistErrors, toggleSavedQuestion, removeSavedQuestion, clearSavedQuestions,
   } = useReviewQuestions();
   const { tickets, ticketProgress, loadTickets, recordTicketProgress } = useTickets();
-  const [topicProgress, setTopicProgress] = useState<Record<string, TopicProgress>>(() =>
-    readStorage(TOPIC_PROGRESS_KEY, {}),
-  );
+  const {
+    topicProgress, setTopicProgress, lastOpenedTopic, prepareTopicTest, markTopicAnswered,
+    getCompletedTopicProgress, persistTopicProgress,
+  } = useTopicTests();
   const [selectedTopic, setSelectedTopic] = useState<TopicEntry | null>(null);
   const [selectedTicket, setSelectedTicket] = useState<number | null>(null);
   const [selectedMode, setSelectedMode] = useState<TestMode>("topic");
@@ -57,7 +60,6 @@ function App() {
   const [errorMessage, setErrorMessage] = useState("");
   const [errorRetry, setErrorRetry] = useState<(() => void) | null>(null);
   const [catalogAttempt, setCatalogAttempt] = useState(0);
-  const [lastOpenedTopic, setLastOpenedTopic] = useState(() => localStorage.getItem("roadwise-last-topic") ?? "");
   const [visitorThanksVisible, setVisitorThanksVisible] = useState(false);
   const [bugReportThanksOpen, setBugReportThanksOpen] = useState(false);
   const [answerMode, setAnswerMode] = useState(getAnswerMode);
@@ -363,14 +365,7 @@ function App() {
 
   async function loadTopic(topic: TopicEntry) {
     if (!isTopicAvailable(topic)) return;
-    const dateKey = getLocalDateKey(new Date());
-    const testsToday = history.filter(
-      (item) =>
-        item.mode === "topic" &&
-        item.topic === topic.topic &&
-        getLocalDateKey(new Date(item.date)) === dateKey,
-    ).length;
-    if (testsToday >= DAILY_TOPIC_TEST_LIMIT) {
+    if (hasReachedTopicTestLimit(topic, history)) {
       showError("Цю тему вже пройдено тричі сьогодні. Спробуй знову завтра.");
       return;
     }
@@ -378,26 +373,7 @@ function App() {
     setLoadingTopic(true);
     clearError();
     try {
-      const response = await fetch(`/questions.by-topic/${encodeURIComponent(topic.file)}`, {
-        cache: "no-store",
-      });
-      if (!response.ok) throw new Error(`Не вдалося завантажити питання (${response.status}).`);
-      const topicQuestions = (await response.json()) as Question[];
-      if (!Array.isArray(topicQuestions) || topicQuestions.length === 0) {
-        throw new Error("У цій темі поки немає питань.");
-      }
-
-      const shuffledQuestions = shuffle(topicQuestions);
-      const startedAt = new Date().toISOString();
-      const topicId = topic.file.replace(/\.json$/, "");
-      const nextProgress = {
-        ...topicProgress,
-        [topicId]: { status: "started" as const, lastOpenedAt: startedAt },
-      };
-      setTopicProgress(nextProgress);
-      writeStorage(TOPIC_PROGRESS_KEY, nextProgress);
-      localStorage.setItem("roadwise-last-topic", topic.topic);
-      setLastOpenedTopic(topic.topic);
+      const shuffledQuestions = await prepareTopicTest(topic);
       setSelectedTopic(topic);
       setSelectedTicket(null);
       setSelectedMode("topic");
@@ -748,15 +724,7 @@ function App() {
         : question,
     );
     setQuestions(updated);
-    const topicId = selectedMode === "topic" ? selectedTopic?.file.replace(/\.json$/, "") : undefined;
-    if (topicId) {
-      const progress = {
-        ...readStorage<Record<string, TopicProgress>>(TOPIC_PROGRESS_KEY, {}),
-        [topicId]: { status: "started" as const, lastOpenedAt: new Date().toISOString() },
-      };
-      setTopicProgress(progress);
-      writeStorage(TOPIC_PROGRESS_KEY, progress);
-    }
+    if (selectedMode === "topic" && selectedTopic) markTopicAnswered(selectedTopic);
     writeStorage(CURRENT_TEST_KEY, {
       mode: selectedMode,
       topic: selectedTopic?.topic ?? null,
@@ -820,19 +788,12 @@ function App() {
     };
     const nextHistory = [...history, entry];
     const completedAt = entry.date;
-    const topicId = selectedMode === "topic" ? selectedTopic?.file.replace(/\.json$/, "") : undefined;
-    const nextProgress = topicId
-      ? {
-          ...topicProgress,
-          [topicId]: {
-            status: "completed" as const,
-            mistakes: wrongQuestions.length,
-            percent,
-            completedAt,
-            lastOpenedAt: completedAt,
-          },
-        }
-      : topicProgress;
+    const nextProgress = getCompletedTopicProgress(
+      selectedMode === "topic" ? selectedTopic : null,
+      wrongQuestions.length,
+      percent,
+      completedAt,
+    );
     setErrors(nextErrors);
     setHistory(nextHistory);
     setTopicProgress(nextProgress);
@@ -857,7 +818,7 @@ function App() {
     setExamFailed(false);
     persistErrors(nextErrors);
     writeStorage(HISTORY_KEY, nextHistory);
-    writeStorage(TOPIC_PROGRESS_KEY, nextProgress);
+    persistTopicProgress(nextProgress);
     localStorage.removeItem(CURRENT_TEST_KEY);
     void fetch("/api/analytics/event", {
       method: "POST",
