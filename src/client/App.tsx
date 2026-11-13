@@ -11,7 +11,11 @@ import { useTopicTests } from "./hooks/useTopicTests";
 import { TopicsPage } from "./components/TopicsPage";
 import { SavedPage } from "./components/SavedPage";
 import { TargetedSurveyModal } from "./components/TargetedSurveyModal";
-import { EXAM_PASS_PERCENT, getLocalDateKey, getTestLabel, isSavedTopicTest, isTopicAvailable, shuffle } from "./quiz";
+import { CategoryPickerModal, ExamFailedModal, ResumeTestModal, TicketsIntroModal } from "./components/TestModals";
+import { BugReportThanksModal, RatingModal, ReportQuestionModal } from "./components/FeedbackModals";
+import { ErrorNotice, LoadingNotice, ResumeTestNotice, VisitorThanksNotice } from "./components/Notices";
+import { ClearSavedModal } from "./components/ClearSavedModal";
+import { EXAM_PASS_PERCENT, getLocalDateKey, isSavedTopicTest, isTopicAvailable, shuffle } from "./quiz";
 import { reportClientError } from "./services/clientError";
 import { hasReachedTopicTestLimit } from "./services/topicTests";
 import { ANSWER_MODE_KEY, CURRENT_TEST_KEY, HISTORY_KEY, getAnswerMode, readStorage, writeStorage } from "./storage";
@@ -933,41 +937,12 @@ function App() {
       </header>
 
       <main className="client-main">
-        {errorMessage && (
-          <div className="client-alert" role="alert">
-            <span>{errorMessage}</span>
-            {errorRetry && (
-              <button className="client-alert-retry" type="button" onClick={errorRetry} disabled={loading || loadingTopic}>
-                Повторити
-              </button>
-            )}
-            <button type="button" onClick={clearError} aria-label="Закрити повідомлення">
-              ×
-            </button>
-          </div>
-        )}
-        {visitorThanksVisible && (
-          <div className="client-visitor-thanks" role="status">
-            <span>Дякуємо, що знайшли помилку та повідомили про неї! Для нас це важливо 😌</span>
-            <div>
-              <button type="button" onClick={() => reportVisitorThanksReaction("please")}>Будь ласка</button>
-              <button type="button" aria-label="Закрити" onClick={() => reportVisitorThanksReaction("close")}>Закрити</button>
-            </div>
-          </div>
-        )}
+        {errorMessage && <ErrorNotice message={errorMessage} retry={errorRetry} loading={loading || loadingTopic} onClose={clearError} />}
+        {visitorThanksVisible && <VisitorThanksNotice onReaction={reportVisitorThanksReaction} />}
 
         {view === "home" && (
           <>
-            {interruptedTest && (
-              <div className="client-resume-banner" role="status">
-                <span>
-                  Є незавершений тест: {interruptedTest.mode === "topic" ? `«${interruptedTest.topic}»` : interruptedTest.mode === "random" ? "випадковий іспит" : "мої помилки"}.
-                </span>
-                <button className="client-text-button" type="button" onClick={resumeInterruptedTest}>
-                  Продовжити →
-                </button>
-              </div>
-            )}
+            {interruptedTest && <ResumeTestNotice test={interruptedTest} onResume={resumeInterruptedTest} />}
             <section className="client-hero">
               <div>
                 <p className="client-eyebrow">Твій простір для підготовки</p>
@@ -1387,171 +1362,72 @@ function App() {
           </section>
         )}
       </main>
-      {loadingTopic && <div className="client-loading-overlay" role="status">Завантажуємо питання…</div>}
+      {loadingTopic && <LoadingNotice />}
       {(pendingTopic || pendingTicket !== null) && interruptedTest && (
-        <div className="client-modal-backdrop">
-          <section className="client-modal" role="dialog" aria-modal="true" aria-labelledby="resume-title">
-            <p className="client-eyebrow">Незавершений тест</p>
-            <h2 id="resume-title">Продовжити чи почати новий?</h2>
-            <p>
-              Залишився {getTestLabel(interruptedTest)}.
-              Початок нового тесту замінить збережений прогрес.
-            </p>
-            <div className="client-modal-actions">
-              <button className="client-primary" type="button" onClick={resumeInterruptedTest}>Продовжити</button>
-              <button className="client-secondary" type="button" onClick={startPendingTest}>Почати новий</button>
-              <button className="client-text-button" type="button" onClick={() => { setPendingTopic(null); setPendingTicket(null); }}>Скасувати</button>
-            </div>
-          </section>
-        </div>
+        <ResumeTestModal
+          test={interruptedTest}
+          forMode={false}
+          onResume={resumeInterruptedTest}
+          onStartNew={startPendingTest}
+          onCancel={() => { setPendingTopic(null); setPendingTicket(null); }}
+        />
       )}
       {pendingMode && interruptedTest && pendingTopic === null && pendingTicket === null && (
-        <div className="client-modal-backdrop">
-          <section className="client-modal" role="dialog" aria-modal="true" aria-labelledby="resume-mode-title">
-            <p className="client-eyebrow">Незавершений тест</p>
-            <h2 id="resume-mode-title">Продовжити чи почати інший?</h2>
-            <p>
-              Залишився {getTestLabel(interruptedTest)}.
-            </p>
-            <div className="client-modal-actions">
-              <button className="client-primary" type="button" onClick={resumeInterruptedTest}>Продовжити</button>
-              <button className="client-secondary" type="button" onClick={startPendingTest}>Почати новий</button>
-              <button className="client-text-button" type="button" onClick={() => setPendingMode(null)}>Скасувати</button>
-            </div>
-          </section>
-        </div>
+        <ResumeTestModal
+          test={interruptedTest}
+          forMode
+          onResume={resumeInterruptedTest}
+          onStartNew={startPendingTest}
+          onCancel={() => setPendingMode(null)}
+        />
       )}
       {showCategoryPicker && (
-        <div className="client-modal-backdrop">
-          <section className="client-modal" role="dialog" aria-modal="true" aria-labelledby="category-title">
-            <p className="client-eyebrow">Підготовка до іспиту</p>
-            <h2 id="category-title">Яку категорію складаєш?</h2>
-            <p>До тесту увійдуть загальні питання та додаткові питання вибраної категорії.</p>
-            <label className="client-category-label" htmlFor="random-category">
-              Категорія посвідчення
-            </label>
-            <select
-              id="random-category"
-              className="client-category-select"
-              value={categoryChoice}
-              onChange={(event) => setCategoryChoice(event.target.value as RandomCategory | "")}
-            >
-              <option value="">Оберіть категорію</option>
-              {Object.entries(RANDOM_TEST_CATEGORIES).map(([key, category]) => (
-                <option value={key} key={key}>{category.label}</option>
-              ))}
-            </select>
-            <label className="client-remember-category">
-              <input type="checkbox" checked={rememberCategory} onChange={(event) => setRememberCategory(event.target.checked)} />
-              Запам’ятати і більше не питати
-            </label>
-            <div className="client-modal-actions">
-              <button
-                className="client-primary"
-                type="button"
-                disabled={!categoryChoice}
-                onClick={() => {
-                  if (!categoryChoice) return;
-                  const category = categoryChoice;
-                  setShowCategoryPicker(false);
-                  void startMode("random", category);
-                }}
-              >
-                Почати тест <span aria-hidden="true">→</span>
-              </button>
-              <button className="client-text-button" type="button" onClick={() => setShowCategoryPicker(false)}>Скасувати</button>
-            </div>
-          </section>
-        </div>
+        <CategoryPickerModal
+          category={categoryChoice}
+          remember={rememberCategory}
+          onCategoryChange={setCategoryChoice}
+          onRememberChange={setRememberCategory}
+          onStart={() => {
+            if (!categoryChoice) return;
+            const category = categoryChoice;
+            setShowCategoryPicker(false);
+            void startMode("random", category);
+          }}
+          onCancel={() => setShowCategoryPicker(false)}
+        />
       )}
       {examFailedPrompt && selectedMode === "random" && (
-        <div className="client-modal-backdrop">
-          <section className="client-modal" role="dialog" aria-modal="true" aria-labelledby="exam-failed-title">
-            <p className="client-eyebrow">Пробний іспит</p>
-            <h2 id="exam-failed-title">Іспит не складено</h2>
-            <p>
-              За правилами іспиту допускається не більше двох помилок. Ви вже відповіли неправильно на {incorrectCount} питань.
-              Можна продовжити — усі питання будуть зараховані до результату.
-            </p>
-            <div className="client-modal-actions">
-              <button className="client-primary" type="button" onClick={() => setExamFailedPrompt(false)}>Продовжити тест</button>
-            </div>
-          </section>
-        </div>
+        <ExamFailedModal incorrectCount={incorrectCount} onContinue={() => setExamFailedPrompt(false)} />
       )}
       {showReportModal && currentQuestion && (
-        <div className="client-modal-backdrop" onClick={(event) => { if (event.target === event.currentTarget && !reportSending) setShowReportModal(false); }}>
-          <section className="client-modal" role="dialog" aria-modal="true" aria-labelledby="report-question-title">
-            <p className="client-eyebrow">Зворотний зв’язок</p>
-            <h2 id="report-question-title">Що не так із питанням?</h2>
-            <p className="client-reported-question"><strong>{currentQuestion.id}</strong> · {currentQuestion.question}</p>
-            <form className="client-feedback-form" onSubmit={(event) => void submitQuestionReport(event)}>
-              <label htmlFor="client-report-message">Опишіть помилку</label>
-              <textarea id="client-report-message" rows={4} maxLength={1000} required value={reportMessage} onChange={(event) => setReportMessage(event.target.value)} placeholder="Наприклад: правильна відповідь не збігається з ПДР" />
-              <button className="client-primary" type="submit" disabled={reportSending || !reportMessage.trim()}>{reportSending ? "Надсилаємо…" : "Надіслати повідомлення"} <span aria-hidden="true">→</span></button>
-              {reportStatus && <p className={`client-form-status${reportStatus.startsWith("Дякуємо") ? " is-success" : reportSending ? "" : " is-error"}`} role="status">{reportStatus}</p>}
-              <button className="client-text-button" type="button" disabled={reportSending} onClick={() => setShowReportModal(false)}>Закрити</button>
-            </form>
-          </section>
-        </div>
+        <ReportQuestionModal
+          question={currentQuestion}
+          message={reportMessage}
+          status={reportStatus}
+          sending={reportSending}
+          onMessageChange={setReportMessage}
+          onSubmit={(event) => void submitQuestionReport(event)}
+          onClose={() => setShowReportModal(false)}
+        />
       )}
       {ticketsIntroOpen && (
-        <div className="client-modal-backdrop">
-          <section className="client-modal" role="dialog" aria-modal="true" aria-labelledby="tickets-intro-title">
-            <p className="client-eyebrow">Нове у Roadwise</p>
-            <h2 id="tickets-intro-title">Зустрічай тести за білетами</h2>
-            <p>Усі доступні питання розподілено на білети по 19–20 питань. Проходь їх у будь-якому порядку й повторюй, коли зручно.</p>
-            <div className="client-modal-actions">
-              <button className="client-primary" type="button" onClick={() => { closeTicketsIntro(); void openTickets(); }}>Спробувати білети <span aria-hidden="true">→</span></button>
-              <button className="client-secondary" type="button" onClick={closeTicketsIntro}>Можливо, пізніше</button>
-            </div>
-          </section>
-        </div>
+        <TicketsIntroModal onTry={() => { closeTicketsIntro(); void openTickets(); }} onClose={closeTicketsIntro} />
       )}
       {ratingOpen && (
-        <div className="client-modal-backdrop" onClick={(event) => { if (event.target === event.currentTarget) setRatingOpen(false); }}>
-          <section className="client-modal" role="dialog" aria-modal="true" aria-labelledby="rating-title">
-            <p className="client-eyebrow">Roadwise розвивається</p>
-            <h2 id="rating-title">Як тобі тут?</h2>
-            <p>Ми наповнюємо базу, розширюємо функціонал і швидко виправляємо помилки. Твоя оцінка допоможе зрозуміти, чи рухаємось у правильному напрямку.</p>
-            <div className="client-rating-stars" role="radiogroup" aria-label="Оцінка від 1 до 5">
-              {[1, 2, 3, 4, 5].map((value) => (
-                <button className={value <= rating ? "is-selected" : ""} type="button" role="radio" aria-checked={value === rating} aria-label={`${value} з 5`} key={value} onClick={() => { setRating(value); setRatingStatus(""); }}>★</button>
-              ))}
-            </div>
-            <p className={`client-form-status${ratingStatus.startsWith("Дякуємо") ? " is-success" : " is-error"}`} role="status">{ratingStatus || (rating ? `Обрано: ${rating} з 5` : "Обери оцінку від 1 до 5")}</p>
-            <div className="client-modal-actions">
-              <button className="client-primary" type="button" disabled={!rating} onClick={() => void confirmRating()}>Підтвердити</button>
-              <button className="client-text-button" type="button" onClick={() => setRatingOpen(false)}>Закрити</button>
-            </div>
-          </section>
-        </div>
+        <RatingModal
+          rating={rating}
+          status={ratingStatus}
+          onRatingChange={(value) => { setRating(value); setRatingStatus(""); }}
+          onConfirm={() => void confirmRating()}
+          onClose={() => setRatingOpen(false)}
+        />
       )}
       <TargetedSurveyModal survey={survey} />
       {confirmClearSaved && (
-        <div className="client-modal-backdrop">
-          <section className="client-modal" role="dialog" aria-modal="true" aria-labelledby="clear-saved-title">
-            <p className="client-eyebrow">Підтвердження дії</p>
-            <h2 id="clear-saved-title">Очистити збережені питання?</h2>
-            <p>Буде видалено {savedQuestions.length} питань. Відновити список не вдасться.</p>
-            <div className="client-modal-actions">
-              <button className="client-primary" type="button" onClick={clearSavedQuestions}>Очистити</button>
-              <button className="client-secondary" type="button" onClick={() => setConfirmClearSaved(false)}>Скасувати</button>
-            </div>
-          </section>
-        </div>
+        <ClearSavedModal count={savedQuestions.length} onClear={clearSavedQuestions} onCancel={() => setConfirmClearSaved(false)} />
       )}
       {bugReportThanksOpen && (
-        <div className="client-modal-backdrop">
-          <section className="client-modal" role="dialog" aria-modal="true" aria-labelledby="bug-report-thanks-title" aria-describedby="bug-report-thanks-description">
-            <p className="client-eyebrow">Дякуємо за уважність</p>
-            <h2 id="bug-report-thanks-title">Дякуємо за твоє повідомлення про помилку!</h2>
-            <p id="bug-report-thanks-description">Ми вже виправили її. Твоя допомога робить Roadwise кращим.</p>
-            <div className="client-modal-actions">
-              <button className="client-primary" type="button" onClick={() => setBugReportThanksOpen(false)}>Зрозуміло</button>
-            </div>
-          </section>
-        </div>
+        <BugReportThanksModal onClose={() => setBugReportThanksOpen(false)} />
       )}
     </div>
   );
