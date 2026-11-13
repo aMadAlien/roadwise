@@ -1,6 +1,11 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { RANDOM_TEST_CATEGORIES } from "../../available-topics.js";
-import { QuestionImage } from "./components/QuestionImage";
+import { HomePage } from "./components/HomePage";
+import { StatisticsPage } from "./components/StatisticsPage";
+import { SettingsPage } from "./components/SettingsPage";
+import { FeedbackPage } from "./components/FeedbackPage";
+import { QuizPage } from "./components/QuizPage";
+import { ResultPage } from "./components/ResultPage";
 import { ErrorsPage } from "./components/ErrorsPage";
 import { TicketsPage } from "./components/TicketsPage";
 import { useReviewQuestions } from "./hooks/useReviewQuestions";
@@ -8,37 +13,34 @@ import { useStatistics } from "./hooks/useStatistics";
 import { useTargetedSurvey } from "./hooks/useTargetedSurvey";
 import { useTickets } from "./hooks/useTickets";
 import { useTopicTests } from "./hooks/useTopicTests";
+import { useQuiz } from "./hooks/useQuiz";
 import { TopicsPage } from "./components/TopicsPage";
 import { SavedPage } from "./components/SavedPage";
 import { TargetedSurveyModal } from "./components/TargetedSurveyModal";
 import { CategoryPickerModal, ExamFailedModal, ResumeTestModal, TicketsIntroModal } from "./components/TestModals";
 import { BugReportThanksModal, RatingModal, ReportQuestionModal } from "./components/FeedbackModals";
-import { ErrorNotice, LoadingNotice, ResumeTestNotice, VisitorThanksNotice } from "./components/Notices";
+import { ErrorNotice, LoadingNotice, VisitorThanksNotice } from "./components/Notices";
 import { ClearSavedModal } from "./components/ClearSavedModal";
-import { EXAM_PASS_PERCENT, getLocalDateKey, isSavedTopicTest, isTopicAvailable, shuffle } from "./quiz";
+import { isSavedTopicTest, isTopicAvailable, shuffle } from "./quiz";
 import { reportClientError } from "./services/clientError";
 import { hasReachedTopicTestLimit } from "./services/topicTests";
-import { ANSWER_MODE_KEY, CURRENT_TEST_KEY, HISTORY_KEY, getAnswerMode, readStorage, writeStorage } from "./storage";
-import type { AnswerMode, HistoryEntry, Question, RandomCategory, SavedTopicTest, TestMode, TopicEntry, View } from "./types";
+import { CURRENT_TEST_KEY, readStorage } from "./storage";
+import type { Question, RandomCategory, TopicEntry, View } from "./types";
 
 function App() {
   const [view, setView] = useState<View>("home");
   const [topics, setTopics] = useState<TopicEntry[]>([]);
-  const [history, setHistory] = useState<HistoryEntry[]>(() => readStorage(HISTORY_KEY, []));
+  const review = useReviewQuestions();
   const {
     errors, savedQuestions, errorQuestions, expandedSavedId, setExpandedSavedId,
     confirmClearSaved, setConfirmClearSaved, loadMistakeQuestions, loadErrorQuestions, clearErrorQuestions,
-    getUpdatedErrors, setErrors, persistErrors, toggleSavedQuestion, removeSavedQuestion, clearSavedQuestions,
-  } = useReviewQuestions();
+    toggleSavedQuestion, removeSavedQuestion, clearSavedQuestions,
+  } = review;
   const { tickets, ticketProgress, loadTickets, recordTicketProgress } = useTickets();
+  const topicTests = useTopicTests();
   const {
-    topicProgress, setTopicProgress, lastOpenedTopic, prepareTopicTest, markTopicAnswered,
-    getCompletedTopicProgress, persistTopicProgress,
-  } = useTopicTests();
-  const [selectedTopic, setSelectedTopic] = useState<TopicEntry | null>(null);
-  const [selectedTicket, setSelectedTicket] = useState<number | null>(null);
-  const [selectedMode, setSelectedMode] = useState<TestMode>("topic");
-  const [randomCategory, setRandomCategory] = useState<RandomCategory | null>(null);
+    topicProgress, lastOpenedTopic, prepareTopicTest,
+  } = topicTests;
   const [showReportModal, setShowReportModal] = useState(false);
   const [reportMessage, setReportMessage] = useState("");
   const [reportStatus, setReportStatus] = useState("");
@@ -55,9 +57,6 @@ function App() {
   const [ratingStatus, setRatingStatus] = useState("");
   const [ticketsIntroOpen, setTicketsIntroOpen] = useState(false);
   const [promptsReady, setPromptsReady] = useState(false);
-  const [questions, setQuestions] = useState<Question[]>([]);
-  const [currentIndex, setCurrentIndex] = useState(0);
-  const [result, setResult] = useState<{ correct: number; total: number; passed: boolean; durationMs: number | null } | null>(null);
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
   const [loadingTopic, setLoadingTopic] = useState(false);
@@ -66,18 +65,9 @@ function App() {
   const [catalogAttempt, setCatalogAttempt] = useState(0);
   const [visitorThanksVisible, setVisitorThanksVisible] = useState(false);
   const [bugReportThanksOpen, setBugReportThanksOpen] = useState(false);
-  const [answerMode, setAnswerMode] = useState(getAnswerMode);
-  const [interruptedTest, setInterruptedTest] = useState<SavedTopicTest | null>(null);
-  const [pendingTopic, setPendingTopic] = useState<TopicEntry | null>(null);
-  const [pendingMode, setPendingMode] = useState<Exclude<TestMode, "topic"> | null>(null);
-  const [pendingTicket, setPendingTicket] = useState<number | null>(null);
   const [showCategoryPicker, setShowCategoryPicker] = useState(false);
   const [categoryChoice, setCategoryChoice] = useState<RandomCategory | "">("");
   const [rememberCategory, setRememberCategory] = useState(false);
-  const [examFailedPrompt, setExamFailedPrompt] = useState(false);
-  const [examFailed, setExamFailed] = useState(false);
-  const [timerStartedAt, setTimerStartedAt] = useState<number | null>(null);
-  const [timerNow, setTimerNow] = useState(Date.now);
 
   function showError(message: string, retry?: () => void) {
     setErrorMessage(message);
@@ -88,6 +78,18 @@ function App() {
     setErrorMessage("");
     setErrorRetry(null);
   }
+
+  const {
+    history, selectedTopic, selectedTicket, selectedMode, questions, currentIndex, result, answerMode,
+    interruptedTest, setInterruptedTest, pendingTopic, setPendingTopic, pendingMode, setPendingMode,
+    pendingTicket, setPendingTicket, examFailedPrompt, setExamFailedPrompt, timerStartedAt, timerNow,
+    currentQuestion, missedQuestions, answeredCount, incorrectCount, modeLabel,
+    beginTopicTest, beginTest, resumeInterruptedTest, changeAnswerMode, answerQuestion, recordAnswer,
+    goToQuestion, showCorrectAnswer, nextQuestion, returnToTopics, returnToCurrentList,
+  } = useQuiz({
+    view, setView, topics, review, topicTests, recordTicketProgress, showError, clearError,
+    checkTargetedSurvey: () => checkTargetedSurvey(),
+  });
 
   function retryCatalogLoad() {
     clearError();
@@ -197,20 +199,6 @@ function App() {
     ? Math.round(history.reduce((total, item) => total + item.percent, 0) / history.length)
     : null;
   const { homeAverages, streakDays, topicProgressStats, resultStats, weeklyStats, weeklyMaximum } = useStatistics(history, availableTopics, topicProgress);
-  const currentQuestion = questions[currentIndex];
-  const missedQuestions = useMemo(
-    () => questions.filter((question) => question.userAnswer !== question.correctAnswer),
-    [questions],
-  );
-  const answeredCount = questions.filter((question) => question.userAnswer !== undefined).length;
-  const incorrectCount = questions.filter(
-    (question) => question.userAnswer !== undefined && question.userAnswer !== question.correctAnswer,
-  ).length;
-  const modeLabel =
-    selectedMode === "topic" ? selectedTopic?.topic ?? "Обери тему" :
-      selectedMode === "random" ? "Випадковий іспит" :
-        selectedMode === "ticket" ? `Білет ${selectedTicket}` :
-          selectedMode === "saved" ? "Збережені питання" : "Мої помилки";
   const survey = useTargetedSurvey({ loading, promptsReady, ratingOpen, ticketsIntroOpen });
   const { surveyOpen, surveySending, checkTargetedSurvey, closeTargetedSurvey } = survey;
 
@@ -361,12 +349,6 @@ function App() {
     return () => window.removeEventListener("keydown", handleEscape);
   }, [showReportModal, reportSending, confirmClearSaved, showCategoryPicker, examFailedPrompt, ratingOpen, bugReportThanksOpen, ticketsIntroOpen, surveyOpen, surveySending]);
 
-  useEffect(() => {
-    if (!["random", "ticket"].includes(selectedMode) || view !== "quiz" || timerStartedAt === null) return;
-    const interval = window.setInterval(() => setTimerNow(Date.now()), 1000);
-    return () => window.clearInterval(interval);
-  }, [selectedMode, timerStartedAt, view]);
-
   async function loadTopic(topic: TopicEntry) {
     if (!isTopicAvailable(topic)) return;
     if (hasReachedTopicTestLimit(topic, history)) {
@@ -378,42 +360,13 @@ function App() {
     clearError();
     try {
       const shuffledQuestions = await prepareTopicTest(topic);
-      setSelectedTopic(topic);
-      setSelectedTicket(null);
-      setSelectedMode("topic");
-      setRandomCategory(null);
-      setQuestions(shuffledQuestions);
-      setCurrentIndex(0);
-      setResult(null);
-      setView("quiz");
-      setTimerStartedAt(null);
-      setInterruptedTest(null);
-      setPendingMode(null);
-      setPendingTopic(null);
-      writeStorage(CURRENT_TEST_KEY, {
-        mode: "topic",
-        topic: topic.topic,
-        ticket: null,
-        currentIndex: 0,
-        questions: shuffledQuestions,
-      });
+      beginTopicTest(topic, shuffledQuestions);
     } catch (error) {
       reportClientError(error instanceof Error ? error : String(error));
       showError(error instanceof Error ? error.message : "Не вдалося завантажити питання.", () => void loadTopic(topic));
     } finally {
       setLoadingTopic(false);
     }
-  }
-
-  function changeAnswerMode(mode: AnswerMode) {
-    setAnswerMode(mode);
-    localStorage.setItem(ANSWER_MODE_KEY, mode);
-    setQuestions((current) =>
-      current.map((question) => {
-        const { pendingAnswer: _pendingAnswer, ...rest } = question;
-        return rest;
-      }),
-    );
   }
 
   async function submitQuestionReport(event: FormEvent<HTMLFormElement>) {
@@ -545,33 +498,6 @@ function App() {
     }
   }
 
-  function resumeInterruptedTest() {
-    if (!interruptedTest) return;
-    const topic = interruptedTest.mode === "topic"
-      ? topics.find((entry) => entry.topic === interruptedTest.topic)
-      : null;
-    if (interruptedTest.mode === "topic" && !topic) {
-      showError("Не вдалося знайти тему для незавершеного тесту. Спробуй почати її заново.");
-      return;
-    }
-    setSelectedTopic(topic ?? null);
-    setSelectedTicket(interruptedTest.mode === "ticket" ? interruptedTest.ticket ?? null : null);
-    setSelectedMode(interruptedTest.mode);
-    setRandomCategory(interruptedTest.category ?? null);
-    setQuestions(interruptedTest.questions);
-    setCurrentIndex(Math.max(0, Math.min(interruptedTest.currentIndex, interruptedTest.questions.length - 1)));
-    setResult(null);
-    setView("quiz");
-    setTimerStartedAt(["random", "ticket"].includes(interruptedTest.mode) ? interruptedTest.startedAt ?? Date.now() : null);
-    setTimerNow(Date.now());
-    setExamFailed(interruptedTest.mode === "random" && interruptedTest.questions.some(
-      (question) => question.userAnswer !== undefined && question.userAnswer !== question.correctAnswer,
-    ));
-    setPendingTopic(null);
-    setPendingMode(null);
-    setPendingTicket(null);
-  }
-
   function startPendingTest() {
     const nextTopic = pendingTopic;
     const nextTicket = pendingTicket;
@@ -582,48 +508,6 @@ function App() {
     else if (nextTicket !== null) void startTicket(nextTicket);
     else if (nextMode === "saved") beginTest("saved", shuffle(savedQuestions));
     else if (nextMode === "random" || nextMode === "mistakes") void startMode(nextMode);
-  }
-
-  function beginTest(
-    mode: TestMode,
-    testQuestions: Question[],
-    options: { topic?: TopicEntry; ticket?: number; category?: RandomCategory; startedAt?: number | null } = {},
-  ) {
-    const sanitizedQuestions = testQuestions.map(
-      ({ userAnswer: _answer, pendingAnswer: _pending, showCorrectAnswer: _shown, ...question }) => question,
-    );
-    setSelectedTopic(options.topic ?? null);
-    setSelectedTicket(options.ticket ?? null);
-    setSelectedMode(mode);
-    setRandomCategory(mode === "random" ? options.category ?? null : null);
-    setQuestions(sanitizedQuestions);
-    setCurrentIndex(0);
-    setResult(null);
-    setView("quiz");
-    const startedAt = options.startedAt ?? (mode === "ticket" ? Date.now() : null);
-    setTimerStartedAt(startedAt);
-    setTimerNow(Date.now());
-    setExamFailedPrompt(false);
-    setExamFailed(false);
-    setInterruptedTest(null);
-    setPendingMode(null);
-    setPendingTopic(null);
-    setPendingTicket(null);
-    writeStorage(CURRENT_TEST_KEY, {
-      mode,
-      topic: options.topic?.topic ?? null,
-      ticket: options.ticket,
-      category: mode === "random" ? options.category : undefined,
-      startedAt: startedAt ?? undefined,
-      currentIndex: 0,
-      questions: sanitizedQuestions,
-    });
-    void fetch("/api/analytics/event", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ event: "test_started", mode, topic: options.topic?.topic ?? "all", total: sanitizedQuestions.length }),
-      keepalive: true,
-    }).catch(() => {});
   }
 
   async function openTickets() {
@@ -699,160 +583,6 @@ function App() {
     beginTest("saved", shuffle(savedQuestions));
   }
 
-  function answerQuestion(answerIndex: number) {
-    if (!currentQuestion || currentQuestion.userAnswer !== undefined) return;
-    if (answerMode === "check") {
-      setQuestions((current) =>
-        current.map((question, index) =>
-          index === currentIndex ? { ...question, pendingAnswer: answerIndex } : question,
-        ),
-      );
-      return;
-    }
-    recordAnswer(answerIndex);
-  }
-
-  function recordAnswer(answerIndex: number) {
-    if (
-      selectedMode === "random" &&
-      !examFailed &&
-      answerIndex !== currentQuestion?.correctAnswer &&
-      (questions.length - incorrectCount - 1) / questions.length < EXAM_PASS_PERCENT / 100
-    ) {
-      setExamFailed(true);
-      setExamFailedPrompt(true);
-    }
-    const updated = questions.map((question, index) =>
-      index === currentIndex
-        ? { ...question, userAnswer: answerIndex, pendingAnswer: undefined, showCorrectAnswer: false }
-        : question,
-    );
-    setQuestions(updated);
-    if (selectedMode === "topic" && selectedTopic) markTopicAnswered(selectedTopic);
-    writeStorage(CURRENT_TEST_KEY, {
-      mode: selectedMode,
-      topic: selectedTopic?.topic ?? null,
-      ticket: selectedTicket ?? undefined,
-      category: randomCategory ?? undefined,
-      startedAt: timerStartedAt ?? undefined,
-      currentIndex,
-      questions: updated,
-    });
-  }
-
-  function navigateQuestion(index: number) {
-    setCurrentIndex(index);
-    writeStorage(CURRENT_TEST_KEY, {
-      mode: selectedMode,
-      topic: selectedTopic?.topic ?? null,
-      ticket: selectedTicket ?? undefined,
-      category: randomCategory ?? undefined,
-      startedAt: timerStartedAt ?? undefined,
-      currentIndex: index,
-      questions,
-    });
-  }
-
-  function showCorrectAnswer() {
-    setQuestions((current) =>
-      current.map((question, index) =>
-        index === currentIndex ? { ...question, showCorrectAnswer: true } : question,
-      ),
-    );
-  }
-
-  function goToQuestion(index: number) {
-    navigateQuestion(index);
-  }
-
-  function nextQuestion() {
-    if (!currentQuestion || currentQuestion.userAnswer === undefined) return;
-    if (currentIndex < questions.length - 1) {
-      goToQuestion(currentIndex + 1);
-      return;
-    }
-    finishTest();
-  }
-
-  function finishTest() {
-    const correct = questions.filter((question) => question.userAnswer === question.correctAnswer).length;
-    const wrongQuestions = questions.filter((question) => question.userAnswer !== question.correctAnswer);
-    const percent = Math.round((correct / questions.length) * 100);
-    const passed = selectedMode === "ticket" ? correct >= 18 : percent >= EXAM_PASS_PERCENT;
-    const nextErrors = getUpdatedErrors(questions);
-    const entry: HistoryEntry = {
-      percent,
-      correct,
-      total: questions.length,
-      passed,
-      mode: selectedMode,
-      topic: selectedTopic?.topic ?? null,
-      durationMs: ["random", "ticket"].includes(selectedMode) && timerStartedAt !== null ? Date.now() - timerStartedAt : null,
-      date: new Date().toISOString(),
-    };
-    const nextHistory = [...history, entry];
-    const completedAt = entry.date;
-    const nextProgress = getCompletedTopicProgress(
-      selectedMode === "topic" ? selectedTopic : null,
-      wrongQuestions.length,
-      percent,
-      completedAt,
-    );
-    setErrors(nextErrors);
-    setHistory(nextHistory);
-    setTopicProgress(nextProgress);
-    if (selectedMode === "ticket" && selectedTicket !== null) {
-      recordTicketProgress(selectedTicket, {
-        correct,
-        mistakes: wrongQuestions.length,
-        passed,
-        completedAt,
-      });
-    }
-    setResult({
-      correct,
-      total: questions.length,
-      passed,
-      durationMs: entry.durationMs,
-    });
-    setView("result");
-    setInterruptedTest(null);
-    setTimerStartedAt(null);
-    setExamFailedPrompt(false);
-    setExamFailed(false);
-    persistErrors(nextErrors);
-    writeStorage(HISTORY_KEY, nextHistory);
-    persistTopicProgress(nextProgress);
-    localStorage.removeItem(CURRENT_TEST_KEY);
-    void fetch("/api/analytics/event", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ event: "test_completed", mode: selectedMode, topic: selectedTopic?.topic ?? "all", total: questions.length, correct }),
-      keepalive: true,
-    })
-      .then((response) => {
-        if (!response.ok) throw new Error(`Не вдалося записати завершення тесту (${response.status}).`);
-        return checkTargetedSurvey();
-      })
-      .catch((error: unknown) => console.error("Could not record completed test.", error));
-  }
-
-  function returnToTopics() {
-    setView("topics");
-    setResult(null);
-    setQuestions([]);
-    setSelectedTopic(null);
-    clearError();
-  }
-
-  function returnToCurrentList() {
-    setView(selectedMode === "ticket" ? "tickets" : selectedMode === "saved" ? "saved" : "home");
-    setResult(null);
-    setQuestions([]);
-    setSelectedTicket(null);
-    clearError();
-  }
-
   useEffect(() => {
     const onError = (event: ErrorEvent) => {
       reportClientError(event.error instanceof Error ? event.error : new Error(event.message));
@@ -867,36 +597,6 @@ function App() {
       window.removeEventListener("unhandledrejection", onUnhandledRejection);
     };
   }, []);
-
-  useEffect(() => {
-    const question = questions[currentIndex];
-    if (
-      answerMode !== "auto-correct" ||
-      question?.userAnswer === undefined ||
-      question.userAnswer !== question.correctAnswer
-    ) {
-      return;
-    }
-
-    const timeout = window.setTimeout(() => {
-      if (currentIndex === questions.length - 1) {
-        finishTest();
-        return;
-      }
-      const nextIndex = currentIndex + 1;
-      setCurrentIndex(nextIndex);
-      writeStorage(CURRENT_TEST_KEY, {
-        mode: selectedMode,
-        topic: selectedTopic?.topic ?? null,
-        ticket: selectedTicket ?? undefined,
-        category: randomCategory ?? undefined,
-        startedAt: timerStartedAt ?? undefined,
-        currentIndex: nextIndex,
-        questions,
-      });
-    }, 350);
-    return () => window.clearTimeout(timeout);
-  }, [answerMode, currentIndex, questions, randomCategory, selectedMode, selectedTopic, timerStartedAt]);
 
   return (
     <div className="client-app">
@@ -941,123 +641,11 @@ function App() {
         {visitorThanksVisible && <VisitorThanksNotice onReaction={reportVisitorThanksReaction} />}
 
         {view === "home" && (
-          <>
-            {interruptedTest && <ResumeTestNotice test={interruptedTest} onResume={resumeInterruptedTest} />}
-            <section className="client-hero">
-              <div>
-                <p className="client-eyebrow">Твій простір для підготовки</p>
-                <h1>
-                  Тести ПДР
-                  <br />
-                  <em>України онлайн.</em>
-                </h1>
-                <p className="client-lead">
-                  Тренуйся за темами, проходь пробні іспити та закріплюй питання, у яких помилився.
-                </p>
-                <button className="client-primary" type="button" onClick={() => setView("topics")}>
-                  Обрати тему <span aria-hidden="true">→</span>
-                </button>
-              </div>
-              <div className="client-hero-image">
-                <img src="/images/hero-road.jpg" alt="" />
-              </div>
-            </section>
-
-            <section className="client-stats" aria-label="Статистика">
-              <article>
-                <span>Пройдено тестів</span>
-                <strong>{history.length}</strong>
-                <small>Збережено на цьому пристрої</small>
-              </article>
-              <article>
-                <span>Середній результат</span>
-                <strong>{average === null ? "—" : `${average}%`}</strong>
-                <div className="client-stat-submetrics">
-                  <span><strong>{homeAverages.week}</strong><small>7 днів</small></span>
-                  <span><strong>{homeAverages.today}</strong><small>сьогодні</small></span>
-                </div>
-              </article>
-              <article>
-                <span>Питань у базі</span>
-                <strong>{loading ? "…" : totalQuestions.toLocaleString("uk-UA")}</strong>
-                <small>{availableTopics.length} доступних тем</small>
-              </article>
-              <article>
-                <span>Активна серія</span>
-                <strong>{streakDays}</strong>
-                <small>днів поспіль</small>
-              </article>
-              <article>
-                <span>Прогрес тем</span>
-                <strong>{topicProgressStats.passed}</strong>
-                <small>тем із результатом 90%+</small>
-                <small>{topicProgressStats.notStarted} ще не розпочато</small>
-              </article>
-            </section>
-
-            <section className="client-section">
-              <div className="client-section-heading">
-                <div>
-                  <p className="client-eyebrow">Почати тренування</p>
-                  <h2>Обери формат</h2>
-                </div>
-                <span>01 / 03</span>
-              </div>
-              <div className="client-mode-grid">
-                <button className="client-mode-card" type="button" onClick={() => setView("topics")}>
-                  <span className="client-mode-number">01</span>
-                  <strong>За темою</strong>
-                  <span>Зосередься на конкретному розділі</span>
-                  <span className="client-mode-arrow" aria-hidden="true">↗</span>
-                </button>
-                <button className="client-mode-card is-primary" type="button" onClick={() => requestMode("random")}>
-                  <span className="client-mode-number">02</span>
-                  <strong>Випадковий тест</strong>
-                  <span>20 питань, як на теоретичному іспиті</span>
-                  <span className="client-mode-arrow" aria-hidden="true">↗</span>
-                </button>
-                <button className="client-mode-card" type="button" onClick={() => requestMode("mistakes")}>
-                  <span className="client-mode-number">03</span>
-                  <strong>Мої помилки</strong>
-                  <span>{errors.length ? `${errors.length} питань для повторення` : "Поки помилок немає"}</span>
-                  <span className="client-mode-arrow" aria-hidden="true">↗</span>
-                </button>
-                <button className="client-mode-card" type="button" onClick={() => void openTickets()}>
-                  <span className="client-mode-number">04</span>
-                  <strong>Білети</strong>
-                  <span>Повні іспити по 19–20 питань</span>
-                  <span className="client-mode-arrow" aria-hidden="true">↗</span>
-                </button>
-                <button className="client-mode-card" type="button" onClick={() => setView("saved")}>
-                  <span className="client-mode-number">05</span>
-                  <strong>Збережені питання</strong>
-                  <span>{savedQuestions.length ? `${savedQuestions.length} питань у списку` : "Збирай питання для повторення"}</span>
-                  <span className="client-mode-arrow" aria-hidden="true">↗</span>
-                </button>
-              </div>
-            </section>
-
-            <section className="client-section client-topic-preview">
-              <div className="client-section-heading">
-                <div>
-                  <p className="client-eyebrow">Структура бази</p>
-                  <h2>Теми</h2>
-                </div>
-                <button className="client-text-button" type="button" onClick={() => setView("topics")}>
-                  Усі теми <span aria-hidden="true">→</span>
-                </button>
-              </div>
-              <div className="client-topic-list">
-                {availableTopics.slice(0, 5).map((topic) => (
-                  <button className="client-topic-row" type="button" key={topic.file} onClick={() => requestTopic(topic)}>
-                    <span className="client-topic-dot" />
-                    <span>{topic.topic}</span>
-                    <small>{topic.count} питань</small>
-                  </button>
-                ))}
-              </div>
-            </section>
-          </>
+          <HomePage {...{
+            setView, interruptedTest, resumeInterruptedTest, history, average, homeAverages, loading,
+            totalQuestions, availableTopics, streakDays, topicProgressStats, requestMode, errors,
+            savedQuestions, openTickets, requestTopic,
+          }} />
         )}
 
         {view === "topics" && <TopicsPage {...{ setView, search, setSearch, loading, visibleTopics, topicProgress, lastOpenedTopic, loadingTopic, requestTopic }} />}
@@ -1075,70 +663,7 @@ function App() {
 
         {view === "saved" && <SavedPage {...{ setView, savedQuestions, requestSavedTest, setConfirmClearSaved, expandedSavedId, setExpandedSavedId, removeSavedQuestion }} />}
 
-        {view === "results" && (
-          <section className="client-section client-topics-page">
-            <button className="client-back-link" type="button" onClick={() => setView("home")}>← Головна</button>
-            <p className="client-eyebrow">Аналітика</p>
-            <h1>Твоя статистика</h1>
-            {history.length === 0 ? (
-              <div className="client-empty-state">
-                <h2>Ще немає завершених тестів</h2>
-                <p>Пройди перший тест, щоб побачити статистику.</p>
-                <button className="client-primary" type="button" onClick={() => requestMode("random")}>Почати тест <span aria-hidden="true">→</span></button>
-              </div>
-            ) : (
-              <>
-                <p className="client-lead">Пройдено {history.length} тестів. Результати збережено на цьому пристрої.</p>
-                <div className="client-results-stats">
-                  <article><span>Всього тестів</span><strong>{history.length}</strong></article>
-                  <article><span>Всього питань</span><strong>{resultStats.totalQuestions}</strong></article>
-                  <article><span>Правильних відповідей</span><strong>{resultStats.totalCorrect}</strong></article>
-                  <article><span>Іспитів складено / не складено</span><strong>{resultStats.passedExams} / {resultStats.failedExams}</strong></article>
-                  <article><span>Помилок у тестах</span><strong>{resultStats.totalErrors}</strong></article>
-                  <article><span>Питань для повторення</span><strong>{errors.length}</strong></article>
-                </div>
-                <section className="client-weekly-stats" aria-labelledby="weekly-stats-title">
-                  <p className="client-eyebrow">Останні 7 днів</p>
-                  <h2 id="weekly-stats-title">Ритм підготовки</h2>
-                  <div className="client-chart-legend">
-                    <span><i className="is-topic" />За темами</span>
-                    <span><i className="is-ticket" />Білети</span>
-                    <span><i className="is-exam" />Іспити</span>
-                    <span><i className="is-total" />Усього</span>
-                    <span><i className="is-failed" />Не складено</span>
-                  </div>
-                  <div className="client-weekly-chart" role="img" aria-label="Кількість пройдених тестів за типом у кожен день за останні сім днів">
-                    {weeklyStats.map((day) => {
-                      const label = new Intl.DateTimeFormat("uk-UA", { weekday: "short", day: "numeric", month: "short" }).format(day.date);
-                      const bars = [
-                        ["topic", day.topic],
-                        ["ticket", day.tickets],
-                        ["exam", day.exams],
-                        ["total", day.total],
-                        ["failed", day.failed],
-                      ] as const;
-                      return (
-                        <div className="client-chart-day" key={getLocalDateKey(day.date)} aria-label={`${label}: ${day.total} тестів, ${day.failed} іспитів не складено`}>
-                          <div className="client-chart-bars">
-                            {bars.map(([kind, count]) => (
-                              <span
-                                className={`is-${kind}`}
-                                key={kind}
-                                title={`${kind}: ${count}`}
-                                style={{ height: `${Math.max(count ? 8 : 2, count / weeklyMaximum * 100)}%` }}
-                              />
-                            ))}
-                          </div>
-                          <span>{label}</span>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </section>
-              </>
-            )}
-          </section>
-        )}
+        {view === "results" && <StatisticsPage {...{ setView, history, requestMode, resultStats, errors, weeklyStats, weeklyMaximum }} />}
 
         {view === "errors" && (
           <ErrorsPage
@@ -1150,216 +675,33 @@ function App() {
           />
         )}
 
-        {view === "settings" && (
-          <section className="client-section client-topics-page">
-            <button className="client-back-link" type="button" onClick={() => setView("home")}>← Головна</button>
-            <p className="client-eyebrow">Персоналізація</p>
-            <h1>Режим відповіді</h1>
-            <p className="client-lead">Обери, як показувати результат після вибору відповіді. Налаштування збережеться на цьому пристрої.</p>
-            <fieldset className="client-answer-modes">
-              <legend className="sr-only">Режим відповіді</legend>
-              <label className={answerMode === "instant" ? "is-selected" : ""}>
-                <input type="radio" name="client-answer-mode" value="instant" checked={answerMode === "instant"} onChange={() => changeAnswerMode("instant")} />
-                <span><strong>Миттєва перевірка</strong><small>Після вибору відповіді одразу покажемо, чи вона правильна.</small></span>
-              </label>
-              <label className={answerMode === "check" ? "is-selected" : ""}>
-                <input type="radio" name="client-answer-mode" value="check" checked={answerMode === "check"} onChange={() => changeAnswerMode("check")} />
-                <span><strong>Спочатку перевірити</strong><small>Обери відповідь і підтверди її кнопкою «Перевірити». Вибір можна змінити до підтвердження.</small></span>
-              </label>
-              <label className={answerMode === "auto-correct" ? "is-selected" : ""}>
-                <input type="radio" name="client-answer-mode" value="auto-correct" checked={answerMode === "auto-correct"} onChange={() => changeAnswerMode("auto-correct")} />
-                <span><strong>Автоперехід після правильної відповіді</strong><small>Правильна відповідь автоматично веде далі; після помилки можна продовжити самостійно.</small></span>
-              </label>
-            </fieldset>
-          </section>
-        )}
+        {view === "settings" && <SettingsPage {...{ setView, answerMode, changeAnswerMode }} />}
 
         {view === "feedback" && (
-          <section className="client-section client-topics-page">
-            <button className="client-back-link" type="button" onClick={() => setView("home")}>← Головна</button>
-            <p className="client-eyebrow">Ми на зв’язку</p>
-            <h1>Є питання, скарга чи пропозиція?</h1>
-            <p className="client-lead">Напиши, що допоможе зробити Roadwise кращим. Можна залишитися анонімно або додати контакт для відповіді.</p>
-            <form className="client-feedback-form" onSubmit={(event) => void submitFeedback(event)}>
-              <label htmlFor="client-feedback-message">Ваше повідомлення</label>
-              <textarea id="client-feedback-message" rows={7} maxLength={2000} required value={feedbackMessage} onChange={(event) => setFeedbackMessage(event.target.value)} placeholder="Розкажіть, що трапилося або що варто покращити" />
-              <label htmlFor="client-feedback-contact">Контакт для відповіді <span>необов’язково</span></label>
-              <input id="client-feedback-contact" type="text" maxLength={200} value={feedbackContact} onChange={(event) => setFeedbackContact(event.target.value)} placeholder="Telegram, email або телефон" />
-              <button className="client-primary" type="submit" disabled={feedbackSending || !feedbackMessage.trim()}>{feedbackSending ? "Надсилаємо…" : "Надіслати повідомлення"} <span aria-hidden="true">→</span></button>
-              {feedbackStatus && <p className={`client-form-status${feedbackStatus.startsWith("Дякуємо") ? " is-success" : feedbackSending ? "" : " is-error"}`} role="status">{feedbackStatus}</p>}
-            </form>
-          </section>
+          <FeedbackPage {...{
+            setView, submitFeedback, feedbackMessage, setFeedbackMessage, feedbackContact,
+            setFeedbackContact, feedbackSending, feedbackStatus,
+          }} />
         )}
 
         {view === "quiz" && currentQuestion && (selectedMode !== "topic" || selectedTopic) && (
-          <section className="client-quiz">
-            <div className="client-quiz-header">
-              <button className="client-back-link" type="button" onClick={selectedMode === "topic" ? returnToTopics : returnToCurrentList}>
-                {selectedMode === "topic" ? "← Список тем" : selectedMode === "ticket" ? "← Список білетів" : selectedMode === "saved" ? "← Збережені питання" : "← Головна"}
-              </button>
-              <span>{modeLabel}</span>
-              {["random", "ticket"].includes(selectedMode) && timerStartedAt !== null && (
-                <button className={`client-quiz-timer${timerHidden ? " is-hidden" : ""}`} type="button" aria-pressed={timerHidden} aria-label={timerHidden ? "Показати таймер" : "Приховати таймер"} onClick={toggleTimerVisibility}>
-                  <span aria-hidden="true">◷</span>
-                  {timerHidden ? "Час приховано" : formatDuration(timerNow - timerStartedAt)}
-                </button>
-              )}
-            </div>
-            <div className="client-quiz-progress">
-              <div className="client-progress-track">
-                <span style={{ width: `${(answeredCount / questions.length) * 100}%` }} />
-              </div>
-              <div className="client-quiz-meta">
-                <span>Помилки: {incorrectCount} / Відповіді: {answeredCount} / {questions.length}</span>
-                <span>Питання {currentIndex + 1} з {questions.length}</span>
-              </div>
-            </div>
-            <div className="client-question-nav" aria-label="Навігація питаннями">
-              {questions.map((question, index) => {
-                const isCorrect = question.userAnswer === question.correctAnswer;
-                const answered = question.userAnswer !== undefined;
-                return (
-                  <button
-                    className={`${index === currentIndex ? "is-current" : ""}${answered ? (isCorrect ? " is-correct" : " is-wrong") : ""}`}
-                    type="button"
-                    key={question.id}
-                    onClick={() => goToQuestion(index)}
-                    aria-label={`Питання ${index + 1}${answered ? (isCorrect ? ", правильно" : ", помилка") : ""}`}
-                  >
-                    {index + 1}
-                  </button>
-                );
-              })}
-            </div>
-            <article className="client-question-card">
-              <div className="client-question-label">
-                <span>{currentQuestion.topic}</span>
-                <span>{currentQuestion.id}</span>
-              </div>
-              <h1>{currentQuestion.question}</h1>
-              {currentQuestion.image && <QuestionImage key={currentQuestion.id} question={currentQuestion} />}
-              <button
-                className={`client-save-question${savedQuestions.some((question) => question.id === currentQuestion.id) ? " is-saved" : ""}`}
-                type="button"
-                aria-pressed={savedQuestions.some((question) => question.id === currentQuestion.id)}
-                onClick={() => toggleSavedQuestion(currentQuestion)}
-              >
-                {savedQuestions.some((question) => question.id === currentQuestion.id) ? "✓ Збережено" : "☆ Зберегти питання"}
-              </button>
-              <button className="client-text-button client-report-question" type="button" onClick={() => { setReportMessage(""); setReportStatus(""); setShowReportModal(true); }}>
-                Повідомити про помилку в питанні
-              </button>
-              <div className="client-answers">
-                {currentQuestion.answers.map((answer, index) => {
-                  const answered = currentQuestion.userAnswer !== undefined;
-                  const selectedAnswer = answered ? currentQuestion.userAnswer : currentQuestion.pendingAnswer;
-                  const selected = selectedAnswer === index;
-                  const isCorrectAnswer = index === currentQuestion.correctAnswer;
-                  const showCorrect = answered && currentQuestion.showCorrectAnswer && isCorrectAnswer;
-                  const answerState = answered
-                    ? selected ? (isCorrectAnswer ? "is-correct" : "is-wrong") : showCorrect ? "is-correct is-revealed" : ""
-                    : selected ? "is-selected" : "";
-                  return (
-                    <button
-                      className={`client-answer ${answerState}`}
-                      type="button"
-                      key={`${currentQuestion.id}-${index}`}
-                      disabled={answered}
-                      aria-pressed={selected}
-                      onClick={() => answerQuestion(index)}
-                    >
-                      <span>{String.fromCharCode(65 + index)}</span>
-                      <span>{answer}</span>
-                    </button>
-                  );
-                })}
-              </div>
-              {currentQuestion.userAnswer !== undefined &&
-                currentQuestion.userAnswer !== currentQuestion.correctAnswer &&
-                !currentQuestion.showCorrectAnswer && (
-                  <button className="client-text-button client-correct-answer" type="button" onClick={showCorrectAnswer}>
-                    Показати правильну відповідь
-                  </button>
-                )}
-              <div className="client-quiz-actions">
-                {answerMode === "check" && currentQuestion.userAnswer === undefined && (
-                  <button
-                    className="client-primary"
-                    type="button"
-                    disabled={currentQuestion.pendingAnswer === undefined}
-                    onClick={() => {
-                      if (currentQuestion.pendingAnswer !== undefined) recordAnswer(currentQuestion.pendingAnswer);
-                    }}
-                  >
-                    Перевірити відповідь
-                  </button>
-                )}
-                {currentQuestion.userAnswer !== undefined && (
-                  <button className="client-primary" type="button" onClick={nextQuestion}>
-                    {currentIndex === questions.length - 1 ? "Завершити тест" : "Наступне питання"} <span aria-hidden="true">→</span>
-                  </button>
-                )}
-              </div>
-            </article>
-          </section>
+          <QuizPage
+            {...{
+              selectedMode, returnToTopics, returnToCurrentList, modeLabel, timerStartedAt, timerHidden,
+              toggleTimerVisibility, formatDuration, timerNow, answeredCount, questions, incorrectCount,
+              currentIndex, goToQuestion, currentQuestion, savedQuestions, toggleSavedQuestion,
+              answerQuestion, showCorrectAnswer, answerMode, recordAnswer, nextQuestion,
+            }}
+            onReport={() => { setReportMessage(""); setReportStatus(""); setShowReportModal(true); }}
+          />
         )}
 
         {view === "result" && result && (
-          <section className="client-result">
-            <p className="client-eyebrow">Результат тренування</p>
-            <h1>{Math.round((result.correct / result.total) * 100)}%</h1>
-            <h2>
-              {result.passed
-                ? selectedMode === "random" ? "Іспит складено!" : selectedMode === "ticket" ? "Білет складено!" : "Тему пройдено!"
-                : selectedMode === "random" || selectedMode === "ticket" ? "Іспит не складено." : "Є над чим попрацювати."}
-            </h2>
-            <p>Правильних відповідей: {result.correct} з {result.total}. Результат збережено локально.</p>
-            {result.durationMs !== null && (
-              <p>Час складання: {`${String(Math.floor(result.durationMs / 60000)).padStart(2, "0")}:${String(Math.floor((result.durationMs % 60000) / 1000)).padStart(2, "0")}`}</p>
-            )}
-            {missedQuestions.length > 0 && (
-              <section className="client-result-review" aria-labelledby="result-review-title">
-                <p className="client-eyebrow">Робота над помилками</p>
-                <h3 id="result-review-title">Питання для повторення · {missedQuestions.length}</h3>
-                <div className="client-result-review-list">
-                  {missedQuestions.map((question) => (
-                    <article className="client-result-review-item" key={question.id}>
-                      <p className="client-eyebrow">{question.topic} · {question.id}</p>
-                      <h4>{question.question}</h4>
-                      {question.image && <QuestionImage key={question.id} question={question} />}
-                      <p className="client-result-review-answer is-wrong">
-                        Твоя відповідь: {question.userAnswer === undefined ? "Без відповіді" : question.answers[question.userAnswer] ?? "Невідомий варіант"}
-                      </p>
-                      <p className="client-result-review-answer is-correct">
-                        Правильна відповідь: {question.correctAnswer === null ? "не визначена" : question.answers[question.correctAnswer] ?? "не знайдена"}
-                      </p>
-                    </article>
-                  ))}
-                </div>
-              </section>
-            )}
-            <div className="client-result-actions">
-              {selectedMode === "topic" && selectedTopic && (
-                <>
-                  <button className="client-primary" type="button" onClick={() => requestTopic(selectedTopic)}>
-                    Пройти ще раз <span aria-hidden="true">↻</span>
-                  </button>
-                  <button className="client-secondary" type="button" onClick={returnToTopics}>До списку тем</button>
-                </>
-              )}
-              {selectedMode === "random" && <button className="client-primary" type="button" onClick={() => requestMode("random")}>Ще один іспит <span aria-hidden="true">↻</span></button>}
-              {selectedMode === "ticket" && selectedTicket !== null && <button className="client-primary" type="button" onClick={() => requestTicket(selectedTicket)}>Пройти білет ще раз <span aria-hidden="true">↻</span></button>}
-              {selectedMode === "mistakes" && errors.length > 0 && <button className="client-primary" type="button" onClick={() => requestMode("mistakes")}>Повторити помилки <span aria-hidden="true">↻</span></button>}
-              {selectedMode === "saved" && savedQuestions.length > 0 && <button className="client-primary" type="button" onClick={requestSavedTest}>Повторити збережені <span aria-hidden="true">↻</span></button>}
-              {selectedMode === "ticket" && <button className="client-secondary" type="button" onClick={() => void openTickets()}>До білетів</button>}
-              {selectedMode === "saved" && <button className="client-secondary" type="button" onClick={() => setView("saved")}>До збережених</button>}
-              <button className="client-secondary" type="button" onClick={() => setView("home")}>На головну</button>
-            </div>
-            <button className="client-secondary client-share-result" type="button" disabled={shareSending} onClick={() => void shareTestResult()}>
-              {shareSending ? "Готуємо картку…" : "Поділитися результатом"}
-            </button>
-            {shareStatus && <p className="client-form-status" role="status">{shareStatus}</p>}
-          </section>
+          <ResultPage {...{
+            result, selectedMode, missedQuestions, selectedTopic, requestTopic, returnToTopics, requestMode,
+            selectedTicket, requestTicket, errors, savedQuestions, requestSavedTest, openTickets, setView,
+            shareSending, shareTestResult, shareStatus,
+          }} />
         )}
       </main>
       {loadingTopic && <LoadingNotice />}

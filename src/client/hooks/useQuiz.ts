@@ -1,0 +1,349 @@
+import { useEffect, useMemo, useState, type Dispatch, type SetStateAction } from "react";
+import { EXAM_PASS_PERCENT } from "../quiz";
+import { ANSWER_MODE_KEY, CURRENT_TEST_KEY, HISTORY_KEY, getAnswerMode, readStorage, writeStorage } from "../storage";
+import type { AnswerMode, HistoryEntry, Question, RandomCategory, SavedTopicTest, TestMode, TopicEntry, TicketProgress, View } from "../types";
+import type { useReviewQuestions } from "./useReviewQuestions";
+import type { useTopicTests } from "./useTopicTests";
+
+interface QuizOptions {
+  view: View;
+  setView: Dispatch<SetStateAction<View>>;
+  topics: TopicEntry[];
+  review: ReturnType<typeof useReviewQuestions>;
+  topicTests: ReturnType<typeof useTopicTests>;
+  recordTicketProgress: (ticketNumber: number, progress: TicketProgress) => void;
+  showError: (message: string) => void;
+  clearError: () => void;
+  checkTargetedSurvey: () => Promise<void>;
+}
+
+export function useQuiz({
+  view, setView, topics, review, topicTests, recordTicketProgress, showError, clearError, checkTargetedSurvey,
+}: QuizOptions) {
+  const [history, setHistory] = useState<HistoryEntry[]>(() => readStorage(HISTORY_KEY, []));
+  const [selectedTopic, setSelectedTopic] = useState<TopicEntry | null>(null);
+  const [selectedTicket, setSelectedTicket] = useState<number | null>(null);
+  const [selectedMode, setSelectedMode] = useState<TestMode>("topic");
+  const [randomCategory, setRandomCategory] = useState<RandomCategory | null>(null);
+  const [questions, setQuestions] = useState<Question[]>([]);
+  const [currentIndex, setCurrentIndex] = useState(0);
+  const [result, setResult] = useState<{ correct: number; total: number; passed: boolean; durationMs: number | null } | null>(null);
+  const [answerMode, setAnswerMode] = useState(getAnswerMode);
+  const [interruptedTest, setInterruptedTest] = useState<SavedTopicTest | null>(null);
+  const [pendingTopic, setPendingTopic] = useState<TopicEntry | null>(null);
+  const [pendingMode, setPendingMode] = useState<Exclude<TestMode, "topic"> | null>(null);
+  const [pendingTicket, setPendingTicket] = useState<number | null>(null);
+  const [examFailedPrompt, setExamFailedPrompt] = useState(false);
+  const [examFailed, setExamFailed] = useState(false);
+  const [timerStartedAt, setTimerStartedAt] = useState<number | null>(null);
+  const [timerNow, setTimerNow] = useState(Date.now);
+
+  const currentQuestion = questions[currentIndex];
+  const missedQuestions = useMemo(
+    () => questions.filter((question) => question.userAnswer !== question.correctAnswer),
+    [questions],
+  );
+  const answeredCount = questions.filter((question) => question.userAnswer !== undefined).length;
+  const incorrectCount = questions.filter(
+    (question) => question.userAnswer !== undefined && question.userAnswer !== question.correctAnswer,
+  ).length;
+  const modeLabel =
+    selectedMode === "topic" ? selectedTopic?.topic ?? "Обери тему" :
+      selectedMode === "random" ? "Випадковий іспит" :
+        selectedMode === "ticket" ? `Білет ${selectedTicket}` :
+          selectedMode === "saved" ? "Збережені питання" : "Мої помилки";
+
+  useEffect(() => {
+    if (!["random", "ticket"].includes(selectedMode) || view !== "quiz" || timerStartedAt === null) return;
+    const interval = window.setInterval(() => setTimerNow(Date.now()), 1000);
+    return () => window.clearInterval(interval);
+  }, [selectedMode, timerStartedAt, view]);
+
+  function beginTopicTest(topic: TopicEntry, shuffledQuestions: Question[]) {
+    setSelectedTopic(topic);
+    setSelectedTicket(null);
+    setSelectedMode("topic");
+    setRandomCategory(null);
+    setQuestions(shuffledQuestions);
+    setCurrentIndex(0);
+    setResult(null);
+    setView("quiz");
+    setTimerStartedAt(null);
+    setInterruptedTest(null);
+    setPendingMode(null);
+    setPendingTopic(null);
+    writeStorage(CURRENT_TEST_KEY, {
+      mode: "topic",
+      topic: topic.topic,
+      ticket: null,
+      currentIndex: 0,
+      questions: shuffledQuestions,
+    });
+  }
+
+  function beginTest(
+    mode: TestMode,
+    testQuestions: Question[],
+    options: { topic?: TopicEntry; ticket?: number; category?: RandomCategory; startedAt?: number | null } = {},
+  ) {
+    const sanitizedQuestions = testQuestions.map(
+      ({ userAnswer: _answer, pendingAnswer: _pending, showCorrectAnswer: _shown, ...question }) => question,
+    );
+    setSelectedTopic(options.topic ?? null);
+    setSelectedTicket(options.ticket ?? null);
+    setSelectedMode(mode);
+    setRandomCategory(mode === "random" ? options.category ?? null : null);
+    setQuestions(sanitizedQuestions);
+    setCurrentIndex(0);
+    setResult(null);
+    setView("quiz");
+    const startedAt = options.startedAt ?? (mode === "ticket" ? Date.now() : null);
+    setTimerStartedAt(startedAt);
+    setTimerNow(Date.now());
+    setExamFailedPrompt(false);
+    setExamFailed(false);
+    setInterruptedTest(null);
+    setPendingMode(null);
+    setPendingTopic(null);
+    setPendingTicket(null);
+    writeStorage(CURRENT_TEST_KEY, {
+      mode,
+      topic: options.topic?.topic ?? null,
+      ticket: options.ticket,
+      category: mode === "random" ? options.category : undefined,
+      startedAt: startedAt ?? undefined,
+      currentIndex: 0,
+      questions: sanitizedQuestions,
+    });
+    void fetch("/api/analytics/event", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ event: "test_started", mode, topic: options.topic?.topic ?? "all", total: sanitizedQuestions.length }),
+      keepalive: true,
+    }).then((response) => {
+      if (!response.ok) throw new Error(`Не вдалося записати початок тесту (${response.status}).`);
+    }).catch((error: unknown) => console.error("Could not record started test.", error));
+  }
+
+  function resumeInterruptedTest() {
+    if (!interruptedTest) return;
+    const topic = interruptedTest.mode === "topic"
+      ? topics.find((entry) => entry.topic === interruptedTest.topic)
+      : null;
+    if (interruptedTest.mode === "topic" && !topic) {
+      showError("Не вдалося знайти тему для незавершеного тесту. Спробуй почати її заново.");
+      return;
+    }
+    setSelectedTopic(topic ?? null);
+    setSelectedTicket(interruptedTest.mode === "ticket" ? interruptedTest.ticket ?? null : null);
+    setSelectedMode(interruptedTest.mode);
+    setRandomCategory(interruptedTest.category ?? null);
+    setQuestions(interruptedTest.questions);
+    setCurrentIndex(Math.max(0, Math.min(interruptedTest.currentIndex, interruptedTest.questions.length - 1)));
+    setResult(null);
+    setView("quiz");
+    setTimerStartedAt(["random", "ticket"].includes(interruptedTest.mode) ? interruptedTest.startedAt ?? Date.now() : null);
+    setTimerNow(Date.now());
+    setExamFailed(interruptedTest.mode === "random" && interruptedTest.questions.some(
+      (question) => question.userAnswer !== undefined && question.userAnswer !== question.correctAnswer,
+    ));
+    setPendingTopic(null);
+    setPendingMode(null);
+    setPendingTicket(null);
+  }
+
+  function changeAnswerMode(mode: AnswerMode) {
+    setAnswerMode(mode);
+    localStorage.setItem(ANSWER_MODE_KEY, mode);
+    setQuestions((current) =>
+      current.map((question) => {
+        const { pendingAnswer: _pendingAnswer, ...rest } = question;
+        return rest;
+      }),
+    );
+  }
+
+  function answerQuestion(answerIndex: number) {
+    if (!currentQuestion || currentQuestion.userAnswer !== undefined) return;
+    if (answerMode === "check") {
+      setQuestions((current) =>
+        current.map((question, index) =>
+          index === currentIndex ? { ...question, pendingAnswer: answerIndex } : question,
+        ),
+      );
+      return;
+    }
+    recordAnswer(answerIndex);
+  }
+
+  function recordAnswer(answerIndex: number) {
+    if (
+      selectedMode === "random" &&
+      !examFailed &&
+      answerIndex !== currentQuestion?.correctAnswer &&
+      (questions.length - incorrectCount - 1) / questions.length < EXAM_PASS_PERCENT / 100
+    ) {
+      setExamFailed(true);
+      setExamFailedPrompt(true);
+    }
+    const updated = questions.map((question, index) =>
+      index === currentIndex
+        ? { ...question, userAnswer: answerIndex, pendingAnswer: undefined, showCorrectAnswer: false }
+        : question,
+    );
+    setQuestions(updated);
+    if (selectedMode === "topic" && selectedTopic) topicTests.markTopicAnswered(selectedTopic);
+    writeStorage(CURRENT_TEST_KEY, {
+      mode: selectedMode,
+      topic: selectedTopic?.topic ?? null,
+      ticket: selectedTicket ?? undefined,
+      category: randomCategory ?? undefined,
+      startedAt: timerStartedAt ?? undefined,
+      currentIndex,
+      questions: updated,
+    });
+  }
+
+  function goToQuestion(index: number) {
+    setCurrentIndex(index);
+    writeStorage(CURRENT_TEST_KEY, {
+      mode: selectedMode,
+      topic: selectedTopic?.topic ?? null,
+      ticket: selectedTicket ?? undefined,
+      category: randomCategory ?? undefined,
+      startedAt: timerStartedAt ?? undefined,
+      currentIndex: index,
+      questions,
+    });
+  }
+
+  function showCorrectAnswer() {
+    setQuestions((current) =>
+      current.map((question, index) =>
+        index === currentIndex ? { ...question, showCorrectAnswer: true } : question,
+      ),
+    );
+  }
+
+  function nextQuestion() {
+    if (!currentQuestion || currentQuestion.userAnswer === undefined) return;
+    if (currentIndex < questions.length - 1) {
+      goToQuestion(currentIndex + 1);
+      return;
+    }
+    finishTest();
+  }
+
+  function finishTest() {
+    const correct = questions.filter((question) => question.userAnswer === question.correctAnswer).length;
+    const wrongQuestions = questions.filter((question) => question.userAnswer !== question.correctAnswer);
+    const percent = Math.round((correct / questions.length) * 100);
+    const passed = selectedMode === "ticket" ? correct >= 18 : percent >= EXAM_PASS_PERCENT;
+    const nextErrors = review.getUpdatedErrors(questions);
+    const entry: HistoryEntry = {
+      percent,
+      correct,
+      total: questions.length,
+      passed,
+      mode: selectedMode,
+      topic: selectedTopic?.topic ?? null,
+      durationMs: ["random", "ticket"].includes(selectedMode) && timerStartedAt !== null ? Date.now() - timerStartedAt : null,
+      date: new Date().toISOString(),
+    };
+    const nextHistory = [...history, entry];
+    const completedAt = entry.date;
+    const nextProgress = topicTests.getCompletedTopicProgress(
+      selectedMode === "topic" ? selectedTopic : null,
+      wrongQuestions.length,
+      percent,
+      completedAt,
+    );
+    review.setErrors(nextErrors);
+    setHistory(nextHistory);
+    topicTests.setTopicProgress(nextProgress);
+    if (selectedMode === "ticket" && selectedTicket !== null) {
+      recordTicketProgress(selectedTicket, {
+        correct,
+        mistakes: wrongQuestions.length,
+        passed,
+        completedAt,
+      });
+    }
+    setResult({ correct, total: questions.length, passed, durationMs: entry.durationMs });
+    setView("result");
+    setInterruptedTest(null);
+    setTimerStartedAt(null);
+    setExamFailedPrompt(false);
+    setExamFailed(false);
+    review.persistErrors(nextErrors);
+    writeStorage(HISTORY_KEY, nextHistory);
+    topicTests.persistTopicProgress(nextProgress);
+    localStorage.removeItem(CURRENT_TEST_KEY);
+    void fetch("/api/analytics/event", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ event: "test_completed", mode: selectedMode, topic: selectedTopic?.topic ?? "all", total: questions.length, correct }),
+      keepalive: true,
+    })
+      .then((response) => {
+        if (!response.ok) throw new Error(`Не вдалося записати завершення тесту (${response.status}).`);
+        return checkTargetedSurvey();
+      })
+      .catch((error: unknown) => console.error("Could not record completed test.", error));
+  }
+
+  function returnToTopics() {
+    setView("topics");
+    setResult(null);
+    setQuestions([]);
+    setSelectedTopic(null);
+    clearError();
+  }
+
+  function returnToCurrentList() {
+    setView(selectedMode === "ticket" ? "tickets" : selectedMode === "saved" ? "saved" : "home");
+    setResult(null);
+    setQuestions([]);
+    setSelectedTicket(null);
+    clearError();
+  }
+
+  useEffect(() => {
+    const question = questions[currentIndex];
+    if (
+      answerMode !== "auto-correct" ||
+      question?.userAnswer === undefined ||
+      question.userAnswer !== question.correctAnswer
+    ) {
+      return;
+    }
+
+    const timeout = window.setTimeout(() => {
+      if (currentIndex === questions.length - 1) {
+        finishTest();
+        return;
+      }
+      const nextIndex = currentIndex + 1;
+      setCurrentIndex(nextIndex);
+      writeStorage(CURRENT_TEST_KEY, {
+        mode: selectedMode,
+        topic: selectedTopic?.topic ?? null,
+        ticket: selectedTicket ?? undefined,
+        category: randomCategory ?? undefined,
+        startedAt: timerStartedAt ?? undefined,
+        currentIndex: nextIndex,
+        questions,
+      });
+    }, 350);
+    return () => window.clearTimeout(timeout);
+  }, [answerMode, currentIndex, questions, randomCategory, selectedMode, selectedTopic, timerStartedAt]);
+
+  return {
+    history, selectedTopic, selectedTicket, selectedMode, questions, currentIndex, result, answerMode,
+    interruptedTest, setInterruptedTest, pendingTopic, setPendingTopic, pendingMode, setPendingMode,
+    pendingTicket, setPendingTicket, examFailedPrompt, setExamFailedPrompt, timerStartedAt, timerNow,
+    currentQuestion, missedQuestions, answeredCount, incorrectCount, modeLabel,
+    beginTopicTest, beginTest, resumeInterruptedTest, changeAnswerMode, answerQuestion, recordAnswer,
+    goToQuestion, showCorrectAnswer, nextQuestion, returnToTopics, returnToCurrentList,
+  };
+}

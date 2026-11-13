@@ -1,0 +1,88 @@
+import type { Dispatch, SetStateAction } from "react";
+import type { useQuiz } from "../hooks/useQuiz";
+import type { Question, TestMode, TopicEntry, View } from "../types";
+import { QuestionImage } from "./QuestionImage";
+
+interface Props {
+  result: NonNullable<ReturnType<typeof useQuiz>["result"]>;
+  selectedMode: TestMode;
+  missedQuestions: Question[];
+  selectedTopic: TopicEntry | null;
+  requestTopic: (topic: TopicEntry) => void;
+  returnToTopics: () => void;
+  requestMode: (mode: "random" | "mistakes") => void;
+  selectedTicket: number | null;
+  requestTicket: (ticket: number) => void;
+  errors: string[];
+  savedQuestions: Question[];
+  requestSavedTest: () => void;
+  openTickets: () => Promise<void>;
+  setView: Dispatch<SetStateAction<View>>;
+  shareSending: boolean;
+  shareTestResult: () => Promise<void>;
+  shareStatus: string;
+}
+
+export function ResultPage({
+  result, selectedMode, missedQuestions, selectedTopic, requestTopic, returnToTopics, requestMode,
+  selectedTicket, requestTicket, errors, savedQuestions, requestSavedTest, openTickets, setView,
+  shareSending, shareTestResult, shareStatus,
+}: Props) {
+  return (
+    <section className="client-result">
+      <p className="client-eyebrow">Результат тренування</p>
+      <h1>{Math.round((result.correct / result.total) * 100)}%</h1>
+      <h2>
+        {result.passed
+          ? selectedMode === "random" ? "Іспит складено!" : selectedMode === "ticket" ? "Білет складено!" : "Тему пройдено!"
+          : selectedMode === "random" || selectedMode === "ticket" ? "Іспит не складено." : "Є над чим попрацювати."}
+      </h2>
+      <p>Правильних відповідей: {result.correct} з {result.total}. Результат збережено локально.</p>
+      {result.durationMs !== null && (
+        <p>Час складання: {`${String(Math.floor(result.durationMs / 60000)).padStart(2, "0")}:${String(Math.floor((result.durationMs % 60000) / 1000)).padStart(2, "0")}`}</p>
+      )}
+      {missedQuestions.length > 0 && (
+        <section className="client-result-review" aria-labelledby="result-review-title">
+          <p className="client-eyebrow">Робота над помилками</p>
+          <h3 id="result-review-title">Питання для повторення · {missedQuestions.length}</h3>
+          <div className="client-result-review-list">
+            {missedQuestions.map((question) => (
+              <article className="client-result-review-item" key={question.id}>
+                <p className="client-eyebrow">{question.topic} · {question.id}</p>
+                <h4>{question.question}</h4>
+                {question.image && <QuestionImage key={question.id} question={question} />}
+                <p className="client-result-review-answer is-wrong">
+                  Твоя відповідь: {question.userAnswer === undefined ? "Без відповіді" : question.answers[question.userAnswer] ?? "Невідомий варіант"}
+                </p>
+                <p className="client-result-review-answer is-correct">
+                  Правильна відповідь: {question.correctAnswer === null ? "не визначена" : question.answers[question.correctAnswer] ?? "не знайдена"}
+                </p>
+              </article>
+            ))}
+          </div>
+        </section>
+      )}
+      <div className="client-result-actions">
+        {selectedMode === "topic" && selectedTopic && (
+          <>
+            <button className="client-primary" type="button" onClick={() => requestTopic(selectedTopic)}>
+              Пройти ще раз <span aria-hidden="true">↻</span>
+            </button>
+            <button className="client-secondary" type="button" onClick={returnToTopics}>До списку тем</button>
+          </>
+        )}
+        {selectedMode === "random" && <button className="client-primary" type="button" onClick={() => requestMode("random")}>Ще один іспит <span aria-hidden="true">↻</span></button>}
+        {selectedMode === "ticket" && selectedTicket !== null && <button className="client-primary" type="button" onClick={() => requestTicket(selectedTicket)}>Пройти білет ще раз <span aria-hidden="true">↻</span></button>}
+        {selectedMode === "mistakes" && errors.length > 0 && <button className="client-primary" type="button" onClick={() => requestMode("mistakes")}>Повторити помилки <span aria-hidden="true">↻</span></button>}
+        {selectedMode === "saved" && savedQuestions.length > 0 && <button className="client-primary" type="button" onClick={requestSavedTest}>Повторити збережені <span aria-hidden="true">↻</span></button>}
+        {selectedMode === "ticket" && <button className="client-secondary" type="button" onClick={() => void openTickets()}>До білетів</button>}
+        {selectedMode === "saved" && <button className="client-secondary" type="button" onClick={() => setView("saved")}>До збережених</button>}
+        <button className="client-secondary" type="button" onClick={() => setView("home")}>На головну</button>
+      </div>
+      <button className="client-secondary client-share-result" type="button" disabled={shareSending} onClick={() => void shareTestResult()}>
+        {shareSending ? "Готуємо картку…" : "Поділитися результатом"}
+      </button>
+      {shareStatus && <p className="client-form-status" role="status">{shareStatus}</p>}
+    </section>
+  );
+}

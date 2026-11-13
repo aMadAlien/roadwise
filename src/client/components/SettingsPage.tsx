@@ -1,0 +1,34 @@
+import type { Dispatch, SetStateAction } from "react";
+import type { AnswerMode, View } from "../types";
+
+interface Props {
+  setView: Dispatch<SetStateAction<View>>;
+  answerMode: AnswerMode;
+  changeAnswerMode: (mode: AnswerMode) => void;
+}
+
+export function SettingsPage({ setView, answerMode, changeAnswerMode }: Props) {
+  return (
+    <section className="client-section client-topics-page">
+      <button className="client-back-link" type="button" onClick={() => setView("home")}>← Головна</button>
+      <p className="client-eyebrow">Персоналізація</p>
+      <h1>Режим відповіді</h1>
+      <p className="client-lead">Обери, як показувати результат після вибору відповіді. Налаштування збережеться на цьому пристрої.</p>
+      <fieldset className="client-answer-modes">
+        <legend className="sr-only">Режим відповіді</legend>
+        <label className={answerMode === "instant" ? "is-selected" : ""}>
+          <input type="radio" name="client-answer-mode" value="instant" checked={answerMode === "instant"} onChange={() => changeAnswerMode("instant")} />
+          <span><strong>Миттєва перевірка</strong><small>Після вибору відповіді одразу покажемо, чи вона правильна.</small></span>
+        </label>
+        <label className={answerMode === "check" ? "is-selected" : ""}>
+          <input type="radio" name="client-answer-mode" value="check" checked={answerMode === "check"} onChange={() => changeAnswerMode("check")} />
+          <span><strong>Спочатку перевірити</strong><small>Обери відповідь і підтверди її кнопкою «Перевірити». Вибір можна змінити до підтвердження.</small></span>
+        </label>
+        <label className={answerMode === "auto-correct" ? "is-selected" : ""}>
+          <input type="radio" name="client-answer-mode" value="auto-correct" checked={answerMode === "auto-correct"} onChange={() => changeAnswerMode("auto-correct")} />
+          <span><strong>Автоперехід після правильної відповіді</strong><small>Правильна відповідь автоматично веде далі; після помилки можна продовжити самостійно.</small></span>
+        </label>
+      </fieldset>
+    </section>
+  );
+}
