@@ -1,248 +1,16 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { AVAILABLE_TOPICS, RANDOM_TEST_CATEGORIES } from "../../available-topics.js";
-
-type View = "home" | "topics" | "tickets" | "saved" | "errors" | "results" | "settings" | "feedback" | "quiz" | "result";
-type AnswerMode = "check" | "instant" | "auto-correct";
-type TestMode = "topic" | "random" | "mistakes" | "ticket" | "saved";
-type RandomCategory = keyof typeof RANDOM_TEST_CATEGORIES;
-type SurveyQuestion =
-  | { title: string; type: "choice"; options: string[] }
-  | { title: string; type: "choice-other"; options: string[] }
-  | { title: string; type: "stars"; options: string[] }
-  | { title: string; type: "slider" };
-
-const targetedSurveyQuestions: SurveyQuestion[] = [
-  { title: "З якою метою ти найчастіше заходиш на Roadwise?", type: "choice", options: ["Готуюся до теоретичного іспиту", "Вчу окремі теми", "Повторюю складні питання", "Тренуюсь для себе", "Все одразу"] },
-  { title: "Який формат тренування використовуєш найчастіше?", type: "choice", options: ["За темами", "За білетами", "Випадковий іспит", "Мої помилки"] },
-  { title: "Чого тобі найбільше бракує або що варто покращити?", type: "choice-other", options: ["Пояснень до відповідей", "Більше різних режимів тренування", "Зручнішого повторення помилок", "Можливості зберігати питання по категоріях", "Нічого, усе необхідне є"] },
-  { title: "Наскільки вам зручно користуватися сайтом?", type: "stars", options: ["1", "2", "3", "4", "5"] },
-  { title: "Наскільки ймовірно, що порадиш Roadwise друзям?", type: "slider" },
-];
-
-const isSurveyPreview = ["localhost", "127.0.0.1"].includes(window.location.hostname) &&
-  new URLSearchParams(window.location.search).get("survey-test") === "1";
-const surveyPreviewSession = isSurveyPreview ? crypto.randomUUID() : null;
-
-interface TopicEntry {
-  topic: string;
-  file: string;
-  count: number;
-}
-
-interface Question {
-  id: string;
-  topic: string;
-  question: string;
-  image: string | null;
-  answers: string[];
-  correctAnswer: number | null;
-  source?: {
-    file: string;
-    page: number;
-    number: number;
-  } | null;
-  savedAt?: string;
-  userAnswer?: number;
-  pendingAnswer?: number;
-  showCorrectAnswer?: boolean;
-}
-
-interface HistoryEntry {
-  percent: number;
-  correct: number;
-  total: number;
-  passed: boolean;
-  mode: string;
-  topic: string | null;
-  durationMs: number | null;
-  date: string;
-}
-
-interface TopicProgress {
-  status: "started" | "completed";
-  mistakes?: number;
-  percent?: number;
-  completedAt?: string;
-  lastOpenedAt?: string;
-}
-
-interface SavedTopicTest {
-  mode: TestMode;
-  topic: string | null;
-  currentIndex: number;
-  questions: Question[];
-  category?: RandomCategory;
-  startedAt?: number;
-  ticket?: number;
-}
-
-interface TicketProgress {
-  correct: number;
-  mistakes: number;
-  passed: boolean;
-  completedAt: string;
-}
-
-const HISTORY_KEY = "roadwise-history";
-const ERRORS_KEY = "roadwise-errors";
-const TOPIC_PROGRESS_KEY = "roadwise-topic-progress";
-const CURRENT_TEST_KEY = "roadwise-test-progress";
-const ANSWER_MODE_KEY = "roadwise-answer-mode";
-const SAVED_KEY = "roadwise-saved";
-const TICKET_PROGRESS_KEY = "roadwise-ticket-progress";
-const DAILY_TOPIC_TEST_LIMIT = 3;
-const EXAM_PASS_PERCENT = 90;
-
-function readStorage<T>(key: string, fallback: T): T {
-  try {
-    const stored = localStorage.getItem(key);
-    return stored ? (JSON.parse(stored) as T) : fallback;
-  } catch (error) {
-    console.error(`Could not read local storage key "${key}".`, error);
-    return fallback;
-  }
-}
-
-function writeStorage<T>(key: string, value: T) {
-  localStorage.setItem(key, JSON.stringify(value));
-}
-
-function shuffle<T>(items: T[]): T[] {
-  const shuffled = [...items];
-  for (let index = shuffled.length - 1; index > 0; index -= 1) {
-    const swapIndex = Math.floor(Math.random() * (index + 1));
-    [shuffled[index], shuffled[swapIndex]] = [shuffled[swapIndex], shuffled[index]];
-  }
-  return shuffled;
-}
-
-function getAnswerMode(): AnswerMode {
-  const stored = localStorage.getItem(ANSWER_MODE_KEY);
-  if (stored === "auto") return "auto-correct";
-  return stored === "check" || stored === "auto-correct" ? stored : "instant";
-}
-
-function isTopicAvailable(topic: TopicEntry): boolean {
-  const topicId = topic.file.replace(/\.json$/, "");
-  return AVAILABLE_TOPICS.length === 0 || AVAILABLE_TOPICS.includes(topicId);
-}
-
-function getLocalDateKey(date: Date): string {
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
-}
-
-function getUtcDateKey(date: Date): string {
-  return date.toISOString().slice(0, 10);
-}
-
-let lastClientErrorAt = 0;
-
-function reportClientError(error: Error | string) {
-  if (Date.now() - lastClientErrorAt < 30_000) return;
-  lastClientErrorAt = Date.now();
-  const normalizedError = typeof error === "string" ? new Error(error) : error;
-  void fetch("/api/client-error", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      message: normalizedError.message,
-      stack: normalizedError.stack ?? "",
-      url: window.location.href,
-    }),
-    keepalive: true,
-  }).then((response) => {
-    if (!response.ok) throw new Error(`Client error report failed (${response.status}).`);
-  }).catch((reportingError: unknown) => {
-    console.error("Could not report client error.", reportingError);
-  });
-}
-
-function QuestionImage({ question, loading = "eager" }: { question: Question; loading?: "eager" | "lazy" }) {
-  const [imageSrc, setImageSrc] = useState(question.image ?? "");
-  const [failed, setFailed] = useState(false);
-  const [retried, setRetried] = useState(false);
-
-  useEffect(() => {
-    setImageSrc(question.image ?? "");
-    setFailed(false);
-    setRetried(false);
-  }, [question.id, question.image]);
-
-  if (!question.image) return null;
-
-  return (
-    <div className="client-question-image-frame">
-      {!failed && (
-        <img
-          className="client-question-image"
-          src={imageSrc}
-          alt={`Ілюстрація до питання ${question.id}`}
-          loading={loading}
-          onError={() => {
-            setFailed(true);
-            if (retried) {
-              reportClientError(`Зображення не завантажилось після повторної спроби: ${question.image} (питання ${question.id})`);
-            }
-          }}
-        />
-      )}
-      {failed && (
-        <div className="client-question-image-fallback" role="status">
-          <p>{retried ? "Перепрошуємо, зображення тимчасово недоступне." : "Не вдалося завантажити зображення."}</p>
-          {!retried && (
-            <button
-              className="client-secondary"
-              type="button"
-              onClick={() => {
-                setRetried(true);
-                setFailed(false);
-                const separator = question.image?.includes("?") ? "&" : "?";
-                setImageSrc(`${question.image}${separator}retry=${Date.now()}`);
-              }}
-            >
-              Спробувати ще раз
-            </button>
-          )}
-        </div>
-      )}
-    </div>
-  );
-}
-
-function getTestLabel(test: SavedTopicTest): string {
-  switch (test.mode) {
-    case "topic":
-      return `тест за темою «${test.topic}»`;
-    case "random":
-      return "випадковий іспит";
-    case "ticket":
-      return `білет ${test.ticket}`;
-    case "saved":
-      return "тест зі збережених питань";
-    case "mistakes":
-      return "тест за помилками";
-  }
-}
-
-function isSavedTopicTest(value: unknown): value is SavedTopicTest {
-  if (!value || typeof value !== "object") return false;
-  const saved = value as Partial<SavedTopicTest>;
-  return (
-    (saved.mode === "topic" || saved.mode === "random" || saved.mode === "mistakes" || saved.mode === "ticket" || saved.mode === "saved") &&
-    (saved.mode !== "topic" || typeof saved.topic === "string") &&
-    (saved.mode !== "ticket" || Number.isInteger(saved.ticket)) &&
-    Number.isInteger(saved.currentIndex) &&
-    Array.isArray(saved.questions) &&
-    saved.questions.length > 0 &&
-    saved.questions.every(
-      (question) =>
-        question &&
-        typeof question.id === "string" &&
-        typeof question.question === "string" &&
-        Array.isArray(question.answers),
-    )
-  );
-}
+import { RANDOM_TEST_CATEGORIES } from "../../available-topics.js";
+import { QuestionImage } from "./components/QuestionImage";
+import { useStatistics } from "./hooks/useStatistics";
+import { useTargetedSurvey } from "./hooks/useTargetedSurvey";
+import { TopicsPage } from "./components/TopicsPage";
+import { SavedPage } from "./components/SavedPage";
+import { TargetedSurveyModal } from "./components/TargetedSurveyModal";
+import { DAILY_TOPIC_TEST_LIMIT, EXAM_PASS_PERCENT, getLocalDateKey, getTestLabel, isSavedTopicTest, isTopicAvailable, shuffle } from "./quiz";
+import { reportClientError } from "./services/clientError";
+import { loadQuestionsForTopics } from "./services/questions";
+import { ANSWER_MODE_KEY, CURRENT_TEST_KEY, ERRORS_KEY, HISTORY_KEY, SAVED_KEY, TICKET_PROGRESS_KEY, TOPIC_PROGRESS_KEY, getAnswerMode, readStorage, writeStorage } from "./storage";
+import type { AnswerMode, HistoryEntry, Question, RandomCategory, SavedTopicTest, TestMode, TicketProgress, TopicEntry, TopicProgress, View } from "./types";
 
 function App() {
   const [view, setView] = useState<View>("home");
@@ -277,14 +45,7 @@ function App() {
   const [rating, setRating] = useState(0);
   const [ratingStatus, setRatingStatus] = useState("");
   const [ticketsIntroOpen, setTicketsIntroOpen] = useState(false);
-  const [surveyOpen, setSurveyOpen] = useState(false);
-  const [surveyAvailable, setSurveyAvailable] = useState(false);
   const [promptsReady, setPromptsReady] = useState(false);
-  const [surveyIndex, setSurveyIndex] = useState(0);
-  const [surveyAnswer, setSurveyAnswer] = useState("");
-  const [surveyOtherAnswer, setSurveyOtherAnswer] = useState("");
-  const [surveyStatus, setSurveyStatus] = useState("");
-  const [surveySending, setSurveySending] = useState(false);
   const [questions, setQuestions] = useState<Question[]>([]);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [result, setResult] = useState<{ correct: number; total: number; passed: boolean; durationMs: number | null } | null>(null);
@@ -427,39 +188,7 @@ function App() {
   const average = history.length
     ? Math.round(history.reduce((total, item) => total + item.percent, 0) / history.length)
     : null;
-  const homeAverages = useMemo(() => {
-    const todayKey = getUtcDateKey(new Date());
-    const weekStart = new Date();
-    weekStart.setUTCHours(0, 0, 0, 0);
-    weekStart.setUTCDate(weekStart.getUTCDate() - 6);
-    const weekStartKey = getUtcDateKey(weekStart);
-    const averageFor = (entries: HistoryEntry[]) =>
-      entries.length ? `${Math.round(entries.reduce((total, item) => total + item.percent, 0) / entries.length)}%` : "—";
-    return {
-      today: averageFor(history.filter((item) => item.date.slice(0, 10) === todayKey)),
-      week: averageFor(history.filter((item) => item.date.slice(0, 10) >= weekStartKey)),
-    };
-  }, [history]);
-  const streakDays = useMemo(() => {
-    const activeDays = new Set(history.map((item) => item.date.slice(0, 10)));
-    const cursor = new Date();
-    cursor.setUTCHours(0, 0, 0, 0);
-    if (!activeDays.has(getUtcDateKey(cursor))) cursor.setUTCDate(cursor.getUTCDate() - 1);
-    let streak = 0;
-    while (activeDays.has(getUtcDateKey(cursor))) {
-      streak += 1;
-      cursor.setUTCDate(cursor.getUTCDate() - 1);
-    }
-    return streak;
-  }, [history]);
-  const topicProgressStats = useMemo(() => {
-    const passed = availableTopics.filter((topic) => {
-      const progress = topicProgress[topic.file.replace(/\.json$/, "")];
-      return progress?.status === "completed" && (progress.percent ?? 0) >= EXAM_PASS_PERCENT;
-    }).length;
-    const notStarted = availableTopics.filter((topic) => !topicProgress[topic.file.replace(/\.json$/, "")]?.status).length;
-    return { passed, notStarted };
-  }, [availableTopics, topicProgress]);
+  const { homeAverages, streakDays, topicProgressStats, resultStats, weeklyStats, weeklyMaximum } = useStatistics(history, availableTopics, topicProgress);
   const currentQuestion = questions[currentIndex];
   const missedQuestions = useMemo(
     () => questions.filter((question) => question.userAnswer !== question.correctAnswer),
@@ -474,117 +203,8 @@ function App() {
       selectedMode === "random" ? "Випадковий іспит" :
         selectedMode === "ticket" ? `Білет ${selectedTicket}` :
           selectedMode === "saved" ? "Збережені питання" : "Мої помилки";
-  const resultStats = useMemo(() => {
-    const totalQuestions = history.reduce((total, item) => total + item.total, 0);
-    const totalCorrect = history.reduce((total, item) => total + item.correct, 0);
-    const exams = history.filter((item) => item.mode === "random" || !item.mode);
-    const passedExams = exams.filter((item) => item.passed ?? item.percent >= EXAM_PASS_PERCENT).length;
-    return {
-      totalQuestions,
-      totalCorrect,
-      passedExams,
-      failedExams: exams.length - passedExams,
-      totalErrors: totalQuestions - totalCorrect,
-    };
-  }, [history]);
-  const weeklyStats = useMemo(() => {
-    const today = new Date();
-    return Array.from({ length: 7 }, (_, index) => {
-      const date = new Date(today);
-      date.setHours(12, 0, 0, 0);
-      date.setDate(today.getDate() - (6 - index));
-      const dayHistory = history.filter((item) => getLocalDateKey(new Date(item.date)) === getLocalDateKey(date));
-      const topic = dayHistory.filter((item) => item.mode === "topic").length;
-      const ticketsCount = dayHistory.filter((item) => item.mode === "ticket").length;
-      const examsCount = dayHistory.filter((item) => item.mode === "random" || !item.mode).length;
-      return {
-        date,
-        topic,
-        tickets: ticketsCount,
-        exams: examsCount,
-        total: dayHistory.length,
-        failed: dayHistory.filter(
-          (item) => (item.mode === "random" || !item.mode) && !(item.passed ?? item.percent >= EXAM_PASS_PERCENT),
-        ).length,
-      };
-    });
-  }, [history]);
-  const weeklyMaximum = Math.max(1, ...weeklyStats.map((item) => item.total));
-
-  function targetedSurveyEndpoint(path: string) {
-    return isSurveyPreview
-      ? `${path}?survey-test=1&session=${encodeURIComponent(surveyPreviewSession ?? "")}`
-      : path;
-  }
-
-  async function checkTargetedSurvey() {
-    try {
-      const response = await fetch(targetedSurveyEndpoint("/api/targeted-feedback-prompt"), { cache: "no-store" });
-      const payload = (await response.json()) as { show?: boolean; questionIndex?: number };
-      if (!response.ok) throw new Error("Не вдалося перевірити доступність опитування.");
-      if (payload.show) {
-        setSurveyIndex(payload.questionIndex ?? 0);
-        setSurveyAvailable(true);
-      }
-    } catch (error) {
-      console.error("Could not check targeted feedback prompt.", error);
-    }
-  }
-
-  useEffect(() => {
-    if (!loading) void checkTargetedSurvey();
-  }, [loading]);
-
-  useEffect(() => {
-    if (promptsReady && surveyAvailable && !ratingOpen && !ticketsIntroOpen) setSurveyOpen(true);
-  }, [promptsReady, surveyAvailable, ratingOpen, ticketsIntroOpen]);
-
-  function closeTargetedSurvey() {
-    setSurveyOpen(false);
-    setSurveyAvailable(false);
-    void fetch(targetedSurveyEndpoint("/api/targeted-feedback-dismiss"), { method: "POST", keepalive: true })
-      .then((response) => {
-        if (!response.ok) throw new Error(`Не вдалося закрити опитування (${response.status}).`);
-      })
-      .catch((error: unknown) => console.error("Could not dismiss targeted feedback survey.", error));
-  }
-
-  async function submitTargetedSurveyAnswer(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const question = targetedSurveyQuestions[surveyIndex];
-    if (!question) return;
-    const answer = question.type === "choice-other" && surveyAnswer === "Інше"
-      ? `Інше: ${surveyOtherAnswer.trim()}`
-      : question.type === "slider"
-        ? surveyAnswer || "5"
-        : surveyAnswer;
-    if (!answer.trim()) return;
-    setSurveySending(true);
-    setSurveyStatus("Надсилаємо відповідь…");
-    try {
-      const response = await fetch(targetedSurveyEndpoint("/api/targeted-feedback"), {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ questionIndex: surveyIndex, answer }),
-      });
-      const payload = (await response.json()) as { complete?: boolean; questionIndex?: number; error?: string };
-      if (!response.ok) throw new Error(payload.error || "Не вдалося надіслати відповідь.");
-      if (payload.complete) {
-        setSurveyIndex(targetedSurveyQuestions.length);
-        setSurveyAvailable(false);
-        setSurveyStatus("");
-      } else {
-        setSurveyIndex(payload.questionIndex ?? surveyIndex + 1);
-        setSurveyAnswer("");
-        setSurveyOtherAnswer("");
-        setSurveyStatus("");
-      }
-    } catch (error) {
-      setSurveyStatus(error instanceof Error ? error.message : "Не вдалося надіслати відповідь.");
-    } finally {
-      setSurveySending(false);
-    }
-  }
+  const survey = useTargetedSurvey({ loading, promptsReady, ratingOpen, ticketsIntroOpen });
+  const { surveyOpen, surveySending, checkTargetedSurvey, closeTargetedSurvey } = survey;
 
   async function confirmRating() {
     if (!rating) return;
@@ -922,17 +542,7 @@ function App() {
           showError("Поки немає помилок для повторення. Спершу пройди тест за темою.");
           return;
         }
-        const groups = await Promise.all(
-          availableTopics.map(async (topic) => {
-            const response = await fetch(`/questions.by-topic/${encodeURIComponent(topic.file)}`, {
-              cache: "no-store",
-            });
-            if (!response.ok) throw new Error(`Не вдалося завантажити тему «${topic.topic}» (${response.status}).`);
-            const topicQuestions = (await response.json()) as Question[];
-            if (!Array.isArray(topicQuestions)) throw new Error(`Некоректний формат питань теми «${topic.topic}».`);
-            return topicQuestions;
-          }),
-        );
+        const groups = await loadQuestionsForTopics(availableTopics);
         const errorIds = new Set(errors);
         testQuestions = shuffle(groups.flat().filter((question) => errorIds.has(question.id))).slice(0, 20);
       }
@@ -1038,15 +648,7 @@ function App() {
 
   async function loadTickets(): Promise<Question[][]> {
     if (tickets) return tickets;
-    const groups = await Promise.all(
-      availableTopics.map(async (topic) => {
-        const response = await fetch(`/questions.by-topic/${encodeURIComponent(topic.file)}`, { cache: "no-store" });
-        if (!response.ok) throw new Error(`Не вдалося завантажити тему «${topic.topic}» (${response.status}).`);
-        const questionsForTopic = (await response.json()) as Question[];
-        if (!Array.isArray(questionsForTopic)) throw new Error(`Некоректний формат питань теми «${topic.topic}».`);
-        return questionsForTopic;
-      }),
-    );
+    const groups = await loadQuestionsForTopics(availableTopics);
     const questionsByTopic = new Map<string, Question[]>();
     groups.flat().forEach((question) => {
       const group = questionsByTopic.get(question.topic) ?? [];
@@ -1095,15 +697,7 @@ function App() {
     setLoadingTopic(true);
     clearError();
     try {
-      const groups = await Promise.all(
-        availableTopics.map(async (topic) => {
-          const response = await fetch(`/questions.by-topic/${encodeURIComponent(topic.file)}`, { cache: "no-store" });
-          if (!response.ok) throw new Error(`Не вдалося завантажити тему «${topic.topic}» (${response.status}).`);
-          const topicQuestions = (await response.json()) as Question[];
-          if (!Array.isArray(topicQuestions)) throw new Error(`Некоректний формат питань теми «${topic.topic}».`);
-          return topicQuestions;
-        }),
-      );
+      const groups = await loadQuestionsForTopics(availableTopics);
       const questionsById = new Map(groups.flat().map((question) => [question.id, question]));
       setErrorQuestions(errors.map((id) => questionsById.get(id)).filter((question): question is Question => question !== undefined));
     } catch (error) {
@@ -1602,54 +1196,7 @@ function App() {
           </>
         )}
 
-        {view === "topics" && (
-          <section className="client-section client-topics-page">
-            <button className="client-back-link" type="button" onClick={() => setView("home")}>
-              ← Головна
-            </button>
-            <p className="client-eyebrow">Почати тренування</p>
-            <h1>Обери тему</h1>
-            <p className="client-lead">У темі потрібно відповісти на всі питання. Результат збережеться на цьому пристрої.</p>
-            <label className="client-search">
-              <span className="sr-only">Пошук тем</span>
-              <input
-                type="search"
-                placeholder="Знайти тему…"
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-              />
-            </label>
-            {loading ? (
-              <p className="client-loading" role="status">Завантажуємо теми…</p>
-            ) : (
-              <div className="client-topic-grid">
-                {visibleTopics.map((topic) => {
-                  const available = isTopicAvailable(topic);
-                  const topicId = topic.file.replace(/\.json$/, "");
-                  const progress = topicProgress[topicId];
-                  const completed = progress?.status === "completed";
-                  return (
-                    <button
-                      className={`client-topic-card${available ? "" : " is-unavailable"}${completed ? " is-completed" : ""}${progress?.status === "started" ? " is-started" : ""}${lastOpenedTopic === topic.topic ? " is-last-opened" : ""}`}
-                      type="button"
-                      key={topic.file}
-                      disabled={!available || loadingTopic}
-                      onClick={() => requestTopic(topic)}
-                    >
-                      <span className="client-topic-card-title">{topic.topic}</span>
-                      <span className="client-topic-card-meta">
-                        {available ? `${topic.count} питань` : "У розробці"}
-                        {completed ? ` · ${progress.percent}% завершено` : progress?.status === "started" ? " · Розпочато" : ""}
-                        {lastOpenedTopic === topic.topic && " · Остання відкрита"}
-                      </span>
-                      <span className="client-topic-card-arrow" aria-hidden="true">{available ? "↗" : "🔒"}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-          </section>
-        )}
+        {view === "topics" && <TopicsPage {...{ setView, search, setSearch, loading, visibleTopics, topicProgress, lastOpenedTopic, loadingTopic, requestTopic }} />}
 
         {view === "tickets" && (
           <section className="client-section client-topics-page">
@@ -1696,66 +1243,7 @@ function App() {
           </section>
         )}
 
-        {view === "saved" && (
-          <section className="client-section client-topics-page">
-            <button className="client-back-link" type="button" onClick={() => setView("home")}>← Головна</button>
-            <div className="client-saved-heading">
-              <div>
-                <p className="client-eyebrow">Твоя добірка</p>
-                <h1>Збережені питання</h1>
-                <p className="client-lead">{savedQuestions.length} питань збережено на цьому пристрої.</p>
-              </div>
-              {savedQuestions.length > 0 && (
-                <div className="client-saved-actions">
-                  <button className="client-primary" type="button" onClick={requestSavedTest}>Почати тренування <span aria-hidden="true">→</span></button>
-                  <button className="client-text-button" type="button" onClick={() => setConfirmClearSaved(true)}>Очистити список</button>
-                </div>
-              )}
-            </div>
-            {savedQuestions.length === 0 ? (
-              <div className="client-empty-state">
-                <h2>Поки немає збережених питань</h2>
-                <p>Під час тесту натисни «Зберегти питання», щоб додати його сюди.</p>
-                <button className="client-secondary" type="button" onClick={() => setView("topics")}>Обрати тему</button>
-              </div>
-            ) : (
-              <div className="client-saved-list">
-                {savedQuestions.map((question) => {
-                  const expanded = expandedSavedId === question.id;
-                  return (
-                    <article className={`client-saved-item${expanded ? " is-open" : ""}`} key={question.id}>
-                      <button
-                        className="client-saved-toggle"
-                        type="button"
-                        aria-expanded={expanded}
-                        onClick={() => setExpandedSavedId(expanded ? null : question.id)}
-                      >
-                        <span>
-                          <small>{question.topic} · {question.id}</small>
-                          <strong>{question.question}</strong>
-                        </span>
-                        <span aria-hidden="true">{expanded ? "−" : "+"}</span>
-                      </button>
-                      {expanded && (
-                        <div className="client-saved-details">
-                          {question.image && <QuestionImage key={question.id} question={question} loading="lazy" />}
-                          <ol className="client-saved-answers" type="A">
-                            {question.answers.map((answer, index) => (
-                              <li className={index === question.correctAnswer ? "is-correct" : ""} key={`${question.id}-${index}`}>
-                                {answer}
-                              </li>
-                            ))}
-                          </ol>
-                          <button className="client-text-button" type="button" onClick={() => removeSavedQuestion(question.id)}>Видалити зі збережених</button>
-                        </div>
-                      )}
-                    </article>
-                  );
-                })}
-              </div>
-            )}
-          </section>
-        )}
+        {view === "saved" && <SavedPage {...{ setView, savedQuestions, requestSavedTest, setConfirmClearSaved, expandedSavedId, setExpandedSavedId, removeSavedQuestion }} />}
 
         {view === "results" && (
           <section className="client-section client-topics-page">
@@ -2211,64 +1699,7 @@ function App() {
           </section>
         </div>
       )}
-      {surveyOpen && (
-        <div className="client-modal-backdrop" onClick={(event) => { if (event.target === event.currentTarget && !surveySending) closeTargetedSurvey(); }}>
-          <section className="client-modal" role="dialog" aria-modal="true" aria-labelledby="targeted-survey-title">
-            {surveyIndex >= targetedSurveyQuestions.length ? (
-              <>
-                <p className="client-eyebrow">Дякуємо за чесність</p>
-                <h2 id="targeted-survey-title">Тепер знаємо, куди їхати далі</h2>
-                <p>Твої відповіді вже допомагають зробити Roadwise кращим.</p>
-                <div className="client-modal-actions"><button className="client-primary" type="button" onClick={() => setSurveyOpen(false)}>Готово</button></div>
-              </>
-            ) : (() => {
-              const question = targetedSurveyQuestions[surveyIndex];
-              return (
-                <>
-                  <p className="client-eyebrow">Питання {surveyIndex + 1} з {targetedSurveyQuestions.length}</p>
-                  <h2 id="targeted-survey-title">{question.title}</h2>
-                  <form className="client-survey-form" onSubmit={(event) => void submitTargetedSurveyAnswer(event)}>
-                    {question.type === "slider" ? (
-                      <div className="client-survey-slider">
-                        <strong>{surveyAnswer || "5"}</strong>
-                        <input type="range" min="0" max="10" step="1" value={surveyAnswer || "5"} aria-label="Оцінка від 0 до 10" onChange={(event) => setSurveyAnswer(event.target.value)} />
-                        <div><span>Зовсім ні</span><span>Точно так</span></div>
-                      </div>
-                    ) : (
-                      <div className={question.type === "stars" ? "client-survey-options is-stars" : "client-survey-options"}>
-                        {question.options.map((option) => (
-                          <button
-                            className={surveyAnswer === option ? "is-selected" : ""}
-                            type="button"
-                            key={option}
-                            aria-pressed={surveyAnswer === option}
-                            onClick={() => setSurveyAnswer(option)}
-                          >
-                            {question.type === "stars" ? "★" : option}
-                          </button>
-                        ))}
-                        {question.type === "choice-other" && (
-                          <button className={surveyAnswer === "Інше" ? "is-selected" : ""} type="button" aria-pressed={surveyAnswer === "Інше"} onClick={() => setSurveyAnswer("Інше")}>Інше</button>
-                        )}
-                      </div>
-                    )}
-                    {question.type === "choice-other" && surveyAnswer === "Інше" && (
-                      <textarea rows={3} maxLength={1000} value={surveyOtherAnswer} onChange={(event) => setSurveyOtherAnswer(event.target.value)} aria-label="Уточни, будь ласка" placeholder="Твій варіант" />
-                    )}
-                    {surveyStatus && <p className="client-form-status is-error" role="status">{surveyStatus}</p>}
-                    <div className="client-modal-actions">
-                      <button className="client-primary" type="submit" disabled={surveySending || (question.type !== "slider" && !surveyAnswer) || (question.type === "choice-other" && surveyAnswer === "Інше" && !surveyOtherAnswer.trim())}>
-                        {surveySending ? "Надсилаємо…" : "Надіслати відповідь"}
-                      </button>
-                      <button className="client-text-button" type="button" disabled={surveySending} onClick={closeTargetedSurvey}>Закрити</button>
-                    </div>
-                  </form>
-                </>
-              );
-            })()}
-          </section>
-        </div>
-      )}
+      <TargetedSurveyModal survey={survey} />
       {confirmClearSaved && (
         <div className="client-modal-backdrop">
           <section className="client-modal" role="dialog" aria-modal="true" aria-labelledby="clear-saved-title">
