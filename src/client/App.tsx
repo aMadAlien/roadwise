@@ -2,17 +2,18 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { RANDOM_TEST_CATEGORIES } from "../../available-topics.js";
 import { QuestionImage } from "./components/QuestionImage";
 import { ErrorsPage } from "./components/ErrorsPage";
+import { TicketsPage } from "./components/TicketsPage";
 import { useReviewQuestions } from "./hooks/useReviewQuestions";
 import { useStatistics } from "./hooks/useStatistics";
 import { useTargetedSurvey } from "./hooks/useTargetedSurvey";
+import { useTickets } from "./hooks/useTickets";
 import { TopicsPage } from "./components/TopicsPage";
 import { SavedPage } from "./components/SavedPage";
 import { TargetedSurveyModal } from "./components/TargetedSurveyModal";
 import { DAILY_TOPIC_TEST_LIMIT, EXAM_PASS_PERCENT, getLocalDateKey, getTestLabel, isSavedTopicTest, isTopicAvailable, shuffle } from "./quiz";
 import { reportClientError } from "./services/clientError";
-import { loadQuestionsForTopics } from "./services/questions";
-import { ANSWER_MODE_KEY, CURRENT_TEST_KEY, HISTORY_KEY, TICKET_PROGRESS_KEY, TOPIC_PROGRESS_KEY, getAnswerMode, readStorage, writeStorage } from "./storage";
-import type { AnswerMode, HistoryEntry, Question, RandomCategory, SavedTopicTest, TestMode, TicketProgress, TopicEntry, TopicProgress, View } from "./types";
+import { ANSWER_MODE_KEY, CURRENT_TEST_KEY, HISTORY_KEY, TOPIC_PROGRESS_KEY, getAnswerMode, readStorage, writeStorage } from "./storage";
+import type { AnswerMode, HistoryEntry, Question, RandomCategory, SavedTopicTest, TestMode, TopicEntry, TopicProgress, View } from "./types";
 
 function App() {
   const [view, setView] = useState<View>("home");
@@ -23,7 +24,7 @@ function App() {
     confirmClearSaved, setConfirmClearSaved, loadMistakeQuestions, loadErrorQuestions, clearErrorQuestions,
     getUpdatedErrors, setErrors, persistErrors, toggleSavedQuestion, removeSavedQuestion, clearSavedQuestions,
   } = useReviewQuestions();
-  const [ticketProgress, setTicketProgress] = useState<Record<number, TicketProgress>>(() => readStorage(TICKET_PROGRESS_KEY, {}));
+  const { tickets, ticketProgress, loadTickets, recordTicketProgress } = useTickets();
   const [topicProgress, setTopicProgress] = useState<Record<string, TopicProgress>>(() =>
     readStorage(TOPIC_PROGRESS_KEY, {}),
   );
@@ -31,7 +32,6 @@ function App() {
   const [selectedTicket, setSelectedTicket] = useState<number | null>(null);
   const [selectedMode, setSelectedMode] = useState<TestMode>("topic");
   const [randomCategory, setRandomCategory] = useState<RandomCategory | null>(null);
-  const [tickets, setTickets] = useState<Question[][] | null>(null);
   const [showReportModal, setShowReportModal] = useState(false);
   const [reportMessage, setReportMessage] = useState("");
   const [reportStatus, setReportStatus] = useState("");
@@ -646,40 +646,13 @@ function App() {
     }).catch(() => {});
   }
 
-  async function loadTickets(): Promise<Question[][]> {
-    if (tickets) return tickets;
-    const groups = await loadQuestionsForTopics(availableTopics);
-    const questionsByTopic = new Map<string, Question[]>();
-    groups.flat().forEach((question) => {
-      const group = questionsByTopic.get(question.topic) ?? [];
-      group.push(question);
-      questionsByTopic.set(question.topic, group);
-    });
-    const allQuestions = groups.flat();
-    const ticketCount = Math.ceil(allQuestions.length / 20);
-    if (ticketCount === 0) {
-      setTickets([]);
-      return [];
-    }
-    const generatedTickets = Array.from({ length: ticketCount }, () => [] as Question[]);
-    let ticketIndex = 0;
-    questionsByTopic.forEach((topicQuestions) => {
-      topicQuestions.forEach((question) => {
-        generatedTickets[ticketIndex].push(question);
-        ticketIndex = (ticketIndex + 1) % ticketCount;
-      });
-    });
-    setTickets(generatedTickets);
-    return generatedTickets;
-  }
-
   async function openTickets() {
     setView("tickets");
     if (tickets) return;
     setLoadingTopic(true);
     clearError();
     try {
-      await loadTickets();
+      await loadTickets(availableTopics);
     } catch (error) {
       reportClientError(error instanceof Error ? error : String(error));
       showError(error instanceof Error ? error.message : "Не вдалося завантажити білети.", () => void openTickets());
@@ -720,7 +693,7 @@ function App() {
     setLoadingTopic(true);
     clearError();
     try {
-      const ticketList = await loadTickets();
+      const ticketList = await loadTickets(availableTopics);
       const ticketQuestions = ticketList[ticketNumber - 1];
       if (!ticketQuestions?.length) throw new Error("Цей білет не знайдено.");
       beginTest("ticket", ticketQuestions, { ticket: ticketNumber, startedAt: Date.now() });
@@ -864,17 +837,12 @@ function App() {
     setHistory(nextHistory);
     setTopicProgress(nextProgress);
     if (selectedMode === "ticket" && selectedTicket !== null) {
-      const nextTicketProgress = {
-        ...ticketProgress,
-        [selectedTicket]: {
-          correct,
-          mistakes: wrongQuestions.length,
-          passed: correct >= 18,
-          completedAt,
-        },
-      };
-      setTicketProgress(nextTicketProgress);
-      writeStorage(TICKET_PROGRESS_KEY, nextTicketProgress);
+      recordTicketProgress(selectedTicket, {
+        correct,
+        mistakes: wrongQuestions.length,
+        passed,
+        completedAt,
+      });
     }
     setResult({
       correct,
@@ -1159,48 +1127,14 @@ function App() {
         {view === "topics" && <TopicsPage {...{ setView, search, setSearch, loading, visibleTopics, topicProgress, lastOpenedTopic, loadingTopic, requestTopic }} />}
 
         {view === "tickets" && (
-          <section className="client-section client-topics-page">
-            <button className="client-back-link" type="button" onClick={() => setView("home")}>← Головна</button>
-            <p className="client-eyebrow">Підготовка до іспиту</p>
-            <h1>Тести за білетами</h1>
-            <p className="client-lead">Усі доступні питання розподілені між білетами. У кожному — 19–20 питань.</p>
-            {tickets ? (
-              <>
-                <p className="client-ticket-summary">
-                  {tickets.length} білетів · {tickets.reduce((total, ticket) => total + ticket.length, 0).toLocaleString("uk-UA")} питань
-                </p>
-                <div className="client-ticket-grid">
-                  {tickets.map((ticket, index) => {
-                    const number = index + 1;
-                    const progress = ticketProgress[number];
-                    return (
-                      <button
-                        className={`client-ticket-card${progress?.passed ? " is-passed" : progress ? " is-attempted" : ""}`}
-                        type="button"
-                        key={number}
-                        disabled={loadingTopic}
-                        onClick={() => requestTicket(number)}
-                      >
-                        <span className="client-ticket-number">{String(number).padStart(2, "0")}</span>
-                        <span className="client-ticket-title">Білет {number}</span>
-                        <span className="client-ticket-count">{ticket.length} питань</span>
-                        {progress && (
-                          <span className="client-ticket-status">
-                            {progress.passed ? "✓ Складено" : "Не складено"} · {progress.mistakes} помилок
-                          </span>
-                        )}
-                        <span className="client-ticket-arrow" aria-hidden="true">↗</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </>
-            ) : loadingTopic ? (
-              <p className="client-loading" role="status">Формуємо білети з доступних питань…</p>
-            ) : (
-              <button className="client-primary" type="button" onClick={() => void openTickets()}>Завантажити білети</button>
-            )}
-          </section>
+          <TicketsPage
+            tickets={tickets}
+            ticketProgress={ticketProgress}
+            loading={loadingTopic}
+            onHome={() => setView("home")}
+            onLoad={() => void openTickets()}
+            onSelect={requestTicket}
+          />
         )}
 
         {view === "saved" && <SavedPage {...{ setView, savedQuestions, requestSavedTest, setConfirmClearSaved, expandedSavedId, setExpandedSavedId, removeSavedQuestion }} />}
