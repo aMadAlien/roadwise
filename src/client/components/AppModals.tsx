@@ -10,7 +10,7 @@ export function AppModals() {
     loadingTopic, quiz, review, survey, startPendingTest, showCategoryPicker, setShowCategoryPicker,
     categoryChoice, setCategoryChoice, rememberCategory, setRememberCategory, startMode,
     showReportModal, setShowReportModal, reportMessage, setReportMessage, reportStatus, reportSending, submitQuestionReport,
-    ticketsIntroOpen, closeTicketsIntro, openTickets, ratingOpen, setRatingOpen, rating, setRating, ratingStatus, setRatingStatus, confirmRating,
+    ticketsIntroOpen, closeTicketsIntro, openTickets, ratingOpen, setRatingOpen, rating, changeRating, ratingStatus, confirmRating,
     bugReportThanksOpen, setBugReportThanksOpen,
   } = useAppContext();
   const { pendingTopic, setPendingTopic, pendingTicket, setPendingTicket, interruptedTest, pendingMode, setPendingMode,
@@ -73,7 +73,7 @@ export function AppModals() {
         <RatingModal
           rating={rating}
           status={ratingStatus}
-          onRatingChange={(value) => { setRating(value); setRatingStatus(""); }}
+          onRatingChange={changeRating}
           onConfirm={() => void confirmRating()}
           onClose={() => setRatingOpen(false)}
         />

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type Dispatch, type SetStateAction } from
 import { EXAM_PASS_PERCENT } from "../quiz";
 import { ANSWER_MODE_KEY, CURRENT_TEST_KEY, HISTORY_KEY, getAnswerMode, readStorage, writeStorage } from "../storage";
 import type { AnswerMode, HistoryEntry, Question, RandomCategory, SavedTopicTest, TestMode, TestResult, TopicEntry, TicketProgress, View } from "../types";
+import { useQuizTimer } from "./useQuizTimer";
 import type { useReviewQuestions } from "./useReviewQuestions";
 import type { useTopicTests } from "./useTopicTests";
 
@@ -36,7 +37,6 @@ export function useQuiz({
   const [examFailedPrompt, setExamFailedPrompt] = useState(false);
   const [examFailed, setExamFailed] = useState(false);
   const [timerStartedAt, setTimerStartedAt] = useState<number | null>(null);
-  const [timerNow, setTimerNow] = useState(Date.now);
 
   const currentQuestion = questions[currentIndex];
   const missedQuestions = useMemo(
@@ -53,11 +53,7 @@ export function useQuiz({
         selectedMode === "ticket" ? `Білет ${selectedTicket}` :
           selectedMode === "saved" ? "Збережені питання" : "Мої помилки";
 
-  useEffect(() => {
-    if (!["random", "ticket"].includes(selectedMode) || view !== "quiz" || timerStartedAt === null) return;
-    const interval = window.setInterval(() => setTimerNow(Date.now()), 1000);
-    return () => window.clearInterval(interval);
-  }, [selectedMode, timerStartedAt, view]);
+  const timer = useQuizTimer(timerStartedAt, ["random", "ticket"].includes(selectedMode) && view === "quiz");
 
   function beginTopicTest(topic: TopicEntry, shuffledQuestions: Question[]) {
     setSelectedTopic(topic);
@@ -99,7 +95,6 @@ export function useQuiz({
     setView("quiz");
     const startedAt = options.startedAt ?? (mode === "ticket" ? Date.now() : null);
     setTimerStartedAt(startedAt);
-    setTimerNow(Date.now());
     setExamFailedPrompt(false);
     setExamFailed(false);
     setInterruptedTest(null);
@@ -143,7 +138,6 @@ export function useQuiz({
     setResult(null);
     setView("quiz");
     setTimerStartedAt(["random", "ticket"].includes(interruptedTest.mode) ? interruptedTest.startedAt ?? Date.now() : null);
-    setTimerNow(Date.now());
     setExamFailed(interruptedTest.mode === "random" && interruptedTest.questions.some(
       (question) => question.userAnswer !== undefined && question.userAnswer !== question.correctAnswer,
     ));
@@ -341,7 +335,7 @@ export function useQuiz({
   return {
     history, selectedTopic, selectedTicket, selectedMode, questions, currentIndex, result, answerMode,
     interruptedTest, setInterruptedTest, pendingTopic, setPendingTopic, pendingMode, setPendingMode,
-    pendingTicket, setPendingTicket, examFailedPrompt, setExamFailedPrompt, timerStartedAt, timerNow,
+    pendingTicket, setPendingTicket, examFailedPrompt, setExamFailedPrompt, timerStartedAt, timer,
     currentQuestion, missedQuestions, answeredCount, incorrectCount, modeLabel,
     beginTopicTest, beginTest, resumeInterruptedTest, changeAnswerMode, answerQuestion, recordAnswer,
     goToQuestion, showCorrectAnswer, nextQuestion, returnToTopics, returnToCurrentList,

@@ -1,5 +1,7 @@
 import type { AnswerMode, Question, TestMode } from "../types";
+import type { QuizTimerState } from "../hooks/useQuizTimer";
 import { QuestionImage } from "./QuestionImage";
+import { QuizTimer } from "./QuizTimer";
 
 interface Props {
   selectedMode: TestMode;
@@ -7,10 +9,7 @@ interface Props {
   returnToCurrentList: () => void;
   modeLabel: string;
   timerStartedAt: number | null;
-  timerHidden: boolean;
-  toggleTimerVisibility: () => void;
-  formatDuration: (durationMs: number) => string;
-  timerNow: number;
+  timer: QuizTimerState;
   answeredCount: number;
   questions: Question[];
   incorrectCount: number;
@@ -28,8 +27,7 @@ interface Props {
 }
 
 export function QuizPage({
-  selectedMode, returnToTopics, returnToCurrentList, modeLabel, timerStartedAt, timerHidden,
-  toggleTimerVisibility, formatDuration, timerNow, answeredCount, questions, incorrectCount,
+  selectedMode, returnToTopics, returnToCurrentList, modeLabel, timerStartedAt, timer, answeredCount, questions, incorrectCount,
   currentIndex, goToQuestion, currentQuestion, savedQuestions, toggleSavedQuestion, onReport,
   answerQuestion, showCorrectAnswer, answerMode, recordAnswer, nextQuestion,
 }: Props) {
@@ -41,10 +39,7 @@ export function QuizPage({
         </button>
         <span>{modeLabel}</span>
         {["random", "ticket"].includes(selectedMode) && timerStartedAt !== null && (
-          <button className={`client-quiz-timer${timerHidden ? " is-hidden" : ""}`} type="button" aria-pressed={timerHidden} aria-label={timerHidden ? "Показати таймер" : "Приховати таймер"} onClick={toggleTimerVisibility}>
-            <span aria-hidden="true">◷</span>
-            {timerHidden ? "Час приховано" : formatDuration(timerNow - timerStartedAt)}
-          </button>
+          <QuizTimer startedAt={timerStartedAt} now={timer.now} hidden={timer.hidden} onToggleVisibility={timer.toggleVisibility} />
         )}
       </div>
       <div className="client-quiz-progress">

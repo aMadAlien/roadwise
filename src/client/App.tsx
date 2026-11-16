@@ -12,22 +12,21 @@ import { TicketsPage } from "./components/TicketsPage";
 import { TopicsPage } from "./components/TopicsPage";
 import { SavedPage } from "./components/SavedPage";
 import { ErrorNotice, VisitorThanksNotice } from "./components/Notices";
-import { formatDuration } from "./quiz";
 
 function App() {
   const {
     view, setView, quiz, review, topicTests, tickets, ticketProgress, loading, loadingTopic, errorMessage, errorRetry,
     clearError, visitorThanksVisible, reportVisitorThanksReaction, search, setSearch, visibleTopics, availableTopics,
     totalQuestions, average, homeAverages, streakDays, topicProgressStats, resultStats, weeklyStats, weeklyMaximum,
-    requestMode, requestTopic, requestTicket, requestSavedTest, openTickets, timerHidden, toggleTimerVisibility,
+    requestMode, requestTopic, requestTicket, requestSavedTest, openTickets,
     shareStatus, shareSending, shareTestResult, feedbackMessage, setFeedbackMessage, feedbackContact, setFeedbackContact,
-    feedbackStatus, feedbackSending, submitFeedback, setReportMessage, setReportStatus, setShowReportModal,
+    feedbackStatus, feedbackSending, submitFeedback, openReportModal,
   } = useAppContext();
   const { errors, savedQuestions, errorQuestions, expandedSavedId, setExpandedSavedId, setConfirmClearSaved,
     toggleSavedQuestion, removeSavedQuestion } = review;
   const { topicProgress, lastOpenedTopic } = topicTests;
   const { history, selectedTopic, selectedTicket, selectedMode, questions, currentIndex, result, answerMode,
-    interruptedTest, timerStartedAt, timerNow, currentQuestion, missedQuestions, answeredCount, incorrectCount, modeLabel,
+    interruptedTest, timerStartedAt, timer, currentQuestion, missedQuestions, answeredCount, incorrectCount, modeLabel,
     resumeInterruptedTest, changeAnswerMode, answerQuestion, recordAnswer, goToQuestion, showCorrectAnswer, nextQuestion,
     returnToTopics, returnToCurrentList } = quiz;
 
@@ -86,12 +85,11 @@ function App() {
         {view === "quiz" && currentQuestion && (selectedMode !== "topic" || selectedTopic) && (
           <QuizPage
             {...{
-              selectedMode, returnToTopics, returnToCurrentList, modeLabel, timerStartedAt, timerHidden,
-              toggleTimerVisibility, formatDuration, timerNow, answeredCount, questions, incorrectCount,
+              selectedMode, returnToTopics, returnToCurrentList, modeLabel, timerStartedAt, timer, answeredCount, questions, incorrectCount,
               currentIndex, goToQuestion, currentQuestion, savedQuestions, toggleSavedQuestion,
               answerQuestion, showCorrectAnswer, answerMode, recordAnswer, nextQuestion,
             }}
-            onReport={() => { setReportMessage(""); setReportStatus(""); setShowReportModal(true); }}
+            onReport={openReportModal}
           />
         )}
 
