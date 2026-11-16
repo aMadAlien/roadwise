@@ -2,4 +2,4 @@ User-agent: *
 Allow: /
 Disallow: /analytics.html
 
-# Add the production sitemap URL after the public domain is configured.
+Sitemap: https://roadwise.in.ua/sitemap.xml
