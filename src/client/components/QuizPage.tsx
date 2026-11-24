@@ -105,7 +105,7 @@ export function QuizPage({
                 aria-pressed={selected}
                 onClick={() => answerQuestion(index)}
               >
-                <span>{String.fromCharCode(65 + index)}</span>
+                <span>{index + 1}</span>
                 <span>{answer}</span>
               </button>
             );

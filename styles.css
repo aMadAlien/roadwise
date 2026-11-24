@@ -768,7 +768,7 @@ button {
 .answer-option:hover {
     border-color: var(--mint-dark);
 }
-.answer-letter {
+.answer-number {
     flex-shrink: 0;
     width: 27px;
     height: 27px;
@@ -782,19 +782,19 @@ button {
     border-color: var(--mint-dark);
     background: #e6f7ec;
 }
-.answer-option.selected .answer-letter {
+.answer-option.selected .answer-number {
     background: var(--mint-dark);
     color: #fff;
     border-color: var(--mint-dark);
 }
 .answer-option.is-pending,
-.answer-option.is-pending .answer-letter {
+.answer-option.is-pending .answer-number {
     border-color: var(--yellow);
 }
 .answer-option.is-pending {
     background: #fff8e7;
 }
-.answer-option.is-pending .answer-letter {
+.answer-option.is-pending .answer-number {
     background: var(--yellow);
     color: var(--ink);
 }
@@ -1219,7 +1219,7 @@ button {
     border-color: var(--orange);
     background: #fff0eb;
 }
-.answer-option.answer-wrong .answer-letter {
+.answer-option.answer-wrong .answer-number {
     background: var(--orange);
     color: #fff;
     border-color: var(--orange);
