@@ -5,6 +5,7 @@ export const ERRORS_KEY = "roadwise-errors";
 export const TOPIC_PROGRESS_KEY = "roadwise-topic-progress";
 export const CURRENT_TEST_KEY = "roadwise-test-progress";
 export const ANSWER_MODE_KEY = "roadwise-answer-mode";
+export const INSTRUCTOR_MODE_KEY = "roadwise-instructor-mode";
 export const SAVED_KEY = "roadwise-saved";
 export const TICKET_PROGRESS_KEY = "roadwise-ticket-progress";
 

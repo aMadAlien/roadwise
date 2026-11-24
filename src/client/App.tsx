@@ -17,7 +17,7 @@ function App() {
   const {
     view, setView, quiz, review, topicTests, tickets, ticketCategory, ticketProgress, loading, loadingTopic, errorMessage, errorRetry,
     clearError, visitorThanksVisible, reportVisitorThanksReaction, search, setSearch, visibleTopics, availableTopics,
-    totalQuestions, average, homeAverages, streakDays, topicProgressStats, resultStats, weeklyStats, weeklyMaximum,
+    totalQuestions, average, homeAverages, streakDays, topicProgressStats, resultStats, weeklyStats, weeklyMaximum, instructorMode, changeInstructorMode,
     requestMode, requestTopic, requestTicket, requestSavedTest, openTickets, selectTicketCategory, clearTicketCategory,
     shareStatus, shareSending, shareTestResult, feedbackMessage, setFeedbackMessage, feedbackContact, setFeedbackContact,
     feedbackStatus, feedbackSending, submitFeedback, openReportModal,
@@ -25,7 +25,7 @@ function App() {
   const { errors, savedQuestions, errorQuestions, expandedSavedId, setExpandedSavedId, setConfirmClearSaved,
     toggleSavedQuestion, removeSavedQuestion } = review;
   const { topicProgress, lastOpenedTopic } = topicTests;
-  const { history, selectedTopic, selectedTicket, selectedCategory, selectedMode, questions, currentIndex, result, answerMode,
+  const { history, selectedTopic, selectedTicket, selectedCategory, selectedInstructorMode, selectedMode, questions, currentIndex, result, answerMode,
     interruptedTest, timerStartedAt, timer, currentQuestion, missedQuestions, answeredCount, incorrectCount, modeLabel,
     resumeInterruptedTest, changeAnswerMode, answerQuestion, recordAnswer, goToQuestion, showCorrectAnswer, nextQuestion,
     returnToTopics, returnToCurrentList } = quiz;
@@ -42,7 +42,7 @@ function App() {
           <HomePage {...{
             setView, interruptedTest, resumeInterruptedTest, history, average, homeAverages, loading,
             totalQuestions, availableTopics, streakDays, topicProgressStats, requestMode, errors,
-            savedQuestions, openTickets, requestTopic,
+            savedQuestions, openTickets, requestTopic, instructorMode,
           }} />
         )}
 
@@ -52,6 +52,7 @@ function App() {
           <TicketsPage
             tickets={tickets}
             category={ticketCategory}
+            instructorMode={instructorMode}
             ticketProgress={ticketProgress}
             loading={loadingTopic}
             onHome={() => setView("home")}
@@ -75,7 +76,7 @@ function App() {
           />
         )}
 
-        {view === "settings" && <SettingsPage {...{ setView, answerMode, changeAnswerMode }} />}
+        {view === "settings" && <SettingsPage {...{ setView, answerMode, changeAnswerMode, instructorMode, changeInstructorMode }} />}
 
         {view === "feedback" && (
           <FeedbackPage {...{
@@ -87,7 +88,7 @@ function App() {
         {view === "quiz" && currentQuestion && (selectedMode !== "topic" || selectedTopic) && (
           <QuizPage
             {...{
-              selectedMode, returnToTopics, returnToCurrentList, modeLabel, timerStartedAt, timer, answeredCount, questions, incorrectCount,
+              selectedMode, selectedInstructorMode, returnToTopics, returnToCurrentList, modeLabel, timerStartedAt, timer, answeredCount, questions, incorrectCount,
               currentIndex, goToQuestion, currentQuestion, savedQuestions, toggleSavedQuestion,
               answerQuestion, showCorrectAnswer, answerMode, recordAnswer, nextQuestion,
             }}

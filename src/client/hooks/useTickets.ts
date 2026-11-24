@@ -1,19 +1,20 @@
 import { useState } from "react";
+import { INSTRUCTOR_MODE_CONFIG } from "../../../available-topics.js";
 import { loadQuestionsForTopics } from "../services/questions";
 import { generateTickets, getTicketTopics } from "../services/tickets";
 import { TICKET_PROGRESS_KEY, readStorage, writeStorage } from "../storage";
-import type { Question, RandomCategory, TicketProgress, TopicEntry } from "../types";
+import type { Question, RandomCategory, TicketCategory, TicketProgress, TopicEntry } from "../types";
 
 export function useTickets() {
   const [tickets, setTickets] = useState<Question[][] | null>(null);
-  const [category, setCategory] = useState<RandomCategory | null>(null);
-  const [ticketSets, setTicketSets] = useState<Partial<Record<RandomCategory, Question[][]>>>({});
+  const [category, setCategory] = useState<TicketCategory | null>(null);
+  const [ticketSets, setTicketSets] = useState<Partial<Record<TicketCategory, Question[][]>>>({});
   const [questionCache, setQuestionCache] = useState<Record<string, Question[]>>({});
   const [ticketProgress, setTicketProgress] = useState<Record<string, TicketProgress>>(() =>
     readStorage(TICKET_PROGRESS_KEY, {}),
   );
 
-  async function loadTickets(topics: TopicEntry[], selectedCategory: RandomCategory): Promise<Question[][]> {
+  async function loadTickets(topics: TopicEntry[], selectedCategory: TicketCategory): Promise<Question[][]> {
     setCategory(selectedCategory);
     const cachedTickets = ticketSets[selectedCategory];
     if (cachedTickets) {
@@ -21,7 +22,7 @@ export function useTickets() {
       return cachedTickets;
     }
     setTickets(null);
-    const selectedTopics = getTicketTopics(topics, selectedCategory);
+    const selectedTopics = selectedCategory === "instructor" ? topics : getTicketTopics(topics, selectedCategory);
     const missingTopics = selectedTopics.filter((topic) => !Object.hasOwn(questionCache, topic.file));
     const loadedGroups = await loadQuestionsForTopics(missingTopics);
     const nextQuestionCache = { ...questionCache };
@@ -34,7 +35,7 @@ export function useTickets() {
       if (!questions) throw new Error(`Не вдалося завантажити питання теми «${topic.topic}».`);
       return questions;
     });
-    const generatedTickets = generateTickets(groups);
+    const generatedTickets = generateTickets(groups, selectedCategory === "instructor" ? INSTRUCTOR_MODE_CONFIG.ticketSize : 20);
     setTicketSets((current) => ({ ...current, [selectedCategory]: generatedTickets }));
     setTickets(generatedTickets);
     return generatedTickets;
@@ -45,7 +46,7 @@ export function useTickets() {
     setTickets(null);
   }
 
-  function recordTicketProgress(selectedCategory: RandomCategory, ticketNumber: number, progress: TicketProgress) {
+  function recordTicketProgress(selectedCategory: TicketCategory, ticketNumber: number, progress: TicketProgress) {
     const nextProgress = { ...ticketProgress, [`${selectedCategory}:${ticketNumber}`]: progress };
     setTicketProgress(nextProgress);
     writeStorage(TICKET_PROGRESS_KEY, nextProgress);

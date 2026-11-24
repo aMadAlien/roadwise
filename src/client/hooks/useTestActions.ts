@@ -1,12 +1,11 @@
 import { useState, type Dispatch, type SetStateAction } from "react";
-import { RANDOM_TEST_CATEGORIES } from "../../../available-topics.js";
+import { INSTRUCTOR_MODE_CONFIG, RANDOM_TEST_CATEGORIES } from "../../../available-topics.js";
 import { hasReachedTopicTestLimit } from "../services/topicTests";
 import { isTopicAvailable, shuffle } from "../quiz";
 import { reportClientError } from "../services/clientError";
 import { loadRandomQuestions } from "../services/randomQuestions";
 import { CURRENT_TEST_KEY } from "../storage";
-import type { Question, RandomCategory, TopicEntry, View } from "../types";
-import { getTicketTopics } from "../services/tickets";
+import type { Question, RandomCategory, TicketCategory, TopicEntry, View } from "../types";
 import type { useQuiz } from "./useQuiz";
 import type { useReviewQuestions } from "./useReviewQuestions";
 import type { useTickets } from "./useTickets";
@@ -25,11 +24,12 @@ interface Options {
   setCategoryChoice: Dispatch<SetStateAction<RandomCategory | "">>;
   setRememberCategory: Dispatch<SetStateAction<boolean>>;
   rememberCategory: boolean;
+  instructorMode: boolean;
 }
 
 export function useTestActions({
   setView, availableTopics, quiz, review, tickets, topicTests, showError, clearError,
-  setShowCategoryPicker, setCategoryChoice, setRememberCategory, rememberCategory,
+  setShowCategoryPicker, setCategoryChoice, setRememberCategory, rememberCategory, instructorMode,
 }: Options) {
   const [loadingTopic, setLoadingTopic] = useState(false);
   const { errors, savedQuestions, loadMistakeQuestions, loadErrorQuestions, clearErrorQuestions } = review;
@@ -72,7 +72,7 @@ export function useTestActions({
   }
 
   async function startMode(mode: "random" | "mistakes", category?: RandomCategory) {
-    if (mode === "random" && !category) {
+    if (mode === "random" && !category && !instructorMode) {
       const savedCategory = localStorage.getItem("roadwise-random-category");
       if (savedCategory && Object.hasOwn(RANDOM_TEST_CATEGORIES, savedCategory)) {
         category = savedCategory as RandomCategory;
@@ -89,8 +89,7 @@ export function useTestActions({
     try {
       let testQuestions: Question[];
       if (mode === "random") {
-        if (!category) throw new Error("Не вибрано категорію для випадкового іспиту.");
-        testQuestions = await loadRandomQuestions(category);
+        testQuestions = await loadRandomQuestions(instructorMode ? INSTRUCTOR_MODE_CONFIG.questionCount : 20, instructorMode ? undefined : category);
       } else {
         if (errors.length === 0) {
           showError("Поки немає помилок для повторення. Спершу пройди тест за темою.");
@@ -105,7 +104,11 @@ export function useTestActions({
       }
 
       const startedAt = mode === "random" ? Date.now() : null;
-      beginTest(mode, testQuestions, { category, startedAt });
+      beginTest(mode, testQuestions, {
+        category: instructorMode ? undefined : category,
+        instructorMode: instructorMode && mode === "random",
+        startedAt,
+      });
       if (mode === "random" && rememberCategory && category) {
         localStorage.setItem("roadwise-random-category", category);
       }
@@ -141,12 +144,14 @@ export function useTestActions({
     else if (nextMode === "random" || nextMode === "mistakes") void startMode(nextMode);
   }
 
-  async function openTickets(category?: RandomCategory) {
+  async function openTickets(category?: TicketCategory) {
     setView("tickets");
-    if (category) await selectTicketCategory(category);
+    if (category === "instructor" || instructorMode) await selectTicketCategory("instructor");
+    else if (category) await selectTicketCategory(category);
+    else tickets.clearCategory();
   }
 
-  async function selectTicketCategory(category: RandomCategory) {
+  async function selectTicketCategory(category: TicketCategory) {
     setLoadingTopic(true);
     clearError();
     try {
@@ -177,7 +182,7 @@ export function useTestActions({
     }
   }
 
-  function requestTicket(category: RandomCategory, ticketNumber: number) {
+  function requestTicket(category: TicketCategory, ticketNumber: number) {
     if (interruptedTest) {
       setPendingTopic(null);
       setPendingMode(null);
@@ -188,14 +193,19 @@ export function useTestActions({
     void startTicket(category, ticketNumber);
   }
 
-  async function startTicket(category: RandomCategory, ticketNumber: number) {
+  async function startTicket(category: TicketCategory, ticketNumber: number) {
     setLoadingTopic(true);
     clearError();
     try {
       const loadedTickets = await loadTickets(availableTopics, category);
       const ticketQuestions = loadedTickets[ticketNumber - 1];
       if (!ticketQuestions?.length) throw new Error("Цей білет не знайдено.");
-      beginTest("ticket", ticketQuestions, { ticket: ticketNumber, category, startedAt: Date.now() });
+      beginTest("ticket", ticketQuestions, {
+        ticket: ticketNumber,
+        category,
+        instructorMode: category === "instructor",
+        startedAt: Date.now(),
+      });
     } catch (error) {
       reportClientError(error instanceof Error ? error : String(error));
       showError(error instanceof Error ? error.message : "Не вдалося завантажити білет.", () => void startTicket(category, ticketNumber));

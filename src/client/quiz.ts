@@ -36,9 +36,9 @@ export function getTestLabel(test: SavedTopicTest): string {
     case "topic":
       return `тест за темою «${test.topic}»`;
     case "random":
-      return "випадковий іспит";
+      return test.instructorMode ? "іспит інструктора" : "випадковий іспит";
     case "ticket":
-      return `білет ${test.ticket}${test.category ? ` · категорія ${RANDOM_TEST_CATEGORIES[test.category].label}` : ""}`;
+      return `білет ${test.ticket}${test.category === "instructor" ? " · інструкторський іспит" : test.category ? ` · категорія ${RANDOM_TEST_CATEGORIES[test.category].label}` : ""}`;
     case "saved":
       return "тест зі збережених питань";
     case "mistakes":
@@ -53,7 +53,7 @@ export function isSavedTopicTest(value: unknown): value is SavedTopicTest {
     (saved.mode === "topic" || saved.mode === "random" || saved.mode === "mistakes" || saved.mode === "ticket" || saved.mode === "saved") &&
     (saved.mode !== "topic" || typeof saved.topic === "string") &&
     (saved.mode !== "ticket" || Number.isInteger(saved.ticket)) &&
-    (saved.category === undefined || Object.hasOwn(RANDOM_TEST_CATEGORIES, saved.category)) &&
+    (saved.category === undefined || saved.category === "instructor" || Object.hasOwn(RANDOM_TEST_CATEGORIES, saved.category)) &&
     Number.isInteger(saved.currentIndex) &&
     Array.isArray(saved.questions) &&
     saved.questions.length > 0 &&

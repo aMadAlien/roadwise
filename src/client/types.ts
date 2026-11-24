@@ -4,6 +4,7 @@ export type View = "home" | "topics" | "tickets" | "saved" | "errors" | "results
 export type AnswerMode = "check" | "instant" | "auto-correct";
 export type TestMode = "topic" | "random" | "mistakes" | "ticket" | "saved";
 export type RandomCategory = keyof typeof RANDOM_TEST_CATEGORIES;
+export type TicketCategory = RandomCategory | "instructor";
 export type SurveyQuestion =
   | { title: string; type: "choice"; options: string[] }
   | { title: string; type: "choice-other"; options: string[] }
@@ -65,7 +66,8 @@ export interface SavedTopicTest {
   topic: string | null;
   currentIndex: number;
   questions: Question[];
-  category?: RandomCategory;
+  category?: TicketCategory;
+  instructorMode?: boolean;
   startedAt?: number;
   ticket?: number;
 }

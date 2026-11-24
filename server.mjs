@@ -382,7 +382,7 @@ function handleRandomQuestions(request, response) {
   try {
     const url = new URL(request.url, "http://localhost");
     const requestedCount = Number(url.searchParams.get("count"));
-    const count = Number.isInteger(requestedCount) && requestedCount > 0 ? Math.min(requestedCount, 50) : 20;
+    const count = Number.isInteger(requestedCount) && requestedCount > 0 ? Math.min(requestedCount, 60) : 20;
     const category = url.searchParams.get("category");
     if (category && !Object.hasOwn(RANDOM_TEST_CATEGORIES, category)) {
       sendJson(response, 400, { error: "Некоректна категорія" });

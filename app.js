@@ -1,6 +1,6 @@
-import { AVAILABLE_TOPICS, RANDOM_TEST_CATEGORIES } from "./available-topics.js";
+import { AVAILABLE_TOPICS, INSTRUCTOR_MODE_CONFIG, RANDOM_TEST_CATEGORIES } from "./available-topics.js";
 
-const state = { questions: [], topicCatalog: [], topicIds: {}, topicCache: new Map(), ticketCache: new Map(), ticketProgress: JSON.parse(localStorage.getItem("roadwise-ticket-progress") || "{}"), ticketCategory: null, ticketNumber: null, selectedCategory: null, currentTest: [], currentIndex: 0, selectedAnswer: null, mode: "random", topic: null, lastResult: null, examFailed: false, errors: JSON.parse(localStorage.getItem("roadwise-errors") || "[]"), history: JSON.parse(localStorage.getItem("roadwise-history") || "[]"), topicProgress: JSON.parse(localStorage.getItem("roadwise-topic-progress") || "{}"), lastOpenedTopic: localStorage.getItem("roadwise-last-topic") || null, timerInterval: null, timerStartedAt: null, savedQuestions: JSON.parse(localStorage.getItem("roadwise-saved") || "[]") };
+const state = { questions: [], topicCatalog: [], topicIds: {}, topicCache: new Map(), ticketCache: new Map(), ticketProgress: JSON.parse(localStorage.getItem("roadwise-ticket-progress") || "{}"), ticketCategory: null, ticketNumber: null, selectedCategory: null, instructorMode: localStorage.getItem("roadwise-instructor-mode") === "1", activeInstructorTest: false, currentTest: [], currentIndex: 0, selectedAnswer: null, mode: "random", topic: null, lastResult: null, examFailed: false, errors: JSON.parse(localStorage.getItem("roadwise-errors") || "[]"), history: JSON.parse(localStorage.getItem("roadwise-history") || "[]"), topicProgress: JSON.parse(localStorage.getItem("roadwise-topic-progress") || "{}"), lastOpenedTopic: localStorage.getItem("roadwise-last-topic") || null, timerInterval: null, timerStartedAt: null, savedQuestions: JSON.parse(localStorage.getItem("roadwise-saved") || "[]") };
 const isReturningVisitor = localStorage.getItem("roadwise-visited") === "1";
 localStorage.setItem("roadwise-visited", "1");
 let pendingRating = null;
@@ -109,7 +109,8 @@ async function loadQuestionsForTopics(topicEntries) {
 }
 
 async function loadRandomQuestions(count, category) {
-  const response = await fetch(`api/questions/random?count=${count}&category=${encodeURIComponent(category)}&v=${dataRequestVersion}`, { cache: "no-store" });
+  const categoryParam = category ? `&category=${encodeURIComponent(category)}` : "";
+  const response = await fetch(`api/questions/random?count=${count}${categoryParam}&v=${dataRequestVersion}`, { cache: "no-store" });
   if (!response.ok) throw new Error(`Не вдалося завантажити питання: ${response.status}`);
   const data = await response.json();
   return Array.isArray(data.questions) ? data.questions : [];
@@ -123,28 +124,44 @@ function getTicketTopics(category) {
   });
 }
 
-function generateTickets(groups) {
+function generateTickets(groups, ticketSize = 20) {
   const questionsByTopic = new Map();
-  groups.flat().forEach((question) => {
+  const allQuestions = groups.flat();
+  allQuestions.forEach((question) => {
     const group = questionsByTopic.get(question.topic) || [];
     group.push(question);
     questionsByTopic.set(question.topic, group);
   });
-  const questionCount = groups.reduce((total, group) => total + group.length, 0);
-  const ticketCount = Math.ceil(questionCount / 20);
+  const questionCount = allQuestions.length;
+  const ticketCount = Math.ceil(questionCount / ticketSize);
+  if (!ticketCount) return [];
   const tickets = Array.from({ length: ticketCount }, () => []);
   let ticketIndex = 0;
   questionsByTopic.forEach((topicQuestions) => topicQuestions.forEach((question) => {
     tickets[ticketIndex].push(question);
     ticketIndex = (ticketIndex + 1) % ticketCount;
   }));
+  if (allQuestions.length >= ticketSize) {
+    tickets.forEach((ticket, index) => {
+      const includedIds = new Set(ticket.map((question) => question.id));
+      const startIndex = (index * ticketSize) % questionCount;
+      for (let offset = 0; ticket.length < ticketSize && offset < questionCount; offset += 1) {
+        const question = allQuestions[(startIndex + offset) % questionCount];
+        if (!includedIds.has(question.id)) {
+          ticket.push(question);
+          includedIds.add(question.id);
+        }
+      }
+    });
+  }
   return tickets;
 }
 
 async function loadTickets(category) {
   if (state.ticketCache.has(category)) return state.ticketCache.get(category);
-  const groups = await Promise.all(getTicketTopics(category).map((topic) => loadTopicQuestions(topic)));
-  const tickets = generateTickets(groups);
+  const selectedTopics = category === "instructor" ? availableTopicCatalog() : getTicketTopics(category);
+  const groups = await Promise.all(selectedTopics.map((topic) => loadTopicQuestions(topic)));
+  const tickets = generateTickets(groups, category === "instructor" ? INSTRUCTOR_MODE_CONFIG.ticketSize : 20);
   state.ticketCache.set(category, tickets);
   return tickets;
 }
@@ -157,40 +174,48 @@ async function renderTickets(category = state.ticketCategory) {
   const status = $("#tickets-status");
   const list = $("#ticket-list");
   const backButton = $("#tickets-category-back");
-  if (!category || !Object.hasOwn(RANDOM_TEST_CATEGORIES, category)) {
+  if (!category && state.instructorMode) category = "instructor";
+  if (!category || (category !== "instructor" && !Object.hasOwn(RANDOM_TEST_CATEGORIES, category))) {
     state.ticketCategory = null;
     heading.textContent = "Тести за білетами.";
     description.textContent = "Обери категорію посвідчення, щоб переглянути відповідні білети.";
-    summaryCount.textContent = String(Object.keys(RANDOM_TEST_CATEGORIES).length);
-    summaryLabel.textContent = "категорій";
-    status.textContent = "Спочатку обери категорію посвідчення.";
+    summaryCount.textContent = String(Object.keys(RANDOM_TEST_CATEGORIES).length + 1);
+    summaryLabel.textContent = "наборів";
+    status.textContent = "Спочатку обери категорію або режим інструктора.";
     backButton.classList.add("hidden");
-    list.innerHTML = Object.entries(RANDOM_TEST_CATEGORIES).map(([key, option]) => `
+    list.innerHTML = `${Object.entries(RANDOM_TEST_CATEGORIES).map(([key, option]) => `
       <button class="ticket-card ticket-category-card" type="button" data-ticket-category="${key}">
         <span class="ticket-number">КАТЕГОРІЯ</span>
         <span class="ticket-title">${option.label}</span>
         <span class="ticket-meta">Переглянути білети</span>
         <span class="ticket-arrow" aria-hidden="true">↗</span>
       </button>
-    `).join("");
+    `).join("")}
+      <button class="ticket-card ticket-category-card" type="button" data-ticket-category="instructor">
+        <span class="ticket-number">УСІ ТЕМИ</span>
+        <span class="ticket-title">Інструктор</span>
+        <span class="ticket-meta">Білети по 60 питань</span>
+        <span class="ticket-arrow" aria-hidden="true">↗</span>
+      </button>`;
     return;
   }
 
   state.ticketCategory = category;
-  const categoryLabel = RANDOM_TEST_CATEGORIES[category].label;
-  heading.textContent = `Білети · ${categoryLabel}`;
-  description.textContent = "Обери білет і пройди його повністю.";
+  const isInstructorTickets = category === "instructor";
+  const categoryLabel = isInstructorTickets ? "усі теми" : RANDOM_TEST_CATEGORIES[category].label;
+  heading.textContent = isInstructorTickets ? "Білети · режим інструктора" : `Білети · ${categoryLabel}`;
+  description.textContent = isInstructorTickets ? "Білети по 60 питань, рівномірно розподілених між усіма темами." : "Обери білет і пройди його повністю.";
   summaryCount.textContent = "…";
   summaryLabel.textContent = "білетів";
   status.textContent = "Формуємо білети для категорії…";
-  backButton.classList.remove("hidden");
+  backButton.classList.toggle("hidden", isInstructorTickets && state.instructorMode);
   list.replaceChildren();
 
   try {
     const tickets = await loadTickets(category);
     if (state.ticketCategory !== category) return;
     summaryCount.textContent = String(tickets.length);
-    status.textContent = `${tickets.reduce((total, ticket) => total + ticket.length, 0).toLocaleString("uk-UA")} питань для категорії ${categoryLabel}.`;
+    status.textContent = `${tickets.reduce((total, ticket) => total + ticket.length, 0).toLocaleString("uk-UA")} питань для ${isInstructorTickets ? "усіх тем" : `категорії ${categoryLabel}`}.`;
     list.innerHTML = tickets.map((ticket, index) => {
       const number = index + 1;
       const progress = state.ticketProgress[category]?.[number];
@@ -221,9 +246,9 @@ function saveProgress() {
 }
 
 function saveCurrentTestProgress() {
-  if (!["topic", "ticket"].includes(state.mode) || !state.currentTest.length) return;
+  if (!["topic", "ticket", "random"].includes(state.mode) || !state.currentTest.length) return;
   const hasAnsweredQuestion = state.currentTest.some((question) => question.userAnswer !== undefined);
-  if (!hasAnsweredQuestion) {
+  if (!hasAnsweredQuestion && !state.activeInstructorTest) {
     clearCurrentTestProgress();
     return;
   }
@@ -232,6 +257,8 @@ function saveCurrentTestProgress() {
     topic: state.topic,
     category: state.selectedCategory,
     ticket: state.ticketNumber,
+    instructorMode: state.activeInstructorTest,
+    startedAt: state.timerStartedAt,
     currentIndex: state.currentIndex,
     questions: state.currentTest
   }));
@@ -246,9 +273,9 @@ function loadCurrentTestProgress() {
     const saved = JSON.parse(localStorage.getItem("roadwise-test-progress") || "null");
     if (
       !saved ||
-      !["topic", "ticket"].includes(saved.mode) ||
+      !["topic", "ticket", "random"].includes(saved.mode) ||
       (saved.mode === "topic" && typeof saved.topic !== "string") ||
-      (saved.mode === "ticket" && (!Object.hasOwn(RANDOM_TEST_CATEGORIES, saved.category) || !Number.isInteger(saved.ticket))) ||
+      (saved.mode === "ticket" && (!(saved.category === "instructor" || Object.hasOwn(RANDOM_TEST_CATEGORIES, saved.category)) || !Number.isInteger(saved.ticket))) ||
       !Array.isArray(saved.questions) ||
       !saved.questions.length
     ) {
@@ -259,8 +286,10 @@ function loadCurrentTestProgress() {
     state.mode = saved.mode;
     state.topic = saved.topic || null;
     state.selectedCategory = saved.category || null;
+    state.activeInstructorTest = saved.instructorMode === true || saved.category === "instructor";
     state.ticketCategory = saved.mode === "ticket" ? saved.category : state.ticketCategory;
     state.ticketNumber = saved.mode === "ticket" ? saved.ticket : null;
+    state.timerStartedAt = Number.isFinite(saved.startedAt) ? saved.startedAt : null;
     state.currentIndex = Math.min(Math.max(Number(saved.currentIndex) || 0, 0), state.currentTest.length - 1);
     return true;
   } catch {
@@ -272,8 +301,9 @@ function loadCurrentTestProgress() {
 function testModeLabel(mode, topic, category = null, ticketNumber = null) {
   if (mode === "mistakes") return "Мої помилки";
   if (mode === "saved") return "Збережені питання";
-  if (mode === "ticket") return `Білет ${ticketNumber} · ${RANDOM_TEST_CATEGORIES[category]?.label || "категорія"}`;
+  if (mode === "ticket") return `Білет ${ticketNumber} · ${category === "instructor" ? "іспит інструктора" : RANDOM_TEST_CATEGORIES[category]?.label || "категорія"}`;
   if (topic) return topic;
+  if (mode === "random" && state.activeInstructorTest) return "Іспит інструктора";
   return mode === "random" && category ? `Випадковий тест · ${RANDOM_TEST_CATEGORIES[category].label}` : "Випадковий тест";
 }
 function updateBackButtonLabel(label) {
@@ -305,9 +335,9 @@ function resumeSavedTest() {
   $(".test-progress-label").classList.remove("hidden");
   $("#topic-picker").classList.add("hidden");
   $("#question-layout").classList.remove("hidden");
-  if (state.mode === "random" || state.mode === "ticket") startExamTimer();
   showView("test");
   renderQuestion();
+  if (state.mode === "random" || state.mode === "ticket") startExamTimer(state.timerStartedAt ?? Date.now());
 }
 
 function requestTestStart(mode, topic = null, options = {}) {
@@ -433,6 +463,7 @@ function renderHome() {
   const average = state.history.length ? Math.round(state.history.reduce((sum, item) => sum + item.percent, 0) / state.history.length) : null;
   $("#average-score").textContent = average === null ? "—" : `${average}%`;
   $("#mistakes-description").textContent = state.errors.length ? `${state.errors.length} питань для повторення` : "Поки що помилок немає";
+  $("#random-test-description").textContent = state.instructorMode ? "60 питань за 60 хвилин з усіх тем" : "20 питань для обраної категорії";
   $("#streak-count").textContent = calculateStreak();
   topicList.innerHTML = topics().map((topic) => `<div class="topic-row"><span class="topic-bullet"></span><span class="topic-name">${topic}</span><span class="topic-questions">${counts[topic]} питань</span></div>`).join("");
 }
@@ -488,15 +519,30 @@ function formatTimerDuration(ms) {
   return `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
 }
 
-function startExamTimer() {
+function startExamTimer(startedAt = Date.now()) {
   stopExamTimer();
   const timerButton = $("#test-timer");
   const timerValue = $("#test-timer-value");
-  state.timerStartedAt = Date.now();
-  timerValue.textContent = "00:00";
+  state.timerStartedAt = startedAt;
   timerButton.classList.remove("hidden");
   timerButton.classList.toggle("is-hidden", localStorage.getItem("roadwise-timer-hidden") === "1");
-  state.timerInterval = setInterval(() => { timerValue.textContent = formatTimerDuration(Date.now() - state.timerStartedAt); }, 1000);
+  const updateTimer = () => {
+    const elapsed = Date.now() - state.timerStartedAt;
+    if (state.activeInstructorTest) {
+      const remaining = Math.max(0, INSTRUCTOR_MODE_CONFIG.durationMs - elapsed);
+      timerValue.textContent = formatTimerDuration(remaining);
+      if (remaining === 0) {
+        stopExamTimer();
+        finishTest();
+      }
+      return;
+    }
+    timerValue.textContent = formatTimerDuration(elapsed);
+  };
+  updateTimer();
+  if (state.currentTest.length && $("#test-result").classList.contains("hidden")) {
+    state.timerInterval = setInterval(updateTimer, 1000);
+  }
 }
 
 function stopExamTimer() {
@@ -516,7 +562,7 @@ async function startTest(mode = "random", topic = null, options = {}) {
     requestTestStart(mode, topic, options);
     return;
   }
-  if (mode === "random" && !Object.hasOwn(RANDOM_TEST_CATEGORIES, options.category)) {
+  if (mode === "random" && !state.instructorMode && !Object.hasOwn(RANDOM_TEST_CATEGORIES, options.category)) {
     const savedCategory = localStorage.getItem("roadwise-random-category");
     if (savedCategory && Object.hasOwn(RANDOM_TEST_CATEGORIES, savedCategory)) {
       options = { ...options, category: savedCategory };
@@ -542,6 +588,8 @@ async function startTest(mode = "random", topic = null, options = {}) {
   }
   clearCurrentTestProgress();
   state.mode = mode; state.topic = topic; state.currentIndex = 0; state.selectedAnswer = null; state.examFailed = false;
+  state.activeInstructorTest = (mode === "random" && state.instructorMode) || (mode === "ticket" && options.category === "instructor");
+  state.timerStartedAt = null;
   state.selectedCategory = ["random", "ticket"].includes(mode) ? options.category : null;
   state.ticketNumber = mode === "ticket" ? options.ticket : null;
   if (mode === "ticket") state.ticketCategory = options.category;
@@ -551,7 +599,10 @@ async function startTest(mode = "random", topic = null, options = {}) {
   let testSize;
   if (mode === "random") {
     try {
-      state.currentTest = await loadRandomQuestions(20, options.category);
+      state.currentTest = await loadRandomQuestions(
+        state.activeInstructorTest ? INSTRUCTOR_MODE_CONFIG.questionCount : 20,
+        state.activeInstructorTest ? undefined : options.category,
+      );
     } catch (error) {
       reportClientError(error);
       showAppError("Не вдалося завантажити питання. Перевір з'єднання та спробуй ще раз.", () => startTest(mode, topic, { ...options, skipPrompt: true }));
@@ -594,7 +645,10 @@ async function startTest(mode = "random", topic = null, options = {}) {
   $("#topic-picker").classList.add("hidden");
   $("#question-layout").classList.remove("hidden");
   trackAnalyticsEvent("test_started", { mode, topic: topic || "all", category: state.selectedCategory, ticket: state.ticketNumber, total: testSize });
-  if (mode === "random" || mode === "ticket") startExamTimer();
+  if (mode === "random" || mode === "ticket") {
+    startExamTimer();
+    if (state.activeInstructorTest) saveCurrentTestProgress();
+  }
   showView("test"); renderQuestion();
 }
 
@@ -629,7 +683,7 @@ function showTestResult() {
   $(".test-progress-label").classList.add("hidden");
   $("#test-result").classList.remove("hidden");
   $("#test-mode-label").textContent = state.mode === "ticket"
-    ? `Результат · білет ${state.ticketNumber} · ${RANDOM_TEST_CATEGORIES[state.selectedCategory].label}`
+    ? `Результат · білет ${state.ticketNumber} · ${state.selectedCategory === "instructor" ? "іспит інструктора" : RANDOM_TEST_CATEGORIES[state.selectedCategory].label}`
     : "Результат тесту";
   updateBackButtonLabel(state.mode === "ticket" ? "До білетів" : "До меню");
   $("#result-back-button").dataset.view = state.mode === "ticket" ? "tickets" : "home";
@@ -860,6 +914,7 @@ function renderQuestionNav() {
 }
 
 function finishTest() {
+  if (!state.currentTest.length || !$("#test-result").classList.contains("hidden")) return;
   const answers = state.currentTest.map((question) => question.userAnswer);
   const correct = answers.filter((answer, index) => answer === state.currentTest[index].correctAnswer).length;
   const wrongQuestions = state.currentTest.filter((question) => question.userAnswer !== question.correctAnswer);
@@ -935,6 +990,17 @@ function renderResultsView() {
 }
 
 function init() {
+  const instructorModeToggle = $("#instructor-mode-toggle");
+  instructorModeToggle.checked = state.instructorMode;
+  instructorModeToggle.addEventListener("change", (event) => {
+    state.instructorMode = event.currentTarget.checked;
+    localStorage.setItem("roadwise-instructor-mode", state.instructorMode ? "1" : "0");
+    renderHome();
+    if ($("#tickets-view").classList.contains("is-visible")) {
+      state.ticketCategory = null;
+      void renderTickets();
+    }
+  });
   $("#random-category-select").insertAdjacentHTML("beforeend", Object.entries(RANDOM_TEST_CATEGORIES)
     .map(([key, option]) => `<option value="${key}">${option.label}</option>`).join(""));
   $("#random-category-select").addEventListener("change", (event) => {

@@ -1,5 +1,5 @@
 import type { Dispatch, SetStateAction } from "react";
-import type { Question, RandomCategory, TestMode, TestResult, TopicEntry, View } from "../types";
+import type { Question, TicketCategory, TestMode, TestResult, TopicEntry, View } from "../types";
 import { QuestionImage } from "./QuestionImage";
 
 interface Props {
@@ -11,12 +11,12 @@ interface Props {
   returnToTopics: () => void;
   requestMode: (mode: "random" | "mistakes") => void;
   selectedTicket: number | null;
-  selectedCategory: RandomCategory | null;
-  requestTicket: (category: RandomCategory, ticket: number) => void;
+  selectedCategory: TicketCategory | null;
+  requestTicket: (category: TicketCategory, ticket: number) => void;
   errors: string[];
   savedQuestions: Question[];
   requestSavedTest: () => void;
-  openTickets: (category?: RandomCategory) => Promise<void>;
+  openTickets: (category?: TicketCategory) => Promise<void>;
   setView: Dispatch<SetStateAction<View>>;
   shareSending: boolean;
   shareTestResult: () => Promise<void>;

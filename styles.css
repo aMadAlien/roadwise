@@ -294,6 +294,24 @@ button {
     font-size: 12px;
     line-height: 1.5;
 }
+.instructor-mode-option {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+      max-width: 760px;
+      margin-top: 20px;
+      padding: 18px;
+      border: 1px solid var(--line);
+      background: var(--white);
+      cursor: pointer;
+}
+.instructor-mode-option input {
+      flex: 0 0 auto;
+      width: 20px;
+      height: 20px;
+      accent-color: var(--mint-dark);
+}
 .hero-heading {
     display: flex;
     justify-content: space-between;

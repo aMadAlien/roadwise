@@ -10,6 +10,7 @@ import { useFeedbackActions } from "./useFeedbackActions";
 import { useModalKeyboard } from "./useModalKeyboard";
 import { useTestActions } from "./useTestActions";
 import { isTopicAvailable } from "../quiz";
+import { INSTRUCTOR_MODE_KEY } from "../storage";
 import type { RandomCategory, View } from "../types";
 
 export function useAppState() {
@@ -20,6 +21,12 @@ export function useAppState() {
   const [showCategoryPicker, setShowCategoryPicker] = useState(false);
   const [categoryChoice, setCategoryChoice] = useState<RandomCategory | "">("");
   const [rememberCategory, setRememberCategory] = useState(false);
+  const [instructorMode, setInstructorMode] = useState(() => localStorage.getItem(INSTRUCTOR_MODE_KEY) === "1");
+
+  function changeInstructorMode(enabled: boolean) {
+    setInstructorMode(enabled);
+    localStorage.setItem(INSTRUCTOR_MODE_KEY, enabled ? "1" : "0");
+  }
 
   function showError(message: string, retry?: () => void) {
     setErrorMessage(message);
@@ -84,6 +91,7 @@ export function useAppState() {
     setCategoryChoice,
     setRememberCategory,
     rememberCategory,
+    instructorMode,
   });
 
   useModalKeyboard({
@@ -144,5 +152,7 @@ export function useAppState() {
     setCategoryChoice,
     rememberCategory,
     setRememberCategory,
+    instructorMode,
+    changeInstructorMode,
   };
 }

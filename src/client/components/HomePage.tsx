@@ -13,6 +13,7 @@ interface Props extends Pick<ReturnType<typeof useStatistics>, "homeAverages" | 
   totalQuestions: number;
   availableTopics: TopicEntry[];
   requestMode: (mode: "random" | "mistakes") => void;
+  instructorMode: boolean;
   errors: string[];
   savedQuestions: Question[];
   openTickets: () => Promise<void>;
@@ -22,7 +23,7 @@ interface Props extends Pick<ReturnType<typeof useStatistics>, "homeAverages" | 
 export function HomePage({
   setView, interruptedTest, resumeInterruptedTest, history, average, homeAverages, loading,
   totalQuestions, availableTopics, streakDays, topicProgressStats, requestMode, errors,
-  savedQuestions, openTickets, requestTopic,
+  savedQuestions, openTickets, requestTopic, instructorMode,
 }: Props) {
   return (
     <>
@@ -97,7 +98,7 @@ export function HomePage({
           <button className="client-mode-card is-primary" type="button" onClick={() => requestMode("random")}>
             <span className="client-mode-number">02</span>
             <strong>Випадковий тест</strong>
-            <span>20 питань, як на теоретичному іспиті</span>
+            <span>{instructorMode ? "60 питань за 60 хвилин" : "20 питань, як на теоретичному іспиті"}</span>
             <span className="client-mode-arrow" aria-hidden="true">↗</span>
           </button>
           <button className="client-mode-card" type="button" onClick={() => requestMode("mistakes")}>
@@ -109,7 +110,7 @@ export function HomePage({
           <button className="client-mode-card" type="button" onClick={() => void openTickets()}>
             <span className="client-mode-number">04</span>
             <strong>Білети</strong>
-            <span>Повні іспити по 19–20 питань</span>
+            <span>{instructorMode ? "60 питань з усіх тем" : "Повні іспити по 19–20 питань"}</span>
             <span className="client-mode-arrow" aria-hidden="true">↗</span>
           </button>
           <button className="client-mode-card" type="button" onClick={() => setView("saved")}>

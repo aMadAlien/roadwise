@@ -2,9 +2,11 @@ import type { AnswerMode, Question, TestMode } from "../types";
 import type { QuizTimerState } from "../hooks/useQuizTimer";
 import { QuestionImage } from "./QuestionImage";
 import { QuizTimer } from "./QuizTimer";
+import { INSTRUCTOR_MODE_CONFIG } from "../../../available-topics.js";
 
 interface Props {
   selectedMode: TestMode;
+  selectedInstructorMode: boolean;
   returnToTopics: () => void;
   returnToCurrentList: () => void;
   modeLabel: string;
@@ -27,7 +29,7 @@ interface Props {
 }
 
 export function QuizPage({
-  selectedMode, returnToTopics, returnToCurrentList, modeLabel, timerStartedAt, timer, answeredCount, questions, incorrectCount,
+  selectedMode, selectedInstructorMode, returnToTopics, returnToCurrentList, modeLabel, timerStartedAt, timer, answeredCount, questions, incorrectCount,
   currentIndex, goToQuestion, currentQuestion, savedQuestions, toggleSavedQuestion, onReport,
   answerQuestion, showCorrectAnswer, answerMode, recordAnswer, nextQuestion,
 }: Props) {
@@ -39,7 +41,13 @@ export function QuizPage({
         </button>
         <span>{modeLabel}</span>
         {["random", "ticket"].includes(selectedMode) && timerStartedAt !== null && (
-          <QuizTimer startedAt={timerStartedAt} now={timer.now} hidden={timer.hidden} onToggleVisibility={timer.toggleVisibility} />
+          <QuizTimer
+            startedAt={timerStartedAt}
+            now={timer.now}
+            durationMs={selectedInstructorMode ? INSTRUCTOR_MODE_CONFIG.durationMs : undefined}
+            hidden={timer.hidden}
+            onToggleVisibility={timer.toggleVisibility}
+          />
         )}
       </div>
       <div className="client-quiz-progress">

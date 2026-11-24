@@ -1,7 +1,8 @@
 import type { Question, RandomCategory } from "../types";
 
-export async function loadRandomQuestions(category: RandomCategory): Promise<Question[]> {
-  const response = await fetch(`/api/questions/random?count=20&category=${encodeURIComponent(category)}`, {
+export async function loadRandomQuestions(count: number, category?: RandomCategory): Promise<Question[]> {
+  const categoryParam = category ? `&category=${encodeURIComponent(category)}` : "";
+  const response = await fetch(`/api/questions/random?count=${count}${categoryParam}`, {
     cache: "no-store",
   });
   if (!response.ok) {

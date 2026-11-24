@@ -1247,6 +1247,36 @@ button.client-mode-card:hover {
   gap: 5px;
 }
 
+.client-instructor-mode {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  margin-top: 24px;
+  padding: 18px;
+  border: 1px solid #e0e6e0;
+  border-radius: 14px;
+  background: #fff;
+  cursor: pointer;
+}
+
+.client-instructor-mode span {
+  display: grid;
+  gap: 5px;
+}
+
+.client-instructor-mode small {
+  color: #68756e;
+  line-height: 1.5;
+}
+
+.client-instructor-mode input {
+  width: 20px;
+  height: 20px;
+  flex: 0 0 auto;
+  accent-color: #315a3d;
+}
+
 .client-answer-modes small,
 .client-feedback-form label span {
   color: #68756e;

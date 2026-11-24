@@ -5,9 +5,11 @@ interface Props {
   setView: Dispatch<SetStateAction<View>>;
   answerMode: AnswerMode;
   changeAnswerMode: (mode: AnswerMode) => void;
+  instructorMode: boolean;
+  changeInstructorMode: (enabled: boolean) => void;
 }
 
-export function SettingsPage({ setView, answerMode, changeAnswerMode }: Props) {
+export function SettingsPage({ setView, answerMode, changeAnswerMode, instructorMode, changeInstructorMode }: Props) {
   return (
     <section className="client-section client-topics-page">
       <button className="client-back-link" type="button" onClick={() => setView("home")}>← Головна</button>
@@ -29,6 +31,17 @@ export function SettingsPage({ setView, answerMode, changeAnswerMode }: Props) {
           <span><strong>Автоперехід після правильної відповіді</strong><small>Правильна відповідь автоматично веде далі; після помилки можна продовжити самостійно.</small></span>
         </label>
       </fieldset>
+      <label className="client-instructor-mode">
+        <span>
+          <strong>Режим інструктора</strong>
+          <small>60 питань за 60 хвилин. Випадковий тест і білети охоплюватимуть усі теми.</small>
+        </span>
+        <input
+          type="checkbox"
+          checked={instructorMode}
+          onChange={(event) => changeInstructorMode(event.target.checked)}
+        />
+      </label>
     </section>
   );
 }
