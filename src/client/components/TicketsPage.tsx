@@ -1,56 +1,82 @@
-import type { Question, TicketProgress } from "../types";
+import { RANDOM_TEST_CATEGORIES } from "../../../available-topics.js";
+import type { Question, RandomCategory, TicketProgress } from "../types";
 
 interface Props {
   tickets: Question[][] | null;
-  ticketProgress: Record<number, TicketProgress>;
+  category: RandomCategory | null;
+  ticketProgress: Record<string, TicketProgress>;
   loading: boolean;
   onHome: () => void;
-  onLoad: () => void;
-  onSelect: (ticketNumber: number) => void;
+  onSelectCategory: (category: RandomCategory) => void;
+  onChangeCategory: () => void;
+  onSelect: (category: RandomCategory, ticketNumber: number) => void;
 }
 
-export function TicketsPage({ tickets, ticketProgress, loading, onHome, onLoad, onSelect }: Props) {
+export function TicketsPage({
+  tickets, category, ticketProgress, loading, onHome, onSelectCategory, onChangeCategory, onSelect,
+}: Props) {
   return (
     <section className="client-section client-topics-page">
       <button className="client-back-link" type="button" onClick={onHome}>← Головна</button>
       <p className="client-eyebrow">Підготовка до іспиту</p>
       <h1>Тести за білетами</h1>
-      <p className="client-lead">Усі доступні питання розподілені між білетами. У кожному — 19–20 питань.</p>
-      {tickets ? (
+      <p className="client-lead">Обери категорію посвідчення, щоб переглянути відповідні білети по 19–20 питань.</p>
+      {category ? (
         <>
-          <p className="client-ticket-summary">
-            {tickets.length} білетів · {tickets.reduce((total, ticket) => total + ticket.length, 0).toLocaleString("uk-UA")} питань
-          </p>
-          <div className="client-ticket-grid">
-            {tickets.map((ticket, index) => {
-              const number = index + 1;
-              const progress = ticketProgress[number];
-              return (
-                <button
-                  className={`client-ticket-card${progress?.passed ? " is-passed" : progress ? " is-attempted" : ""}`}
-                  type="button"
-                  key={number}
-                  disabled={loading}
-                  onClick={() => onSelect(number)}
-                >
-                  <span className="client-ticket-number">{String(number).padStart(2, "0")}</span>
-                  <span className="client-ticket-title">Білет {number}</span>
-                  <span className="client-ticket-count">{ticket.length} питань</span>
-                  {progress && (
-                    <span className="client-ticket-status">
-                      {progress.passed ? "✓ Складено" : "Не складено"} · {progress.mistakes} помилок
-                    </span>
-                  )}
-                  <span className="client-ticket-arrow" aria-hidden="true">↗</span>
-                </button>
-              );
-            })}
-          </div>
+          <button className="client-back-link" type="button" onClick={onChangeCategory}>← Обрати іншу категорію</button>
+          <h2>Категорія {RANDOM_TEST_CATEGORIES[category].label}</h2>
+          {tickets ? (
+            <>
+              <p className="client-ticket-summary">
+                {tickets.length} білетів · {tickets.reduce((total, ticket) => total + ticket.length, 0).toLocaleString("uk-UA")} питань
+              </p>
+              <div className="client-ticket-grid">
+                {tickets.map((ticket, index) => {
+                  const number = index + 1;
+                  const progress = ticketProgress[`${category}:${number}`];
+                  return (
+                    <button
+                      className={`client-ticket-card${progress?.passed ? " is-passed" : progress ? " is-attempted" : ""}`}
+                      type="button"
+                      key={number}
+                      disabled={loading}
+                      onClick={() => onSelect(category, number)}
+                    >
+                      <span className="client-ticket-number">{String(number).padStart(2, "0")}</span>
+                      <span className="client-ticket-title">Білет {number}</span>
+                      <span className="client-ticket-count">{ticket.length} питань</span>
+                      {progress && (
+                        <span className="client-ticket-status">
+                          {progress.passed ? "✓ Складено" : "Не складено"} · {progress.mistakes} помилок
+                        </span>
+                      )}
+                      <span className="client-ticket-arrow" aria-hidden="true">↗</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </>
+          ) : loading ? (
+            <p className="client-loading" role="status">Формуємо білети для категорії…</p>
+          ) : null}
         </>
-      ) : loading ? (
-        <p className="client-loading" role="status">Формуємо білети з доступних питань…</p>
       ) : (
-        <button className="client-primary" type="button" onClick={onLoad}>Завантажити білети</button>
+        <div className="client-ticket-grid">
+          {Object.entries(RANDOM_TEST_CATEGORIES).map(([key, option]) => (
+            <button
+              className="client-ticket-card"
+              type="button"
+              key={key}
+              disabled={loading}
+              onClick={() => onSelectCategory(key as RandomCategory)}
+            >
+              <span className="client-ticket-number">КАТЕГОРІЯ</span>
+              <span className="client-ticket-title">{option.label}</span>
+              <span className="client-ticket-count">Обрати білети</span>
+              <span className="client-ticket-arrow" aria-hidden="true">↗</span>
+            </button>
+          ))}
+        </div>
       )}
     </section>
   );

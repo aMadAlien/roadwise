@@ -191,8 +191,8 @@
                 <path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                   d="M20 21h-4v-4m0 4l5-5M6.5 9.504l-3.5-2L5 4M3 7.504l6.83-1.87M4 16l4-1l1 4m-1-4l-3.5 6M21 5l-.5 4l-4-.5m4 .5L16 3.5" />
               </svg>
-            </span><span class="mode-title">Випадковий тест</span><span class="mode-description">20 питань з усієї
-              бази</span><span class="mode-arrow">↗</span>
+            </span><span class="mode-title">Випадковий тест</span><span class="mode-description">20 питань для обраної
+              категорії</span><span class="mode-arrow">↗</span>
           </button>
           <button class="mode-card" type="button" data-mode="topic">
             <span class="mode-number">02</span><span class="mode-icon">
@@ -233,11 +233,12 @@
           <div>
             <p class="eyebrow">Підготовка до іспиту</p>
             <h1>Тести за білетами.</h1>
-            <p class="tickets-description">Усі доступні питання розподілені між білетами. Обери білет і пройди його повністю.</p>
+            <p class="tickets-description" id="tickets-description">Обери категорію посвідчення, щоб переглянути відповідні білети.</p>
           </div>
-          <div class="tickets-summary"><strong id="tickets-count">—</strong><span>білетів</span></div>
+          <div class="tickets-summary"><strong id="tickets-count">6</strong><span id="tickets-summary-label">категорій</span></div>
         </div>
-        <div id="tickets-status" class="tickets-status">Завантажуємо питання...</div>
+        <button class="tickets-category-back hidden" type="button" id="tickets-category-back">← Обрати іншу категорію</button>
+        <div id="tickets-status" class="tickets-status">Спочатку обери категорію посвідчення.</div>
         <div id="ticket-list" class="ticket-list"></div>
       </section>
 
@@ -589,7 +590,7 @@
       </div>
     </div>
   </div>
-  <script type="module" src="app.js?v=20260913-1"></script>
+  <script type="module" src="app.js?v=20261124-1"></script>
 </body>
 
 </html>

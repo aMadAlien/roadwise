@@ -13,7 +13,7 @@ export function AppModals() {
     ticketsIntroOpen, closeTicketsIntro, openTickets, ratingOpen, setRatingOpen, rating, changeRating, ratingStatus, confirmRating,
     bugReportThanksOpen, setBugReportThanksOpen,
   } = useAppContext();
-  const { pendingTopic, setPendingTopic, pendingTicket, setPendingTicket, interruptedTest, pendingMode, setPendingMode,
+  const { pendingTopic, setPendingTopic, pendingTicket, setPendingTicket, setPendingTicketCategory, interruptedTest, pendingMode, setPendingMode,
     resumeInterruptedTest, examFailedPrompt, selectedMode, incorrectCount, setExamFailedPrompt, currentQuestion } = quiz;
   const { confirmClearSaved, savedQuestions, clearSavedQuestions, setConfirmClearSaved } = review;
   return (
@@ -25,7 +25,7 @@ export function AppModals() {
           forMode={false}
           onResume={resumeInterruptedTest}
           onStartNew={startPendingTest}
-          onCancel={() => { setPendingTopic(null); setPendingTicket(null); }}
+          onCancel={() => { setPendingTopic(null); setPendingTicket(null); setPendingTicketCategory(null); }}
         />
       )}
       {pendingMode && interruptedTest && pendingTopic === null && pendingTicket === null && (

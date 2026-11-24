@@ -1,5 +1,5 @@
 import type { Dispatch, SetStateAction } from "react";
-import type { Question, TestMode, TestResult, TopicEntry, View } from "../types";
+import type { Question, RandomCategory, TestMode, TestResult, TopicEntry, View } from "../types";
 import { QuestionImage } from "./QuestionImage";
 
 interface Props {
@@ -11,11 +11,12 @@ interface Props {
   returnToTopics: () => void;
   requestMode: (mode: "random" | "mistakes") => void;
   selectedTicket: number | null;
-  requestTicket: (ticket: number) => void;
+  selectedCategory: RandomCategory | null;
+  requestTicket: (category: RandomCategory, ticket: number) => void;
   errors: string[];
   savedQuestions: Question[];
   requestSavedTest: () => void;
-  openTickets: () => Promise<void>;
+  openTickets: (category?: RandomCategory) => Promise<void>;
   setView: Dispatch<SetStateAction<View>>;
   shareSending: boolean;
   shareTestResult: () => Promise<void>;
@@ -24,7 +25,7 @@ interface Props {
 
 export function ResultPage({
   result, selectedMode, missedQuestions, selectedTopic, requestTopic, returnToTopics, requestMode,
-  selectedTicket, requestTicket, errors, savedQuestions, requestSavedTest, openTickets, setView,
+  selectedTicket, selectedCategory, requestTicket, errors, savedQuestions, requestSavedTest, openTickets, setView,
   shareSending, shareTestResult, shareStatus,
 }: Props) {
   return (
@@ -71,10 +72,10 @@ export function ResultPage({
           </>
         )}
         {selectedMode === "random" && <button className="client-primary" type="button" onClick={() => requestMode("random")}>Ще один іспит <span aria-hidden="true">↻</span></button>}
-        {selectedMode === "ticket" && selectedTicket !== null && <button className="client-primary" type="button" onClick={() => requestTicket(selectedTicket)}>Пройти білет ще раз <span aria-hidden="true">↻</span></button>}
+        {selectedMode === "ticket" && selectedTicket !== null && selectedCategory && <button className="client-primary" type="button" onClick={() => requestTicket(selectedCategory, selectedTicket)}>Пройти білет ще раз <span aria-hidden="true">↻</span></button>}
         {selectedMode === "mistakes" && errors.length > 0 && <button className="client-primary" type="button" onClick={() => requestMode("mistakes")}>Повторити помилки <span aria-hidden="true">↻</span></button>}
         {selectedMode === "saved" && savedQuestions.length > 0 && <button className="client-primary" type="button" onClick={requestSavedTest}>Повторити збережені <span aria-hidden="true">↻</span></button>}
-        {selectedMode === "ticket" && <button className="client-secondary" type="button" onClick={() => void openTickets()}>До білетів</button>}
+        {selectedMode === "ticket" && <button className="client-secondary" type="button" onClick={() => void openTickets(selectedCategory ?? undefined)}>До білетів</button>}
         {selectedMode === "saved" && <button className="client-secondary" type="button" onClick={() => setView("saved")}>До збережених</button>}
         <button className="client-secondary" type="button" onClick={() => setView("home")}>На головну</button>
       </div>

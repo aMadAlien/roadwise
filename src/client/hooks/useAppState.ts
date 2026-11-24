@@ -114,6 +114,7 @@ export function useAppState() {
     review,
     topicTests,
     tickets: tickets.tickets,
+    ticketCategory: tickets.category,
     ticketProgress: tickets.ticketProgress,
     loading: bootstrap.loading,
     errorMessage,

@@ -6,6 +6,7 @@ import { reportClientError } from "../services/clientError";
 import { loadRandomQuestions } from "../services/randomQuestions";
 import { CURRENT_TEST_KEY } from "../storage";
 import type { Question, RandomCategory, TopicEntry, View } from "../types";
+import { getTicketTopics } from "../services/tickets";
 import type { useQuiz } from "./useQuiz";
 import type { useReviewQuestions } from "./useReviewQuestions";
 import type { useTickets } from "./useTickets";
@@ -32,11 +33,11 @@ export function useTestActions({
 }: Options) {
   const [loadingTopic, setLoadingTopic] = useState(false);
   const { errors, savedQuestions, loadMistakeQuestions, loadErrorQuestions, clearErrorQuestions } = review;
-  const { tickets: ticketList, loadTickets } = tickets;
+  const { loadTickets } = tickets;
   const { prepareTopicTest } = topicTests;
   const {
     history, interruptedTest, pendingTopic, setPendingTopic, pendingMode, setPendingMode,
-    pendingTicket, setPendingTicket, beginTopicTest, beginTest,
+    pendingTicket, setPendingTicket, pendingTicketCategory, setPendingTicketCategory, beginTopicTest, beginTest,
   } = quiz;
 
   async function loadTopic(topic: TopicEntry) {
@@ -63,6 +64,8 @@ export function useTestActions({
     if (interruptedTest) {
       setPendingTopic(topic);
       setPendingMode(null);
+      setPendingTicket(null);
+      setPendingTicketCategory(null);
       return;
     }
     void loadTopic(topic);
@@ -119,6 +122,7 @@ export function useTestActions({
       setPendingTopic(null);
       setPendingMode(mode);
       setPendingTicket(null);
+      setPendingTicketCategory(null);
       return;
     }
     void startMode(mode);
@@ -127,25 +131,29 @@ export function useTestActions({
   function startPendingTest() {
     const nextTopic = pendingTopic;
     const nextTicket = pendingTicket;
+    const nextTicketCategory = pendingTicketCategory;
     const nextMode = pendingMode;
     localStorage.removeItem(CURRENT_TEST_KEY);
     quiz.setInterruptedTest(null);
     if (nextTopic) void loadTopic(nextTopic);
-    else if (nextTicket !== null) void startTicket(nextTicket);
+    else if (nextTicket !== null && nextTicketCategory) void startTicket(nextTicketCategory, nextTicket);
     else if (nextMode === "saved") beginTest("saved", shuffle(savedQuestions));
     else if (nextMode === "random" || nextMode === "mistakes") void startMode(nextMode);
   }
 
-  async function openTickets() {
+  async function openTickets(category?: RandomCategory) {
     setView("tickets");
-    if (ticketList) return;
+    if (category) await selectTicketCategory(category);
+  }
+
+  async function selectTicketCategory(category: RandomCategory) {
     setLoadingTopic(true);
     clearError();
     try {
-      await loadTickets(availableTopics);
+      await loadTickets(availableTopics, category);
     } catch (error) {
       reportClientError(error instanceof Error ? error : String(error));
-      showError(error instanceof Error ? error.message : "Не вдалося завантажити білети.", () => void openTickets());
+      showError(error instanceof Error ? error.message : "Не вдалося сформувати білети.", () => void selectTicketCategory(category));
     } finally {
       setLoadingTopic(false);
     }
@@ -169,27 +177,28 @@ export function useTestActions({
     }
   }
 
-  function requestTicket(ticketNumber: number) {
+  function requestTicket(category: RandomCategory, ticketNumber: number) {
     if (interruptedTest) {
       setPendingTopic(null);
       setPendingMode(null);
       setPendingTicket(ticketNumber);
+      setPendingTicketCategory(category);
       return;
     }
-    void startTicket(ticketNumber);
+    void startTicket(category, ticketNumber);
   }
 
-  async function startTicket(ticketNumber: number) {
+  async function startTicket(category: RandomCategory, ticketNumber: number) {
     setLoadingTopic(true);
     clearError();
     try {
-      const loadedTickets = await loadTickets(availableTopics);
+      const loadedTickets = await loadTickets(availableTopics, category);
       const ticketQuestions = loadedTickets[ticketNumber - 1];
       if (!ticketQuestions?.length) throw new Error("Цей білет не знайдено.");
-      beginTest("ticket", ticketQuestions, { ticket: ticketNumber, startedAt: Date.now() });
+      beginTest("ticket", ticketQuestions, { ticket: ticketNumber, category, startedAt: Date.now() });
     } catch (error) {
       reportClientError(error instanceof Error ? error : String(error));
-      showError(error instanceof Error ? error.message : "Не вдалося завантажити білет.", () => void startTicket(ticketNumber));
+      showError(error instanceof Error ? error.message : "Не вдалося завантажити білет.", () => void startTicket(category, ticketNumber));
     } finally {
       setLoadingTopic(false);
     }
@@ -204,6 +213,7 @@ export function useTestActions({
       setPendingTopic(null);
       setPendingMode("saved");
       setPendingTicket(null);
+      setPendingTicketCategory(null);
       return;
     }
     beginTest("saved", shuffle(savedQuestions));
@@ -211,6 +221,6 @@ export function useTestActions({
 
   return {
     loadingTopic, requestTopic, requestMode, requestTicket, requestSavedTest,
-    openTickets, openErrors, startMode, startPendingTest,
+    openTickets, selectTicketCategory, clearTicketCategory: tickets.clearCategory, openErrors, startMode, startPendingTest,
   };
 }

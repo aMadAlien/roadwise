@@ -1,4 +1,18 @@
+import { RANDOM_TEST_CATEGORIES } from "../../../available-topics.js";
 import type { Question } from "../types";
+import type { RandomCategory, TopicEntry } from "../types";
+
+const CATEGORY_TOPIC_IDS = new Set(
+  Object.values(RANDOM_TEST_CATEGORIES).flatMap(({ topicIds }) => topicIds),
+);
+
+export function getTicketTopics(topics: TopicEntry[], category: RandomCategory): TopicEntry[] {
+  const categoryTopicIds = RANDOM_TEST_CATEGORIES[category].topicIds;
+  return topics.filter((topic) => {
+    const topicId = topic.file.replace(/\.json$/, "");
+    return !CATEGORY_TOPIC_IDS.has(topicId) || categoryTopicIds.includes(topicId);
+  });
+}
 
 export function generateTickets(groups: Question[][]): Question[][] {
   const allQuestions = groups.flat();

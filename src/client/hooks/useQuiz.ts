@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type Dispatch, type SetStateAction } from "react";
+import { RANDOM_TEST_CATEGORIES } from "../../../available-topics.js";
 import { EXAM_PASS_PERCENT } from "../quiz";
 import { ANSWER_MODE_KEY, CURRENT_TEST_KEY, HISTORY_KEY, getAnswerMode, readStorage, writeStorage } from "../storage";
 import type { AnswerMode, HistoryEntry, Question, RandomCategory, SavedTopicTest, TestMode, TestResult, TopicEntry, TicketProgress, View } from "../types";
@@ -12,7 +13,7 @@ interface QuizOptions {
   topics: TopicEntry[];
   review: ReturnType<typeof useReviewQuestions>;
   topicTests: ReturnType<typeof useTopicTests>;
-  recordTicketProgress: (ticketNumber: number, progress: TicketProgress) => void;
+  recordTicketProgress: (category: RandomCategory, ticketNumber: number, progress: TicketProgress) => void;
   showError: (message: string) => void;
   clearError: () => void;
   checkTargetedSurvey: () => Promise<void>;
@@ -25,7 +26,7 @@ export function useQuiz({
   const [selectedTopic, setSelectedTopic] = useState<TopicEntry | null>(null);
   const [selectedTicket, setSelectedTicket] = useState<number | null>(null);
   const [selectedMode, setSelectedMode] = useState<TestMode>("topic");
-  const [randomCategory, setRandomCategory] = useState<RandomCategory | null>(null);
+  const [selectedCategory, setSelectedCategory] = useState<RandomCategory | null>(null);
   const [questions, setQuestions] = useState<Question[]>([]);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [result, setResult] = useState<TestResult | null>(null);
@@ -34,6 +35,7 @@ export function useQuiz({
   const [pendingTopic, setPendingTopic] = useState<TopicEntry | null>(null);
   const [pendingMode, setPendingMode] = useState<Exclude<TestMode, "topic"> | null>(null);
   const [pendingTicket, setPendingTicket] = useState<number | null>(null);
+  const [pendingTicketCategory, setPendingTicketCategory] = useState<RandomCategory | null>(null);
   const [examFailedPrompt, setExamFailedPrompt] = useState(false);
   const [examFailed, setExamFailed] = useState(false);
   const [timerStartedAt, setTimerStartedAt] = useState<number | null>(null);
@@ -50,7 +52,7 @@ export function useQuiz({
   const modeLabel =
     selectedMode === "topic" ? selectedTopic?.topic ?? "Обери тему" :
       selectedMode === "random" ? "Випадковий іспит" :
-        selectedMode === "ticket" ? `Білет ${selectedTicket}` :
+        selectedMode === "ticket" ? `Білет ${selectedTicket}${selectedCategory ? ` · ${RANDOM_TEST_CATEGORIES[selectedCategory].label}` : ""}` :
           selectedMode === "saved" ? "Збережені питання" : "Мої помилки";
 
   const timer = useQuizTimer(timerStartedAt, ["random", "ticket"].includes(selectedMode) && view === "quiz");
@@ -59,7 +61,7 @@ export function useQuiz({
     setSelectedTopic(topic);
     setSelectedTicket(null);
     setSelectedMode("topic");
-    setRandomCategory(null);
+    setSelectedCategory(null);
     setQuestions(shuffledQuestions);
     setCurrentIndex(0);
     setResult(null);
@@ -88,7 +90,7 @@ export function useQuiz({
     setSelectedTopic(options.topic ?? null);
     setSelectedTicket(options.ticket ?? null);
     setSelectedMode(mode);
-    setRandomCategory(mode === "random" ? options.category ?? null : null);
+    setSelectedCategory(mode === "random" || mode === "ticket" ? options.category ?? null : null);
     setQuestions(sanitizedQuestions);
     setCurrentIndex(0);
     setResult(null);
@@ -101,11 +103,12 @@ export function useQuiz({
     setPendingMode(null);
     setPendingTopic(null);
     setPendingTicket(null);
+    setPendingTicketCategory(null);
     writeStorage(CURRENT_TEST_KEY, {
       mode,
       topic: options.topic?.topic ?? null,
       ticket: options.ticket,
-      category: mode === "random" ? options.category : undefined,
+      category: mode === "random" || mode === "ticket" ? options.category : undefined,
       startedAt: startedAt ?? undefined,
       currentIndex: 0,
       questions: sanitizedQuestions,
@@ -132,7 +135,7 @@ export function useQuiz({
     setSelectedTopic(topic ?? null);
     setSelectedTicket(interruptedTest.mode === "ticket" ? interruptedTest.ticket ?? null : null);
     setSelectedMode(interruptedTest.mode);
-    setRandomCategory(interruptedTest.category ?? null);
+    setSelectedCategory(interruptedTest.category ?? null);
     setQuestions(interruptedTest.questions);
     setCurrentIndex(Math.max(0, Math.min(interruptedTest.currentIndex, interruptedTest.questions.length - 1)));
     setResult(null);
@@ -144,6 +147,7 @@ export function useQuiz({
     setPendingTopic(null);
     setPendingMode(null);
     setPendingTicket(null);
+    setPendingTicketCategory(null);
   }
 
   function changeAnswerMode(mode: AnswerMode) {
@@ -191,7 +195,7 @@ export function useQuiz({
       mode: selectedMode,
       topic: selectedTopic?.topic ?? null,
       ticket: selectedTicket ?? undefined,
-      category: randomCategory ?? undefined,
+      category: selectedCategory ?? undefined,
       startedAt: timerStartedAt ?? undefined,
       currentIndex,
       questions: updated,
@@ -204,7 +208,7 @@ export function useQuiz({
       mode: selectedMode,
       topic: selectedTopic?.topic ?? null,
       ticket: selectedTicket ?? undefined,
-      category: randomCategory ?? undefined,
+      category: selectedCategory ?? undefined,
       startedAt: timerStartedAt ?? undefined,
       currentIndex: index,
       questions,
@@ -255,8 +259,8 @@ export function useQuiz({
     review.setErrors(nextErrors);
     setHistory(nextHistory);
     topicTests.setTopicProgress(nextProgress);
-    if (selectedMode === "ticket" && selectedTicket !== null) {
-      recordTicketProgress(selectedTicket, {
+    if (selectedMode === "ticket" && selectedTicket !== null && selectedCategory !== null) {
+      recordTicketProgress(selectedCategory, selectedTicket, {
         correct,
         mistakes: wrongQuestions.length,
         passed,
@@ -323,19 +327,20 @@ export function useQuiz({
         mode: selectedMode,
         topic: selectedTopic?.topic ?? null,
         ticket: selectedTicket ?? undefined,
-        category: randomCategory ?? undefined,
+        category: selectedCategory ?? undefined,
         startedAt: timerStartedAt ?? undefined,
         currentIndex: nextIndex,
         questions,
       });
     }, 350);
     return () => window.clearTimeout(timeout);
-  }, [answerMode, currentIndex, questions, randomCategory, selectedMode, selectedTopic, timerStartedAt]);
+  }, [answerMode, currentIndex, questions, selectedCategory, selectedMode, selectedTopic, timerStartedAt]);
 
   return {
     history, selectedTopic, selectedTicket, selectedMode, questions, currentIndex, result, answerMode,
     interruptedTest, setInterruptedTest, pendingTopic, setPendingTopic, pendingMode, setPendingMode,
-    pendingTicket, setPendingTicket, examFailedPrompt, setExamFailedPrompt, timerStartedAt, timer,
+    pendingTicket, setPendingTicket, pendingTicketCategory, setPendingTicketCategory, selectedCategory,
+    examFailedPrompt, setExamFailedPrompt, timerStartedAt, timer,
     currentQuestion, missedQuestions, answeredCount, incorrectCount, modeLabel,
     beginTopicTest, beginTest, resumeInterruptedTest, changeAnswerMode, answerQuestion, recordAnswer,
     goToQuestion, showCorrectAnswer, nextQuestion, returnToTopics, returnToCurrentList,

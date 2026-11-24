@@ -359,6 +359,18 @@ button {
 .tickets-status {
     margin: 24px 0 14px;
 }
+.tickets-category-back {
+    margin-top: 20px;
+    padding: 8px 0;
+    border: 0;
+    background: transparent;
+    color: var(--mint-dark);
+    cursor: pointer;
+    font: inherit;
+}
+.tickets-category-back:hover {
+    text-decoration: underline;
+}
 .ticket-list {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -374,6 +386,8 @@ button {
     text-align: left;
     display: flex;
     flex-direction: column;
+    cursor: pointer;
+    font: inherit;
     transition: transform 0.2s, border-color 0.2s;
 }
 .ticket-card:hover {

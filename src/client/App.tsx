@@ -15,17 +15,17 @@ import { ErrorNotice, VisitorThanksNotice } from "./components/Notices";
 
 function App() {
   const {
-    view, setView, quiz, review, topicTests, tickets, ticketProgress, loading, loadingTopic, errorMessage, errorRetry,
+    view, setView, quiz, review, topicTests, tickets, ticketCategory, ticketProgress, loading, loadingTopic, errorMessage, errorRetry,
     clearError, visitorThanksVisible, reportVisitorThanksReaction, search, setSearch, visibleTopics, availableTopics,
     totalQuestions, average, homeAverages, streakDays, topicProgressStats, resultStats, weeklyStats, weeklyMaximum,
-    requestMode, requestTopic, requestTicket, requestSavedTest, openTickets,
+    requestMode, requestTopic, requestTicket, requestSavedTest, openTickets, selectTicketCategory, clearTicketCategory,
     shareStatus, shareSending, shareTestResult, feedbackMessage, setFeedbackMessage, feedbackContact, setFeedbackContact,
     feedbackStatus, feedbackSending, submitFeedback, openReportModal,
   } = useAppContext();
   const { errors, savedQuestions, errorQuestions, expandedSavedId, setExpandedSavedId, setConfirmClearSaved,
     toggleSavedQuestion, removeSavedQuestion } = review;
   const { topicProgress, lastOpenedTopic } = topicTests;
-  const { history, selectedTopic, selectedTicket, selectedMode, questions, currentIndex, result, answerMode,
+  const { history, selectedTopic, selectedTicket, selectedCategory, selectedMode, questions, currentIndex, result, answerMode,
     interruptedTest, timerStartedAt, timer, currentQuestion, missedQuestions, answeredCount, incorrectCount, modeLabel,
     resumeInterruptedTest, changeAnswerMode, answerQuestion, recordAnswer, goToQuestion, showCorrectAnswer, nextQuestion,
     returnToTopics, returnToCurrentList } = quiz;
@@ -51,10 +51,12 @@ function App() {
         {view === "tickets" && (
           <TicketsPage
             tickets={tickets}
+            category={ticketCategory}
             ticketProgress={ticketProgress}
             loading={loadingTopic}
             onHome={() => setView("home")}
-            onLoad={() => void openTickets()}
+            onSelectCategory={selectTicketCategory}
+            onChangeCategory={clearTicketCategory}
             onSelect={requestTicket}
           />
         )}
@@ -96,7 +98,7 @@ function App() {
         {view === "result" && result && (
           <ResultPage {...{
             result, selectedMode, missedQuestions, selectedTopic, requestTopic, returnToTopics, requestMode,
-            selectedTicket, requestTicket, errors, savedQuestions, requestSavedTest, openTickets, setView,
+            selectedTicket, selectedCategory, requestTicket, errors, savedQuestions, requestSavedTest, openTickets, setView,
             shareSending, shareTestResult, shareStatus,
           }} />
         )}

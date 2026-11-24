@@ -1,4 +1,4 @@
-import { AVAILABLE_TOPICS } from "../../available-topics.js";
+import { AVAILABLE_TOPICS, RANDOM_TEST_CATEGORIES } from "../../available-topics.js";
 import type { SavedTopicTest, TopicEntry } from "./types";
 
 export const DAILY_TOPIC_TEST_LIMIT = 3;
@@ -38,7 +38,7 @@ export function getTestLabel(test: SavedTopicTest): string {
     case "random":
       return "випадковий іспит";
     case "ticket":
-      return `білет ${test.ticket}`;
+      return `білет ${test.ticket}${test.category ? ` · категорія ${RANDOM_TEST_CATEGORIES[test.category].label}` : ""}`;
     case "saved":
       return "тест зі збережених питань";
     case "mistakes":
@@ -53,6 +53,7 @@ export function isSavedTopicTest(value: unknown): value is SavedTopicTest {
     (saved.mode === "topic" || saved.mode === "random" || saved.mode === "mistakes" || saved.mode === "ticket" || saved.mode === "saved") &&
     (saved.mode !== "topic" || typeof saved.topic === "string") &&
     (saved.mode !== "ticket" || Number.isInteger(saved.ticket)) &&
+    (saved.category === undefined || Object.hasOwn(RANDOM_TEST_CATEGORIES, saved.category)) &&
     Number.isInteger(saved.currentIndex) &&
     Array.isArray(saved.questions) &&
     saved.questions.length > 0 &&
