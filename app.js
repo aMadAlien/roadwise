@@ -748,6 +748,8 @@ function renderQuestion() {
     answersList: $("#answers-list"),
     showCorrectButton: $("#show-correct-button"),
     nextButton: $("#next-button"),
+    previousButton: $("#previous-button"),
+    actionBar: $("#question-action-bar"),
     reportButton: $("#report-button"),
     saveButton: $("#save-question-button"),
     saveButtonLabel: $("#save-button-label")
@@ -792,6 +794,18 @@ function renderQuestion() {
   const answeredIncorrectly = question.userAnswer !== undefined && question.userAnswer !== question.correctAnswer;
   elements.showCorrectButton.classList.toggle("hidden", !answeredIncorrectly || question.showCorrectAnswer);
   elements.nextButton.disabled = question.userAnswer === undefined;
+  elements.previousButton.disabled = state.currentIndex === 0;
+  
+  // Show or hide the action bar based on whether a question has been answered
+  console.log('run question.userAnswer', question.userAnswer)
+  if (question.userAnswer !== undefined) {
+    elements.actionBar.classList.remove("hidden");
+    elements.actionBar.classList.add("is-visible");
+  } else {
+    elements.actionBar.classList.remove("is-visible");
+    elements.actionBar.classList.add("hidden");
+  }
+  
   elements.nextButton.innerHTML = state.currentIndex === state.currentTest.length - 1 ? "<span></span> Завершити тест <span>✓</span>" : `<span></span> Наступне питання <svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 20 20"><title>arrow-next-ltr</title><path fill="currentColor" d="M18 9.804v1.392l-5.688 5.883l-1.436-1.39L14.93 11.5H1v-2h13.923l-4.047-4.165l1.434-1.394z"/></svg>`;
   elements.questionNav.querySelectorAll("button").forEach((button) => button.addEventListener("click", () => { state.currentIndex = Number(button.dataset.questionIndex); saveCurrentTestProgress(); renderQuestion(); }));
   elements.answersList.querySelectorAll("button").forEach((button) => button.addEventListener("click", () => {
@@ -802,6 +816,9 @@ function renderQuestion() {
     elements.answersList.querySelectorAll("button").forEach((item) => item.classList.remove("selected", "answer-correct", "answer-wrong"));
     button.classList.add("selected", answer === question.correctAnswer ? "answer-correct" : "answer-wrong");
     elements.nextButton.disabled = false;
+    elements.previousButton.disabled = state.currentIndex === 0;
+    elements.actionBar.classList.remove("hidden");
+    elements.actionBar.classList.add("is-visible");
     if (state.mode === "topic" && state.topic) markTopicStarted(state.topic);
     saveCurrentTestProgress();
     elements.showCorrectButton.classList.toggle("hidden", answer === question.correctAnswer);
@@ -1044,6 +1061,7 @@ function init() {
     if (viewLink && !viewLink.dataset.mode) showView(viewLink.dataset.view);
   });
   $("#next-button").addEventListener("click", () => { if (state.currentIndex === state.currentTest.length - 1) finishTest(); else { state.currentIndex += 1; saveCurrentTestProgress(); renderQuestion(); } });
+  $("#previous-button").addEventListener("click", () => { if (state.currentIndex > 0) { state.currentIndex -= 1; saveCurrentTestProgress(); renderQuestion(); } });
   $("#retry-button").addEventListener("click", () => startTest(state.mode, state.topic, {
     category: state.selectedCategory,
     ticket: state.ticketNumber,
