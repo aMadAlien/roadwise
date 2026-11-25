@@ -1,6 +1,6 @@
 import { AVAILABLE_TOPICS, INSTRUCTOR_MODE_CONFIG, RANDOM_TEST_CATEGORIES } from "./available-topics.js";
 
-const state = { questions: [], topicCatalog: [], topicIds: {}, topicCache: new Map(), ticketCache: new Map(), ticketProgress: JSON.parse(localStorage.getItem("roadwise-ticket-progress") || "{}"), ticketCategory: null, ticketNumber: null, selectedCategory: null, instructorMode: localStorage.getItem("roadwise-instructor-mode") === "1", activeInstructorTest: false, currentTest: [], currentIndex: 0, selectedAnswer: null, mode: "random", topic: null, lastResult: null, examFailed: false, errors: JSON.parse(localStorage.getItem("roadwise-errors") || "[]"), history: JSON.parse(localStorage.getItem("roadwise-history") || "[]"), topicProgress: JSON.parse(localStorage.getItem("roadwise-topic-progress") || "{}"), lastOpenedTopic: localStorage.getItem("roadwise-last-topic") || null, timerInterval: null, timerStartedAt: null, savedQuestions: JSON.parse(localStorage.getItem("roadwise-saved") || "[]") };
+const state = { questions: [], topicCatalog: [], topicIds: {}, topicCache: new Map(), ticketCache: new Map(), ticketProgress: JSON.parse(localStorage.getItem("roadwise-ticket-progress") || "{}"), ticketCategory: null, ticketNumber: null, selectedCategory: null, instructorMode: localStorage.getItem("roadwise-instructor-mode") === "1", activeInstructorTest: false, currentTest: [], currentIndex: 0, selectedAnswer: null, mode: "random", topic: null, lastResult: null, examFailed: false, errors: JSON.parse(localStorage.getItem("roadwise-errors") || "[]"), history: JSON.parse(localStorage.getItem("roadwise-history") || "[]"), topicProgress: JSON.parse(localStorage.getItem("roadwise-topic-progress") || "{}"), lastOpenedTopic: localStorage.getItem("roadwise-last-topic") || null, timerInterval: null, timerStartedAt: null, savedQuestions: JSON.parse(localStorage.getItem("roadwise-saved") || "[]"), answerMode: (localStorage.getItem("roadwise-answer-mode") || "instant") };
 const isReturningVisitor = localStorage.getItem("roadwise-visited") === "1";
 localStorage.setItem("roadwise-visited", "1");
 let pendingRating = null;
@@ -747,6 +747,7 @@ function renderQuestion() {
     questionImageRetryButton: $("#question-image-retry"),
     answersList: $("#answers-list"),
     showCorrectButton: $("#show-correct-button"),
+    checkAnswerButton: $("#check-answer-button"),
     nextButton: $("#next-button"),
     previousButton: $("#previous-button"),
     actionBar: $("#question-action-bar"),
@@ -796,8 +797,29 @@ function renderQuestion() {
   elements.nextButton.disabled = question.userAnswer === undefined;
   elements.previousButton.disabled = state.currentIndex === 0;
   
+  // Handle answer mode and visibility of check button
+  if (state.answerMode === "check") {
+    // Check mode: show check button while answer is pending, then show next button
+    if (question.userAnswer !== undefined && !question.showCorrectAnswer) {
+      elements.checkAnswerButton.classList.add("is-active");
+      elements.checkAnswerButton.disabled = false;
+      elements.nextButton.disabled = true;
+    } else if (question.showCorrectAnswer) {
+      elements.checkAnswerButton.classList.remove("is-active");
+      elements.checkAnswerButton.disabled = true;
+      elements.nextButton.disabled = false;
+    } else {
+      elements.checkAnswerButton.classList.remove("is-active");
+      elements.checkAnswerButton.disabled = true;
+      elements.nextButton.disabled = true;
+    }
+  } else {
+    // Instant or auto-correct mode: always disable check button and always show next
+    elements.checkAnswerButton.classList.remove("is-active");
+    elements.checkAnswerButton.disabled = true;
+  }
+  
   // Show or hide the action bar based on whether a question has been answered
-  console.log('run question.userAnswer', question.userAnswer)
   if (question.userAnswer !== undefined) {
     elements.actionBar.classList.remove("hidden");
     elements.actionBar.classList.add("is-visible");
@@ -811,20 +833,46 @@ function renderQuestion() {
   elements.answersList.querySelectorAll("button").forEach((button) => button.addEventListener("click", () => {
     if (question.userAnswer !== undefined) return;
     const answer = Number(button.dataset.answer);
+    
+    // Set the answer
     question.userAnswer = answer;
     state.selectedAnswer = answer;
+    
+    // Update button styles
     elements.answersList.querySelectorAll("button").forEach((item) => item.classList.remove("selected", "answer-correct", "answer-wrong"));
     button.classList.add("selected", answer === question.correctAnswer ? "answer-correct" : "answer-wrong");
+    
+    // Update navigation button states
     elements.nextButton.disabled = false;
     elements.previousButton.disabled = state.currentIndex === 0;
+    
+    // Show action bar
     elements.actionBar.classList.remove("hidden");
     elements.actionBar.classList.add("is-visible");
+    
+    // Update other UI
     if (state.mode === "topic" && state.topic) markTopicStarted(state.topic);
     saveCurrentTestProgress();
     elements.showCorrectButton.classList.toggle("hidden", answer === question.correctAnswer);
     renderQuestionNav();
     maybeShowExamFailedNotice();
+    
+    // Handle auto-advance based on answer mode
+    if (state.answerMode === "auto-correct" && answer === question.correctAnswer) {
+      // Auto-advance after correct answer
+      setTimeout(() => {
+        if (state.currentIndex < state.currentTest.length - 1) {
+          state.currentIndex += 1;
+          saveCurrentTestProgress();
+          renderQuestion();
+        } else {
+          // Last question - finish test
+          finishTest();
+        }
+      }, 500); // Small delay to show correct answer
+    }
   }));
+  
   elements.showCorrectButton.onclick = () => {
     if (question.userAnswer === undefined || question.userAnswer === question.correctAnswer) return;
     question.showCorrectAnswer = true;
@@ -1059,6 +1107,13 @@ function init() {
     if (modeButton) { if (modeButton.dataset.mode === "topic") startTest("topic", null, { skipPrompt: true }); else requestTestStart(modeButton.dataset.mode); }
     const viewLink = event.target.closest("[data-view]");
     if (viewLink && !viewLink.dataset.mode) showView(viewLink.dataset.view);
+  });
+  $("#check-answer-button").addEventListener("click", () => {
+    const question = state.currentTest[state.currentIndex];
+    if (question.userAnswer !== undefined) {
+      question.showCorrectAnswer = true;
+      renderQuestion();
+    }
   });
   $("#next-button").addEventListener("click", () => { if (state.currentIndex === state.currentTest.length - 1) finishTest(); else { state.currentIndex += 1; saveCurrentTestProgress(); renderQuestion(); } });
   $("#previous-button").addEventListener("click", () => { if (state.currentIndex > 0) { state.currentIndex -= 1; saveCurrentTestProgress(); renderQuestion(); } });
