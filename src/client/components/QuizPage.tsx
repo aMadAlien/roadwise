@@ -45,25 +45,24 @@ export function QuizPage({
       <header className="client-quiz-header">
         <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
 
-        <button className="client-quiz-brand" type="button" onClick={leaveToHome} aria-label="Roadwise — головна">
-          {/* <img src="/images/logo-wide.svg" alt="Roadwise" /> */}
-          <img src="images/logo-compact.svg" width="60" height="60" alt="" />
+          <button className="client-quiz-brand" type="button" onClick={leaveToHome} aria-label="Roadwise — головна">
+            <img src="/images/logo-compact.svg" width="60" height="60" alt="" />
 
-        </button>
-        {selectedMode !== "random" && (
-          <button
-            className="client-quiz-list-button"
-            type="button"
-            onClick={selectedMode === "topic" ? returnToTopics : returnToCurrentList}
-          >
-            <svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 20 20" aria-hidden="true" style={{ transform: "rotate(180deg)" }}>
-              <path fill="currentColor" d="M18 9.804v1.392l-5.688 5.883l-1.436-1.39L14.93 11.5H1v-2h13.923l-4.047-4.165l1.434-1.394z" />
-            </svg>
-            {selectedMode === "topic" ? "Список тем" :
-              selectedMode === "ticket" ? "Список білетів" :
-                selectedMode === "saved" ? "Збережені питання" : "Помилки"}
           </button>
-        )}
+          {selectedMode !== "random" && (
+            <button
+              className="client-quiz-list-button"
+              type="button"
+              onClick={selectedMode === "topic" ? returnToTopics : returnToCurrentList}
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 20 20" aria-hidden="true" style={{ transform: "rotate(180deg)" }}>
+                <path fill="currentColor" d="M18 9.804v1.392l-5.688 5.883l-1.436-1.39L14.93 11.5H1v-2h13.923l-4.047-4.165l1.434-1.394z" />
+              </svg>
+              {selectedMode === "topic" ? "Список тем" :
+                selectedMode === "ticket" ? "Список білетів" :
+                  selectedMode === "saved" ? "Збережені питання" : "Помилки"}
+            </button>
+          )}
         </div>
         <div className="client-quiz-header-status">
           {["random", "ticket"].includes(selectedMode) && timerStartedAt !== null && (
@@ -139,20 +138,6 @@ export function QuizPage({
           <svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" role="img" width="14px" height="14px" viewBox="0 0 32 32" style={{ color: "rgb(74, 85, 101)", opacity: 1, transform: "rotate(0deg)" }}><path fill="currentColor" d="M20 16a5 5 0 0 0 10 0a1 1 0 0 0-.105-.447l-3.999-7.997a1 1 0 0 0-.045-.081A1 1 0 0 0 25 7h-6.178A3.02 3.02 0 0 0 17 5.184V2h-2v3.184A3.02 3.02 0 0 0 13.178 7H7a1 1 0 0 0-.894.553l-4 8A1 1 0 0 0 2 16a5 5 0 0 0 10 0a1 1 0 0 0-.105-.447L8.618 9h4.56A3.02 3.02 0 0 0 15 10.815V28H6v2h20v-2h-9V10.816A3.02 3.02 0 0 0 18.822 9h4.56l-3.277 6.553A1 1 0 0 0 20 16M7 19a3 3 0 0 1-2.815-2h5.63A3 3 0 0 1 7 19m2.382-4H4.618L7 10.236ZM16 9a1 1 0 1 1 1-1a1 1 0 0 1-1 1m9 10a3 3 0 0 1-2.815-2h5.63A3 3 0 0 1 25 19m0-8.764L27.382 15h-4.764Z"></path></svg>
           Показати правильну відповідь
         </button>
-        {answerMode === "check" && currentQuestion.userAnswer === undefined && (
-          <div className="client-quiz-actions">
-            <button
-              className="client-primary"
-              type="button"
-              disabled={currentQuestion.pendingAnswer === undefined}
-              onClick={() => {
-                if (currentQuestion.pendingAnswer !== undefined) recordAnswer(currentQuestion.pendingAnswer);
-              }}
-            >
-              Перевірити відповідь
-            </button>
-          </div>
-        )}
         <div className="client-question-tools">
           <button
             className={`client-save-question${savedQuestions.some((question) => question.id === currentQuestion.id) ? " is-saved" : ""}`}
@@ -178,8 +163,8 @@ export function QuizPage({
                 </g>
               </g>
               <defs>
-                <filter id="filter0_i_2553_51" x="0" y="0" width="22" height="23.8" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
-                  <feFlood flood-opacity="0" result="BackgroundImageFix" />
+                <filter id="filter0_i_2553_51" x="0" y="0" width="22" height="23.8" filterUnits="userSpaceOnUse" colorInterpolationFilters="sRGB">
+                  <feFlood floodOpacity="0" result="BackgroundImageFix" />
                   <feBlend mode="normal" in="SourceGraphic" in2="BackgroundImageFix" result="shape" />
                   <feColorMatrix in="SourceAlpha" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0" result="hardAlpha" />
                   <feOffset dy="2" />
@@ -200,28 +185,46 @@ export function QuizPage({
       {hasSelectedAnswer && (
         <footer className="client-quiz-footer">
           <div className="client-quiz-footer-inner">
-            <Button
-              type="button"
-              mode="gray"
-              onClick={previousQuestion}
-              disabled={currentIndex === 0}
-              style={{ display: "flex", alignItems: "center", gap: "14px" }}
-            >
-              <svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 20 20" aria-hidden="true" style={{ transform: "rotate(180deg)" }}>
-                <path fill="currentColor" d="M18 9.804v1.392l-5.688 5.883l-1.436-1.39L14.93 11.5H1v-2h13.923l-4.047-4.165l1.434-1.394z" />
-              </svg> Попереднє
-            </Button>
-            <Button
-              type="button"
-              mode="green"
-              onClick={nextQuestion}
-              disabled={!isAnswered}
-              style={{ display: "flex", alignItems: "center", gap: "14px" }}
-            >
-              {isLastQuestion ? "Завершити тест" : <>Наступне <svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 20 20" aria-hidden="true">
-                <path fill="currentColor" d="M18 9.804v1.392l-5.688 5.883l-1.436-1.39L14.93 11.5H1v-2h13.923l-4.047-4.165l1.434-1.394z" />
-              </svg></>}
-            </Button>
+            {answerMode === "check" && currentQuestion.userAnswer === undefined ? (
+              <Button
+                style={{ marginLeft: "auto" }}
+                mode="gray"
+                type="button"
+                disabled={currentQuestion.pendingAnswer === undefined}
+                onClick={() => {
+                  if (currentQuestion.pendingAnswer !== undefined) recordAnswer(currentQuestion.pendingAnswer);
+                }}
+              >
+                Перевірити відповідь
+              </Button>
+            ) : (
+              <>
+                <Button
+                  className="client-quiz-footer-action"
+                  type="button"
+                  mode="gray"
+                  onClick={previousQuestion}
+                  disabled={currentIndex === 0}
+                  style={{ display: "flex", alignItems: "center", gap: "14px" }}
+                >
+                  <svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 20 20" aria-hidden="true" style={{ transform: "rotate(180deg)" }}>
+                    <path fill="currentColor" d="M18 9.804v1.392l-5.688 5.883l-1.436-1.39L14.93 11.5H1v-2h13.923l-4.047-4.165l1.434-1.394z" />
+                  </svg> Попереднє
+                </Button>
+                <Button
+                  className="client-quiz-footer-action"
+                  type="button"
+                  mode="green"
+                  onClick={nextQuestion}
+                  disabled={!isAnswered}
+                  style={{ display: "flex", alignItems: "center", gap: "14px" }}
+                >
+                  {isLastQuestion ? "Завершити тест" : <>Далі <svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 20 20" aria-hidden="true">
+                    <path fill="currentColor" d="M18 9.804v1.392l-5.688 5.883l-1.436-1.39L14.93 11.5H1v-2h13.923l-4.047-4.165l1.434-1.394z" />
+                  </svg></>}
+                </Button>
+              </>
+            )}
           </div>
         </footer>
       )}

@@ -784,10 +784,10 @@ button.client-mode-card:hover {
   padding: 0 14px;
   border: none;
   background: transparent;
-  color: #636580;
+  color: #636580e5;
   cursor: pointer;
   font-size: 0.88rem;
-  font-weight: 700;
+  font-weight: 500;
 }
 
 .client-quiz-list-button:hover {
@@ -839,7 +839,7 @@ button.client-mode-card:hover {
   width: 108px;
   padding: 7px 10px !important;
   border: none;
-  border-radius: 20px;
+  border-radius: 20px !important;
   background: #b9e6bf;
   color: #17231f;
   cursor: pointer;
@@ -930,6 +930,7 @@ button.client-mode-card:hover {
 
 .client-question-label {
   display: flex;
+  justify-content: space-between;
   /* flex-wrap: wrap; */
   align-items: center;
   gap: 12px;
@@ -943,7 +944,7 @@ button.client-mode-card:hover {
   border-radius: 120px;
   background: #d8ebdb;
   color: #369146;
-  font-size: 14px;
+  font-size: 12px;
   font-weight: 700;
   max-width: calc(100% - 62px);
   overflow: hidden;
@@ -1036,8 +1037,13 @@ button.client-mode-card:hover {
   margin-top: 10px;
   margin-left: auto;
   padding: 4px 10px;
+  transform: translateY(0);
+  transition:
+    opacity 220ms ease,
+    transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    visibility 0s;
 
-  font-weight: 400;
+  font-weight: 600;
   font-size: 11px;
   display: flex;
   gap: 10px;
@@ -1052,7 +1058,18 @@ button.client-mode-card:hover {
 .client-correct-answer.hidden {
   opacity: 0;
   pointer-events: none;
+  transform: translateY(6px);
   visibility: hidden;
+  transition:
+    opacity 220ms ease,
+    transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    visibility 0s linear 220ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .client-correct-answer {
+    transition: none;
+  }
 }
 
 .client-quiz-actions {
@@ -1088,6 +1105,25 @@ button.client-mode-card:hover {
   bottom: 0;
   left: 0;
   padding: 14px 20px calc(14px + env(safe-area-inset-bottom));
+  animation: quiz-footer-enter 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes quiz-footer-enter {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .client-quiz-footer {
+    animation: none;
+  }
 }
 
 .client-quiz-footer-inner {
@@ -1113,6 +1149,28 @@ button.client-mode-card:hover {
   color: #354b3c;
   cursor: pointer;
   font-weight: 700;
+}
+
+.client-quiz-footer-action {
+  animation: quiz-footer-action-enter 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes quiz-footer-action-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .client-quiz-footer-action {
+    animation: none;
+  }
 }
 
 .client-quiz-step-button:disabled {
@@ -1818,8 +1876,8 @@ button:focus-visible {
   }
 
   .client-quiz-list-button {
-    grid-column: 1 / -1;
-    grid-row: 2;
+    /* grid-column: 1 / -1;
+    grid-row: 2; */
     min-height: 36px;
     padding: 0 11px;
     font-size: 0.8rem;

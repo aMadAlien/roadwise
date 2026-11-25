@@ -1,5 +1,6 @@
 import Button from "../elements/Button";
 import { formatDuration } from "../quiz";
+import TimerIcon from "../assets/icons/TimerIcon";
 
 interface Props {
   startedAt: number;
@@ -22,7 +23,7 @@ export function QuizTimer({ startedAt, now, durationMs, hidden, onToggleVisibili
       onClick={onToggleVisibility}
     >
       <div className="client-quiz-timer__inner">
-        <span aria-hidden="true">◷</span>
+        <TimerIcon aria-hidden="true" />
         {hidden ?
           // "Час приховано"
           ""
