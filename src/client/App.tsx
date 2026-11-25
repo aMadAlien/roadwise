@@ -26,13 +26,13 @@ function App() {
     toggleSavedQuestion, removeSavedQuestion } = review;
   const { topicProgress, lastOpenedTopic } = topicTests;
   const { history, selectedTopic, selectedTicket, selectedCategory, selectedInstructorMode, selectedMode, questions, currentIndex, result, answerMode,
-    interruptedTest, timerStartedAt, timer, currentQuestion, missedQuestions, answeredCount, incorrectCount, modeLabel,
+    interruptedTest, timerStartedAt, timer, currentQuestion, missedQuestions,
     resumeInterruptedTest, changeAnswerMode, answerQuestion, recordAnswer, goToQuestion, showCorrectAnswer, nextQuestion,
-    returnToTopics, returnToCurrentList } = quiz;
+    previousQuestion, returnToTopics, returnToCurrentList, leaveToHome } = quiz;
 
   return (
-    <div className="client-app">
-      <AppHeader />
+    <div className={`client-app${view === "quiz" ? " is-quiz-active" : ""}`}>
+      {view !== "quiz" && <AppHeader />}
 
       <main className="client-main">
         {errorMessage && <ErrorNotice message={errorMessage} retry={errorRetry} loading={loading || loadingTopic} onClose={clearError} />}
@@ -88,9 +88,9 @@ function App() {
         {view === "quiz" && currentQuestion && (selectedMode !== "topic" || selectedTopic) && (
           <QuizPage
             {...{
-              selectedMode, selectedInstructorMode, returnToTopics, returnToCurrentList, modeLabel, timerStartedAt, timer, answeredCount, questions, incorrectCount,
+              selectedMode, selectedInstructorMode, leaveToHome, returnToTopics, returnToCurrentList, timerStartedAt, timer, questions,
               currentIndex, goToQuestion, currentQuestion, savedQuestions, toggleSavedQuestion,
-              answerQuestion, showCorrectAnswer, answerMode, recordAnswer, nextQuestion,
+              answerQuestion, showCorrectAnswer, answerMode, recordAnswer, nextQuestion, previousQuestion,
             }}
             onReport={openReportModal}
           />

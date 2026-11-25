@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type Dispatch, type SetStateAction } from "react";
-import { INSTRUCTOR_MODE_CONFIG, RANDOM_TEST_CATEGORIES } from "../../../available-topics.js";
+import { INSTRUCTOR_MODE_CONFIG } from "../../../available-topics.js";
 import { EXAM_PASS_PERCENT } from "../quiz";
 import { ANSWER_MODE_KEY, CURRENT_TEST_KEY, HISTORY_KEY, getAnswerMode, readStorage, writeStorage } from "../storage";
 import type { AnswerMode, HistoryEntry, Question, SavedTopicTest, TestMode, TestResult, TopicEntry, TicketCategory, TicketProgress, View } from "../types";
@@ -46,15 +46,9 @@ export function useQuiz({
     () => questions.filter((question) => question.userAnswer !== question.correctAnswer),
     [questions],
   );
-  const answeredCount = questions.filter((question) => question.userAnswer !== undefined).length;
   const incorrectCount = questions.filter(
     (question) => question.userAnswer !== undefined && question.userAnswer !== question.correctAnswer,
   ).length;
-  const modeLabel =
-    selectedMode === "topic" ? selectedTopic?.topic ?? "Обери тему" :
-      selectedMode === "random" ? selectedInstructorMode ? "Іспит інструктора" : "Випадковий іспит" :
-        selectedMode === "ticket" ? `Білет ${selectedTicket}${selectedCategory === "instructor" ? " · інструкторський іспит" : selectedCategory ? ` · ${RANDOM_TEST_CATEGORIES[selectedCategory].label}` : ""}` :
-          selectedMode === "saved" ? "Збережені питання" : "Мої помилки";
 
   const timer = useQuizTimer(timerStartedAt, ["random", "ticket"].includes(selectedMode) && view === "quiz");
 
@@ -250,6 +244,10 @@ export function useQuiz({
     finishTest();
   }
 
+  function previousQuestion() {
+    if (currentIndex > 0) goToQuestion(currentIndex - 1);
+  }
+
   function finishTest() {
     const correct = questions.filter((question) => question.userAnswer === question.correctAnswer).length;
     const wrongQuestions = questions.filter((question) => question.userAnswer !== question.correctAnswer);
@@ -317,11 +315,27 @@ export function useQuiz({
   }
 
   function returnToCurrentList() {
-    setView(selectedMode === "ticket" ? "tickets" : selectedMode === "saved" ? "saved" : "home");
+    setView(selectedMode === "ticket" ? "tickets" : selectedMode === "saved" ? "saved" : selectedMode === "mistakes" ? "errors" : "home");
     setResult(null);
     setQuestions([]);
     setSelectedTicket(null);
     clearError();
+  }
+
+  function leaveToHome() {
+    const savedTest: SavedTopicTest = {
+      mode: selectedMode,
+      topic: selectedTopic?.topic ?? null,
+      currentIndex,
+      questions,
+      category: selectedCategory ?? undefined,
+      instructorMode: selectedInstructorMode,
+      startedAt: timerStartedAt ?? undefined,
+      ticket: selectedTicket ?? undefined,
+    };
+    writeStorage(CURRENT_TEST_KEY, savedTest);
+    setInterruptedTest(savedTest);
+    setView("home");
   }
 
   useEffect(() => {
@@ -360,8 +374,8 @@ export function useQuiz({
     interruptedTest, setInterruptedTest, pendingTopic, setPendingTopic, pendingMode, setPendingMode,
     pendingTicket, setPendingTicket, pendingTicketCategory, setPendingTicketCategory,
     examFailedPrompt, setExamFailedPrompt, timerStartedAt, timer,
-    currentQuestion, missedQuestions, answeredCount, incorrectCount, modeLabel,
+    currentQuestion, missedQuestions, incorrectCount,
     beginTopicTest, beginTest, resumeInterruptedTest, changeAnswerMode, answerQuestion, recordAnswer,
-    goToQuestion, showCorrectAnswer, nextQuestion, returnToTopics, returnToCurrentList,
+    goToQuestion, showCorrectAnswer, nextQuestion, previousQuestion, returnToTopics, returnToCurrentList, leaveToHome,
   };
 }

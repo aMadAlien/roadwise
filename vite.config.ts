@@ -6,7 +6,9 @@ export default defineConfig({
   base: "/react/",
   server: {
     proxy: {
-      "/api": "http://localhost:3000"
+      "/api": "http://localhost:3000",
+      "/questions.by-topic": "http://localhost:3000",
+      "/images": "http://localhost:3000"
     }
   },
   build: {

@@ -7,14 +7,12 @@ import { INSTRUCTOR_MODE_CONFIG } from "../../../available-topics.js";
 interface Props {
   selectedMode: TestMode;
   selectedInstructorMode: boolean;
+  leaveToHome: () => void;
   returnToTopics: () => void;
   returnToCurrentList: () => void;
-  modeLabel: string;
   timerStartedAt: number | null;
   timer: QuizTimerState;
-  answeredCount: number;
   questions: Question[];
-  incorrectCount: number;
   currentIndex: number;
   goToQuestion: (index: number) => void;
   currentQuestion: Question;
@@ -26,40 +24,52 @@ interface Props {
   answerMode: AnswerMode;
   recordAnswer: (index: number) => void;
   nextQuestion: () => void;
+  previousQuestion: () => void;
 }
 
 export function QuizPage({
-  selectedMode, selectedInstructorMode, returnToTopics, returnToCurrentList, modeLabel, timerStartedAt, timer, answeredCount, questions, incorrectCount,
+  selectedMode, selectedInstructorMode, leaveToHome, returnToTopics, returnToCurrentList, timerStartedAt, timer, questions,
   currentIndex, goToQuestion, currentQuestion, savedQuestions, toggleSavedQuestion, onReport,
-  answerQuestion, showCorrectAnswer, answerMode, recordAnswer, nextQuestion,
+  answerQuestion, showCorrectAnswer, answerMode, recordAnswer, nextQuestion, previousQuestion,
 }: Props) {
+  const isAnswered = currentQuestion.userAnswer !== undefined;
+  const hasSelectedAnswer = isAnswered || currentQuestion.pendingAnswer !== undefined;
+  const isLastQuestion = currentIndex === questions.length - 1;
   return (
     <section className="client-quiz">
-      <div className="client-quiz-header">
-        <button className="client-back-link" type="button" onClick={selectedMode === "topic" ? returnToTopics : returnToCurrentList}>
-          {selectedMode === "topic" ? "← Список тем" : selectedMode === "ticket" ? "← Список білетів" : selectedMode === "saved" ? "← Збережені питання" : "← Головна"}
+      <header className="client-quiz-header">
+        <button className="client-quiz-brand" type="button" onClick={leaveToHome} aria-label="Roadwise — головна">
+          {/* <img src="/images/logo-wide.svg" alt="Roadwise" /> */}
+          <img src="images/logo-compact.svg" width="60" height="60" alt="" />
+
         </button>
-        <span>{modeLabel}</span>
-        {["random", "ticket"].includes(selectedMode) && timerStartedAt !== null && (
-          <QuizTimer
-            startedAt={timerStartedAt}
-            now={timer.now}
-            durationMs={selectedInstructorMode ? INSTRUCTOR_MODE_CONFIG.durationMs : undefined}
-            hidden={timer.hidden}
-            onToggleVisibility={timer.toggleVisibility}
-          />
+        {selectedMode !== "random" && (
+          <button
+            className="client-quiz-list-button"
+            type="button"
+            onClick={selectedMode === "topic" ? returnToTopics : returnToCurrentList}
+          >
+            {selectedMode === "topic" ? "Список тем" :
+              selectedMode === "ticket" ? "Список білетів" :
+                selectedMode === "saved" ? "Збережені питання" : "Помилки"}
+          </button>
         )}
-      </div>
-      <div className="client-quiz-progress">
-        <div className="client-progress-track">
-          <span style={{ width: `${(answeredCount / questions.length) * 100}%` }} />
+        <div className="client-quiz-header-status">
+          {["random", "ticket"].includes(selectedMode) && timerStartedAt !== null && (
+            <QuizTimer
+              startedAt={timerStartedAt}
+              now={timer.now}
+              durationMs={selectedInstructorMode ? INSTRUCTOR_MODE_CONFIG.durationMs : undefined}
+              hidden={timer.hidden}
+              onToggleVisibility={timer.toggleVisibility}
+            />
+          )}
+          <span className="client-quiz-question-count" aria-live="polite">
+            {currentIndex + 1} / {questions.length}
+          </span>
         </div>
-        <div className="client-quiz-meta">
-          <span>Помилки: {incorrectCount} / Відповіді: {answeredCount} / {questions.length}</span>
-          <span>Питання {currentIndex + 1} з {questions.length}</span>
-        </div>
-      </div>
-      <div className="client-question-nav" aria-label="Навігація питаннями">
+      </header>
+      <nav className="client-question-nav" aria-label="Навігація питаннями">
         {questions.map((question, index) => {
           const isCorrect = question.userAnswer === question.correctAnswer;
           const answered = question.userAnswer !== undefined;
@@ -69,31 +79,24 @@ export function QuizPage({
               type="button"
               key={question.id}
               onClick={() => goToQuestion(index)}
+              aria-current={index === currentIndex ? "step" : undefined}
               aria-label={`Питання ${index + 1}${answered ? (isCorrect ? ", правильно" : ", помилка") : ""}`}
             >
               {index + 1}
             </button>
           );
         })}
-      </div>
+      </nav>
       <article className="client-question-card">
-        <div className="client-question-label">
-          <span>{currentQuestion.topic}</span>
-          <span>{currentQuestion.id}</span>
+        <div className="client-question-card__question">
+          <div className="client-question-label">
+            {/* <span>Питання {currentIndex + 1}</span> */}
+            <span>{currentQuestion.topic}</span>
+            <span>{currentQuestion.id}</span>
+          </div>
+          <h1>{currentQuestion.question}</h1>
+          {currentQuestion.image && <QuestionImage key={currentQuestion.id} question={currentQuestion} />}
         </div>
-        <h1>{currentQuestion.question}</h1>
-        {currentQuestion.image && <QuestionImage key={currentQuestion.id} question={currentQuestion} />}
-        <button
-          className={`client-save-question${savedQuestions.some((question) => question.id === currentQuestion.id) ? " is-saved" : ""}`}
-          type="button"
-          aria-pressed={savedQuestions.some((question) => question.id === currentQuestion.id)}
-          onClick={() => toggleSavedQuestion(currentQuestion)}
-        >
-          {savedQuestions.some((question) => question.id === currentQuestion.id) ? "✓ Збережено" : "☆ Зберегти питання"}
-        </button>
-        <button className="client-text-button client-report-question" type="button" onClick={onReport}>
-          Повідомити про помилку в питанні
-        </button>
         <div className="client-answers">
           {currentQuestion.answers.map((answer, index) => {
             const answered = currentQuestion.userAnswer !== undefined;
@@ -126,8 +129,8 @@ export function QuizPage({
               Показати правильну відповідь
             </button>
           )}
-        <div className="client-quiz-actions">
-          {answerMode === "check" && currentQuestion.userAnswer === undefined && (
+        {answerMode === "check" && currentQuestion.userAnswer === undefined && (
+          <div className="client-quiz-actions">
             <button
               className="client-primary"
               type="button"
@@ -138,14 +141,39 @@ export function QuizPage({
             >
               Перевірити відповідь
             </button>
-          )}
-          {currentQuestion.userAnswer !== undefined && (
-            <button className="client-primary" type="button" onClick={nextQuestion}>
-              {currentIndex === questions.length - 1 ? "Завершити тест" : "Наступне питання"} <span aria-hidden="true">→</span>
-            </button>
-          )}
+          </div>
+        )}
+        <div className="client-question-tools">
+          <button
+            className={`client-save-question${savedQuestions.some((question) => question.id === currentQuestion.id) ? " is-saved" : ""}`}
+            type="button"
+            aria-pressed={savedQuestions.some((question) => question.id === currentQuestion.id)}
+            onClick={() => toggleSavedQuestion(currentQuestion)}
+          >
+            {savedQuestions.some((question) => question.id === currentQuestion.id) ? "✓ Збережено" : "☆ Зберегти"}
+          </button>
+          <button className="client-text-button client-report-question" type="button" onClick={onReport}>
+            Помилка в питанні?
+          </button>
         </div>
       </article>
+      {hasSelectedAnswer && (
+        <footer className="client-quiz-footer">
+          <div className="client-quiz-footer-inner">
+            <button
+              className="client-quiz-step-button client-quiz-previous"
+              type="button"
+              onClick={previousQuestion}
+              disabled={currentIndex === 0}
+            >
+              ← Попереднє
+            </button>
+            <button className="client-quiz-step-button client-quiz-next" type="button" onClick={nextQuestion} disabled={!isAnswered}>
+              {isLastQuestion ? "Завершити тест" : "Наступне →"}
+            </button>
+          </div>
+        </footer>
+      )}
     </section>
   );
 }

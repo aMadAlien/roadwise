@@ -35,7 +35,12 @@ export function useTickets() {
       if (!questions) throw new Error(`Не вдалося завантажити питання теми «${topic.topic}».`);
       return questions;
     });
-    const generatedTickets = generateTickets(groups, selectedCategory === "instructor" ? INSTRUCTOR_MODE_CONFIG.ticketSize : 20);
+    const isInstructorSet = selectedCategory === "instructor";
+    const generatedTickets = generateTickets(
+      groups,
+      isInstructorSet ? INSTRUCTOR_MODE_CONFIG.ticketSize : 20,
+      isInstructorSet,
+    );
     setTicketSets((current) => ({ ...current, [selectedCategory]: generatedTickets }));
     setTickets(generatedTickets);
     return generatedTickets;

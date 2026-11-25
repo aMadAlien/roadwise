@@ -14,7 +14,7 @@ export function getTicketTopics(topics: TopicEntry[], category: RandomCategory):
   });
 }
 
-export function generateTickets(groups: Question[][], ticketSize = 20): Question[][] {
+export function generateTickets(groups: Question[][], ticketSize = 20, fillPartialTickets = false): Question[][] {
   const allQuestions = groups.flat();
   const questionsByTopic = new Map<string, Question[]>();
   allQuestions.forEach((question) => {
@@ -34,7 +34,7 @@ export function generateTickets(groups: Question[][], ticketSize = 20): Question
       ticketIndex = (ticketIndex + 1) % ticketCount;
     });
   });
-  if (allQuestions.length >= ticketSize) {
+  if (fillPartialTickets && allQuestions.length >= ticketSize) {
     tickets.forEach((ticket, ticketIndex) => {
       const includedIds = new Set(ticket.map((question) => question.id));
       const startIndex = (ticketIndex * ticketSize) % allQuestions.length;

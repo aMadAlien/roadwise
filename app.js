@@ -124,7 +124,7 @@ function getTicketTopics(category) {
   });
 }
 
-function generateTickets(groups, ticketSize = 20) {
+function generateTickets(groups, ticketSize = 20, fillPartialTickets = false) {
   const questionsByTopic = new Map();
   const allQuestions = groups.flat();
   allQuestions.forEach((question) => {
@@ -141,7 +141,7 @@ function generateTickets(groups, ticketSize = 20) {
     tickets[ticketIndex].push(question);
     ticketIndex = (ticketIndex + 1) % ticketCount;
   }));
-  if (allQuestions.length >= ticketSize) {
+  if (fillPartialTickets && allQuestions.length >= ticketSize) {
     tickets.forEach((ticket, index) => {
       const includedIds = new Set(ticket.map((question) => question.id));
       const startIndex = (index * ticketSize) % questionCount;
@@ -161,7 +161,12 @@ async function loadTickets(category) {
   if (state.ticketCache.has(category)) return state.ticketCache.get(category);
   const selectedTopics = category === "instructor" ? availableTopicCatalog() : getTicketTopics(category);
   const groups = await Promise.all(selectedTopics.map((topic) => loadTopicQuestions(topic)));
-  const tickets = generateTickets(groups, category === "instructor" ? INSTRUCTOR_MODE_CONFIG.ticketSize : 20);
+  const isInstructorSet = category === "instructor";
+  const tickets = generateTickets(
+    groups,
+    isInstructorSet ? INSTRUCTOR_MODE_CONFIG.ticketSize : 20,
+    isInstructorSet,
+  );
   state.ticketCache.set(category, tickets);
   return tickets;
 }
