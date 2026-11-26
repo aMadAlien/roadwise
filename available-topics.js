@@ -137,5 +137,7 @@ export const RANDOM_TEST_CATEGORIES = {
 export const INSTRUCTOR_MODE_CONFIG = {
   questionCount: 60,
   ticketSize: 60,
-  durationMs: 60 * 60 * 1000
+  durationMs: 60 * 60 * 1000,
+  maxMistakes: 6
 };
+

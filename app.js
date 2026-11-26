@@ -881,6 +881,7 @@ function renderQuestion() {
 }
 
 const EXAM_PASS_PERCENT = 90;
+const MAX_MISTAKES_INSTRUCTOR = 6;
 
 function isExamPassed(correct, total) {
   return total > 0 && (correct / total) * 100 >= EXAM_PASS_PERCENT;
