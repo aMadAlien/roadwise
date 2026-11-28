@@ -485,6 +485,17 @@
       <button class="next-button" type="button" id="exam-failed-continue">Продовжити тест <span>→</span></button>
     </div>
   </div>
+  <div class="report-modal hidden" id="leave-test-modal" role="dialog" aria-modal="true" aria-labelledby="leave-test-title" aria-describedby="leave-test-description">
+    <div class="report-dialog restart-dialog">
+      <p class="eyebrow">Незавершений тест</p>
+      <h2 id="leave-test-title">Покинути тест?</h2>
+      <p class="report-question" id="leave-test-description">Результат і час тесту не збережуться. Допущені помилки залишаться для повторення.</p>
+      <div class="restart-actions">
+        <button class="next-button" type="button" id="leave-test-cancel">Продовжити тест</button>
+        <button class="secondary-button" type="button" id="leave-test-confirm">Покинути тест</button>
+      </div>
+    </div>
+  </div>
   <div class="rating-modal hidden" id="rating-modal" role="dialog" aria-modal="true" aria-labelledby="rating-title">
     <div class="rating-dialog">
       <button class="rating-close" type="button" id="rating-close" aria-label="Закрити">×</button>
@@ -577,7 +588,7 @@
       <p class="eyebrow">Незавершений тест</p>
       <h2 id="restart-title">Почати спочатку чи продовжити?</h2>
       <div class="restart-test-info" id="restart-test-info" aria-live="polite"></div>
-      <p class="report-question">Якщо почати спочатку, поточний прогрес цього тесту буде втрачено.</p>
+      <p class="report-question" id="restart-description">Якщо почати спочатку, поточний прогрес цього тесту буде втрачено.</p>
       <div class="restart-actions">
         <button class="primary-button" type="button" id="restart-new"><span></span> Почати новий тест<span></span></button>
         <button class="next-button" type="button" id="restart-continue"><span></span>Продовжити<span></span></button>

@@ -53,12 +53,17 @@ export interface TestResult {
   durationMs: number | null;
 }
 
+export interface CompletedTopicTest {
+  topic: string;
+  questions: Question[];
+  result: TestResult;
+}
+
 export interface TopicProgress {
   status: "started" | "completed";
   mistakes?: number;
   percent?: number;
   completedAt?: string;
-  lastOpenedAt?: string;
 }
 
 export interface SavedTopicTest {

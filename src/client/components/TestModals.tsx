@@ -94,6 +94,22 @@ export function ExamFailedModal({ incorrectCount, onContinue }: { incorrectCount
   );
 }
 
+export function LeaveTestModal({ onLeave, onCancel }: { onLeave: () => void; onCancel: () => void }) {
+  return (
+    <div className="client-modal-backdrop">
+      <section className="client-modal" role="dialog" aria-modal="true" aria-labelledby="leave-test-title" aria-describedby="leave-test-description">
+        <p className="client-eyebrow">Незавершений тест</p>
+        <h2 id="leave-test-title">Покинути тест?</h2>
+        <p id="leave-test-description">Результат і час тесту не збережуться. Допущені помилки залишаться для повторення.</p>
+        <div className="client-modal-actions">
+          <button className="client-primary" type="button" onClick={onCancel} autoFocus>Продовжити тест</button>
+          <button className="client-secondary" type="button" onClick={onLeave}>Покинути тест</button>
+        </div>
+      </section>
+    </div>
+  );
+}
+
 export function TicketsIntroModal({ onTry, onClose }: { onTry: () => void; onClose: () => void }) {
   return (
     <div className="client-modal-backdrop">

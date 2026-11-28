@@ -1,10 +1,14 @@
 import { AVAILABLE_TOPICS, INSTRUCTOR_MODE_CONFIG, RANDOM_TEST_CATEGORIES } from "./available-topics.js";
+import { migrateLegacyTopicTest, readTopicTests, removeTopicTest, saveCompletedTopicTest, saveTopicTest } from "./topic-test-storage.js";
 
-const state = { questions: [], topicCatalog: [], topicIds: {}, topicCache: new Map(), ticketCache: new Map(), ticketProgress: JSON.parse(localStorage.getItem("roadwise-ticket-progress") || "{}"), ticketCategory: null, ticketNumber: null, selectedCategory: null, instructorMode: localStorage.getItem("roadwise-instructor-mode") === "1", activeInstructorTest: false, currentTest: [], currentIndex: 0, selectedAnswer: null, mode: "random", topic: null, lastResult: null, examFailed: false, errors: JSON.parse(localStorage.getItem("roadwise-errors") || "[]"), history: JSON.parse(localStorage.getItem("roadwise-history") || "[]"), topicProgress: JSON.parse(localStorage.getItem("roadwise-topic-progress") || "{}"), lastOpenedTopic: localStorage.getItem("roadwise-last-topic") || null, timerInterval: null, timerStartedAt: null, savedQuestions: JSON.parse(localStorage.getItem("roadwise-saved") || "[]"), answerMode: (localStorage.getItem("roadwise-answer-mode") || "instant") };
+migrateLegacyTopicTest();
+const state = { questions: [], topicCatalog: [], topicIds: {}, topicCache: new Map(), ticketCache: new Map(), ticketProgress: JSON.parse(localStorage.getItem("roadwise-ticket-progress") || "{}"), ticketCategory: null, ticketNumber: null, selectedCategory: null, instructorMode: localStorage.getItem("roadwise-instructor-mode") === "1", activeInstructorTest: false, currentTest: [], currentIndex: 0, selectedAnswer: null, mode: "random", topic: null, lastResult: null, examFailed: false, errors: JSON.parse(localStorage.getItem("roadwise-errors") || "[]"), history: JSON.parse(localStorage.getItem("roadwise-history") || "[]"), topicProgress: JSON.parse(localStorage.getItem("roadwise-topic-progress") || "{}"), timerInterval: null, timerStartedAt: null, savedQuestions: JSON.parse(localStorage.getItem("roadwise-saved") || "[]"), answerMode: (localStorage.getItem("roadwise-answer-mode") || "instant") };
 const isReturningVisitor = localStorage.getItem("roadwise-visited") === "1";
 localStorage.setItem("roadwise-visited", "1");
 let pendingRating = null;
 let pendingTestStart = null;
+let pendingLeaveView = null;
+let resumeToastTest = null;
 const $ = (selector) => document.querySelector(selector);
 const shuffle = (items) => [...items].sort(() => Math.random() - 0.5);
 const dataRequestVersion = Date.now().toString(36);
@@ -246,18 +250,17 @@ function saveProgress() {
   localStorage.setItem("roadwise-errors", JSON.stringify(state.errors));
   localStorage.setItem("roadwise-history", JSON.stringify(state.history));
   localStorage.setItem("roadwise-topic-progress", JSON.stringify(state.topicProgress));
-  localStorage.setItem("roadwise-last-topic", state.lastOpenedTopic || "");
   localStorage.setItem("roadwise-saved", JSON.stringify(state.savedQuestions));
 }
 
 function saveCurrentTestProgress() {
   if (!["topic", "ticket", "random"].includes(state.mode) || !state.currentTest.length) return;
   const hasAnsweredQuestion = state.currentTest.some((question) => question.userAnswer !== undefined);
-  if (!hasAnsweredQuestion && !state.activeInstructorTest) {
+  if (!hasAnsweredQuestion && state.mode !== "topic" && !state.activeInstructorTest) {
     clearCurrentTestProgress();
     return;
   }
-  localStorage.setItem("roadwise-test-progress", JSON.stringify({
+  const saved = {
     mode: state.mode,
     topic: state.topic,
     category: state.selectedCategory,
@@ -266,16 +269,18 @@ function saveCurrentTestProgress() {
     startedAt: state.timerStartedAt,
     currentIndex: state.currentIndex,
     questions: state.currentTest
-  }));
+  };
+  if (state.mode === "topic") saveTopicTest(saved);
+  localStorage.setItem("roadwise-test-progress", JSON.stringify(saved));
 }
 
 function clearCurrentTestProgress() {
   localStorage.removeItem("roadwise-test-progress");
 }
 
-function loadCurrentTestProgress() {
+function loadCurrentTestProgress(savedTest = null) {
   try {
-    const saved = JSON.parse(localStorage.getItem("roadwise-test-progress") || "null");
+    const saved = savedTest || JSON.parse(localStorage.getItem("roadwise-test-progress") || "null");
     if (
       !saved ||
       !["topic", "ticket", "random"].includes(saved.mode) ||
@@ -320,12 +325,27 @@ function updateRestartTestInfo() {
 }
 
 function showResumeToast() {
-  if (!loadCurrentTestProgress()) return;
+  const hasCurrentTest = loadCurrentTestProgress();
+  const lastTopicTest = readTopicTests().at(-1);
+  if (lastTopicTest && (!hasCurrentTest || state.mode === "topic")) {
+    loadCurrentTestProgress(lastTopicTest);
+  } else if (!hasCurrentTest) {
+    resumeToastTest = null;
+    $("#resume-toast").classList.add("hidden");
+    return;
+  }
+  resumeToastTest = {
+    mode: state.mode, topic: state.topic, category: state.selectedCategory, ticket: state.ticketNumber,
+    instructorMode: state.activeInstructorTest, startedAt: state.timerStartedAt,
+    currentIndex: state.currentIndex, questions: state.currentTest,
+  };
   $("#resume-toast-details").textContent = `${testModeLabel(state.mode, state.topic, state.selectedCategory, state.ticketNumber)} · питання ${state.currentIndex + 1} з ${state.currentTest.length}`;
   $("#resume-toast").classList.remove("hidden");
 }
 
-function resumeSavedTest() {
+function resumeSavedTest(savedTest = null) {
+  if (savedTest && !loadCurrentTestProgress(savedTest)) return;
+  if (state.mode === "topic") saveCurrentTestProgress();
   $("#resume-toast").classList.add("hidden");
   $("#restart-modal").classList.add("hidden");
   pendingTestStart = null;
@@ -346,12 +366,22 @@ function resumeSavedTest() {
 }
 
 function requestTestStart(mode, topic = null, options = {}) {
-  if (localStorage.getItem("roadwise-test-progress") && loadCurrentTestProgress()) {
+  const savedTopic = mode === "topic" && topic ? readTopicTests().find((test) => test.topic === topic) : null;
+  const hasCurrentTest = Boolean(localStorage.getItem("roadwise-test-progress")) && loadCurrentTestProgress();
+  if (hasCurrentTest && state.mode === "topic" && state.topic === topic && mode === "topic") {
+    resumeSavedTest(savedTopic || undefined);
+    return;
+  }
+  if (hasCurrentTest && state.mode !== "topic") {
     if (!state.currentTest.length) loadCurrentTestProgress();
     showView("test");
     pendingTestStart = { mode, topic, options };
     updateRestartTestInfo();
     $("#restart-modal").classList.remove("hidden");
+    return;
+  }
+  if (savedTopic) {
+    resumeSavedTest(savedTopic);
     return;
   }
   startTest(mode, topic, { ...options, skipPrompt: true });
@@ -433,8 +463,7 @@ async function renderErrorsView() {
 function markTopicStarted(topic) {
   const id = topicId(topic);
   if (!id) return;
-  state.topicProgress[id] = { status: "started", lastOpenedAt: new Date().toISOString() };
-  state.lastOpenedTopic = topic;
+  state.topicProgress[id] = { status: "started" };
   saveProgress();
 }
 
@@ -442,7 +471,7 @@ function markTopicCompleted(topic, mistakes, percent) {
   const id = topicId(topic);
   if (!id) return;
   const completedAt = new Date().toISOString();
-  state.topicProgress[id] = { status: "completed", mistakes, percent, completedAt, lastOpenedAt: completedAt };
+  state.topicProgress[id] = { status: "completed", mistakes, percent, completedAt };
   saveProgress();
 }
 
@@ -520,11 +549,74 @@ function showView(viewName) {
   document.querySelectorAll(".view").forEach((view) => view.classList.toggle("is-visible", view.id === `${viewName}-view`));
   document.querySelectorAll("[data-view]").forEach((link) => link.classList.toggle("is-active", link.dataset.view === viewName));
   if (viewName !== "test") stopExamTimer();
-  if (viewName === "home" && state.topicCatalog.length) renderHome();
+  if (viewName === "home") {
+    if (state.topicCatalog.length) renderHome();
+    showResumeToast();
+  } else {
+    $("#resume-toast").classList.add("hidden");
+  }
   if (viewName === "tickets") void renderTickets();
   if (viewName === "results") renderResultsView();
   if (viewName === "saved") renderSavedView();
   if (viewName === "errors") renderErrorsView().catch((error) => { reportClientError(error); showAppError("Не вдалося завантажити список помилок."); });
+}
+
+function requestLeaveTest(viewName) {
+  if (
+    viewName !== "test" &&
+    $("#test-view").classList.contains("is-visible") &&
+    !$("#question-layout").classList.contains("hidden") &&
+    ["random", "ticket"].includes(state.mode) &&
+    state.timerStartedAt !== null
+  ) {
+    pendingLeaveView = viewName;
+    if (!state.currentTest.some((question) => question.userAnswer !== undefined)) {
+      confirmLeaveTest();
+      return false;
+    }
+    $("#leave-test-modal").classList.remove("hidden");
+    $("#leave-test-cancel").focus();
+    return true;
+  }
+  showView(viewName);
+  return false;
+}
+
+function cancelLeaveTest() {
+  pendingLeaveView = null;
+  $("#leave-test-modal").classList.add("hidden");
+}
+
+function confirmLeaveTest() {
+  if (!pendingLeaveView) return;
+  const destination = pendingLeaveView;
+  state.currentTest.forEach((question) => {
+    if (question.userAnswer !== undefined && question.userAnswer !== question.correctAnswer && !state.errors.includes(question.id)) {
+      state.errors.push(question.id);
+    }
+  });
+  saveProgress();
+  clearCurrentTestProgress();
+  stopExamTimer();
+  state.timerStartedAt = null;
+  $("#test-timer-value").textContent = "00:00";
+  state.currentTest = [];
+  state.currentIndex = 0;
+  state.lastResult = null;
+  state.mode = "random";
+  state.topic = null;
+  state.ticketNumber = null;
+  $("#test-mode-label").textContent = "Тест ще не розпочато";
+  updateBackButtonLabel("До меню");
+  $("#question-layout").classList.add("hidden");
+  $("#question-nav").classList.add("hidden");
+  $(".progress-track").classList.add("hidden");
+  $(".test-progress-label").classList.add("hidden");
+  $("#test-empty-state").classList.remove("hidden");
+  $("#resume-toast").classList.add("hidden");
+  updateNavBadge();
+  cancelLeaveTest();
+  showView(destination);
 }
 
 function formatTimerDuration(ms) {
@@ -601,6 +693,13 @@ async function startTest(mode = "random", topic = null, options = {}) {
     showView("test");
     return;
   }
+  if (mode === "topic" && topic) {
+    const savedTopic = readTopicTests().find((test) => test.topic === topic);
+    if (savedTopic) {
+      resumeSavedTest(savedTopic);
+      return;
+    }
+  }
   clearCurrentTestProgress();
   state.mode = mode; state.topic = topic; state.currentIndex = 0; state.selectedAnswer = null; state.examFailed = false;
   state.activeInstructorTest = (mode === "random" && state.instructorMode) || (mode === "ticket" && options.category === "instructor");
@@ -664,6 +763,7 @@ async function startTest(mode = "random", topic = null, options = {}) {
     startExamTimer();
     if (state.activeInstructorTest) saveCurrentTestProgress();
   }
+  if (mode === "topic") saveCurrentTestProgress();
   showView("test"); renderQuestion();
 }
 
@@ -711,6 +811,7 @@ function showTestResult() {
 }
 
 function renderTopicPicker() {
+  const savedTests = readTopicTests();
   $("#topic-picker").innerHTML = `<p class="topic-picker-title">Питання з якої теми тренуємо?</p>${topics().map((topic) => {
     const available = isTopicAvailable(topic);
     const topicMeta = available ? `${topicEntry(topic).count} питань` : '<svg xmlns="http://www.w3.org/2000/svg" width="14px" height="14px" viewBox="0 0 2048 2048"><path fill="#3d8f68" d="M837 844q-23 37-53 67t-68 54l51 124l-118 48l-51-123q-40 10-86 10t-86-10l-51 123l-118-48l51-124q-37-23-67-53t-54-68L63 895L15 777l123-51q-10-40-10-86t10-86L15 503l48-118l124 51q46-75 121-121l-51-124l118-48l51 123q40-10 86-10t86 10l51-123l118 48l-51 124q75 46 121 121l124-51l48 118l-123 51q10 40 10 86t-10 86l123 51l-48 118zm-325 52q53 0 99-20t82-55t55-81t20-100q0-53-20-99t-55-82t-81-55t-100-20q-53 0-99 20t-82 55t-55 81t-20 100q0 53 20 99t55 82t81 55t100 20m1408 448q0 55-14 111l137 56l-48 119l-138-57q-59 98-156 156l57 137l-119 49l-56-137q-56 14-111 14t-111-14l-56 137l-119-49l57-137q-98-58-156-156l-138 57l-48-119l137-56q-14-56-14-111t14-111l-137-56l48-119l138 57q58-97 156-156l-57-138l119-48l56 137q56-14 111-14t111 14l56-137l119 48l-57 138q97 59 156 156l138-57l48 119l-137 56q14 56 14 111m-448 320q66 0 124-25t101-68t69-102t26-125t-25-124t-69-101t-102-69t-124-26t-124 25t-102 69t-69 102t-25 124t25 124t68 102t102 69t125 25"/></svg> У розробці';
@@ -719,10 +820,11 @@ function renderTopicPicker() {
     const progress = topicProgress?.status;
     const isPerfect = progress === "completed" && !topicProgress.mistakes;
     const progressClass = progress === "completed" ? (isPerfect ? "is-completed-perfect" : "is-completed") : progress === "started" ? "is-started" : "";
-    const isLastOpened = available && topic === state.lastOpenedTopic;
     const completedPercent = Number.isFinite(topicProgress?.percent) ? ` · ${topicProgress.percent}%` : "";
-    const progressBadge = progress === "completed" ? `<span class="topic-progress-badge ${isPerfect ? "perfect" : "completed"}">${isPerfect ? "Відмінно" : `Завершено · ${topicProgress.mistakes} помилок${completedPercent}`}</span>` : progress === "started" ? '<span class="topic-progress-badge started">Почато</span>' : "";
-    return `<button type="button" class="${topic === state.topic ? "is-selected" : ""} ${available ? "" : "is-unavailable"} ${progressClass} ${isLastOpened ? "is-last-opened" : ""}" data-topic="${topic}" ${available ? "" : "disabled"}><span class="topic-picker-name">${topic}${developmentNote}${progressBadge}</span><span class="locked-dev" style="flex-shrink: 0;">${topicMeta}</span></button>`;
+    const saved = savedTests.find((test) => test.topic === topic);
+    const answered = saved?.questions.filter((question) => question.userAnswer !== undefined).length;
+    const progressBadge = saved ? `<span class="topic-progress-badge started">${answered}/${saved.questions.length} відповідей</span>` : progress === "completed" ? `<span class="topic-progress-badge ${isPerfect ? "perfect" : "completed"}">${isPerfect ? "Відмінно" : `Завершено · ${topicProgress.mistakes} помилок${completedPercent}`}</span>` : progress === "started" ? '<span class="topic-progress-badge started">Почато</span>' : "";
+    return `<button type="button" class="${topic === state.topic ? "is-selected" : ""} ${available ? "" : "is-unavailable"} ${progressClass}" data-topic="${topic}" ${available ? "" : "disabled"}><span class="topic-picker-name">${topic}${developmentNote}${progressBadge}</span><span class="locked-dev" style="flex-shrink: 0;">${topicMeta}</span></button>`;
   }).join("")}`;
   $("#topic-picker").querySelectorAll("button:not(:disabled)").forEach((button) => button.addEventListener("click", () => requestTestStart("topic", button.dataset.topic)));
 }
@@ -870,7 +972,9 @@ function renderQuestion() {
     // Handle auto-advance based on answer mode
     if (state.answerMode === "auto-correct" && answer === question.correctAnswer) {
       // Auto-advance after correct answer
+      const currentTest = state.currentTest;
       setTimeout(() => {
+        if (state.currentTest !== currentTest || !$("#leave-test-modal").classList.contains("hidden")) return;
         if (state.currentIndex < state.currentTest.length - 1) {
           state.currentIndex += 1;
           saveCurrentTestProgress();
@@ -996,6 +1100,7 @@ function renderQuestionNav() {
 
 function finishTest() {
   if (!state.currentTest.length || !$("#test-result").classList.contains("hidden")) return;
+  cancelLeaveTest();
   const answers = state.currentTest.map((question) => question.userAnswer);
   const correct = answers.filter((answer, index) => answer === state.currentTest[index].correctAnswer).length;
   const wrongQuestions = state.currentTest.filter((question) => question.userAnswer !== question.correctAnswer);
@@ -1007,7 +1112,10 @@ function finishTest() {
   state.lastResult = { correct, total: state.currentTest.length, percent, wrongQuestions, passed };
   const completedAt = new Date().toISOString();
   state.history.push({ percent, correct, total: state.currentTest.length, passed, mode: state.mode, category: state.selectedCategory, ticket: state.ticketNumber, date: completedAt });
-  if (state.mode === "topic" && state.topic) markTopicCompleted(state.topic, wrongQuestions.length, percent);
+  if (state.mode === "topic" && state.topic) {
+    saveCompletedTopicTest({ topic: state.topic, questions: state.currentTest, result: { correct, total: state.currentTest.length, passed, durationMs: null } });
+    markTopicCompleted(state.topic, wrongQuestions.length, percent);
+  }
   if (state.mode === "ticket" && state.selectedCategory && state.ticketNumber !== null) {
     const categoryProgress = state.ticketProgress[state.selectedCategory] || {};
     state.ticketProgress[state.selectedCategory] = {
@@ -1019,6 +1127,7 @@ function finishTest() {
   trackAnalyticsEvent("test_completed", { mode: state.mode, topic: state.topic || "all", category: state.selectedCategory, ticket: state.ticketNumber, total: state.currentTest.length, correct });
   stopExamTimer();
   clearCurrentTestProgress();
+  if (state.mode === "topic" && state.topic) removeTopicTest(state.topic);
   saveProgress();
   updateNavBadge();
   renderHome();
@@ -1093,12 +1202,14 @@ function init() {
     if (event.target.id === "random-category-modal") closeRandomCategoryPicker();
   });
   $("#tickets-category-back").addEventListener("click", () => void renderTickets(null));
+  $("#leave-test-cancel").addEventListener("click", cancelLeaveTest);
+  $("#leave-test-confirm").addEventListener("click", confirmLeaveTest);
   document.addEventListener("click", (event) => {
     const backButton = event.target.closest(".back-button");
     if (backButton) {
-      if (state.mode === "ticket") showView("tickets");
+      if (state.mode === "ticket") requestLeaveTest("tickets");
       else if (state.mode === "topic" && state.topic && $("#topic-picker").classList.contains("hidden")) returnToTopicPicker();
-      else showView("home");
+      else requestLeaveTest("home");
       return;
     }
     const categoryCard = event.target.closest("[data-ticket-category]");
@@ -1117,7 +1228,9 @@ function init() {
     const modeButton = event.target.closest("[data-mode]");
     if (modeButton) { if (modeButton.dataset.mode === "topic") startTest("topic", null, { skipPrompt: true }); else requestTestStart(modeButton.dataset.mode); }
     const viewLink = event.target.closest("[data-view]");
-    if (viewLink && !viewLink.dataset.mode) showView(viewLink.dataset.view);
+    if (viewLink && !viewLink.dataset.mode) {
+      if (requestLeaveTest(viewLink.dataset.view)) event.preventDefault();
+    }
   });
   $("#check-answer-button").addEventListener("click", () => {
     const question = state.currentTest[state.currentIndex];
@@ -1145,12 +1258,12 @@ function init() {
     else loadQuestions().catch(handleInitialLoadError);
   });
   $("#report-modal").addEventListener("click", (event) => { if (event.target.id === "report-modal") closeReportModal(); });
-  $("#resume-toast-button").addEventListener("click", resumeSavedTest);
+  $("#resume-toast-button").addEventListener("click", () => resumeSavedTest(resumeToastTest));
   $("#resume-toast-close").addEventListener("click", () => $("#resume-toast").classList.add("hidden"));
   $("#restart-close").addEventListener("click", closeRestartModal);
   $("#restart-cancel").addEventListener("click", closeRestartModal);
   $("#restart-new").addEventListener("click", () => startPendingTest(true));
-  $("#restart-continue").addEventListener("click", resumeSavedTest);
+  $("#restart-continue").addEventListener("click", () => resumeSavedTest());
   $("#restart-modal").addEventListener("click", (event) => { if (event.target.id === "restart-modal") closeRestartModal(); });
   $("#rating-close").addEventListener("click", closeRatingPrompt);
   $("#rating-modal").addEventListener("click", (event) => { if (event.target.id === "rating-modal") closeRatingPrompt(); });
@@ -1162,6 +1275,10 @@ function init() {
   });
   document.addEventListener("keydown", (event) => {
     if (event.key !== "Escape") return;
+    if (!$("#leave-test-modal").classList.contains("hidden")) {
+      cancelLeaveTest();
+      return;
+    }
     closeReportModal();
     if (!$("#random-category-modal").classList.contains("hidden")) closeRandomCategoryPicker();
   });

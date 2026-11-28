@@ -9,6 +9,8 @@ interface Options {
   closeCategoryPicker: () => void;
   examFailedPrompt: boolean;
   closeExamFailedPrompt: () => void;
+  leaveTestPrompt: boolean;
+  closeLeaveTestPrompt: () => void;
   ratingOpen: boolean;
   closeRating: () => void;
   bugReportThanksOpen: boolean;
@@ -23,13 +25,17 @@ interface Options {
 
 export function useModalKeyboard({
   showReportModal, reportSending, confirmClearSaved, closeClearSaved,
-  showCategoryPicker, closeCategoryPicker, examFailedPrompt, closeExamFailedPrompt,
+  showCategoryPicker, closeCategoryPicker, examFailedPrompt, closeExamFailedPrompt, leaveTestPrompt, closeLeaveTestPrompt,
   ratingOpen, closeRating, bugReportThanksOpen, closeBugReportThanks,
   ticketsIntroOpen, closeTicketsIntro, surveyOpen, surveySending, closeSurvey, closeReport,
 }: Options) {
   useEffect(() => {
     function handleEscape(event: KeyboardEvent) {
       if (event.key !== "Escape") return;
+      if (leaveTestPrompt) {
+        closeLeaveTestPrompt();
+        return;
+      }
       if (showReportModal && !reportSending) closeReport();
       if (confirmClearSaved) closeClearSaved();
       if (showCategoryPicker) closeCategoryPicker();
@@ -42,7 +48,7 @@ export function useModalKeyboard({
     window.addEventListener("keydown", handleEscape);
     return () => window.removeEventListener("keydown", handleEscape);
   }, [
-    showReportModal, reportSending, confirmClearSaved, showCategoryPicker, examFailedPrompt, ratingOpen,
+    showReportModal, reportSending, confirmClearSaved, showCategoryPicker, examFailedPrompt, leaveTestPrompt, ratingOpen,
     bugReportThanksOpen, ticketsIntroOpen, surveyOpen, surveySending,
   ]);
 }

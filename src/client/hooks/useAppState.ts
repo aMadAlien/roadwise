@@ -104,6 +104,8 @@ export function useAppState() {
     closeCategoryPicker: () => setShowCategoryPicker(false),
     examFailedPrompt: quiz.examFailedPrompt,
     closeExamFailedPrompt: () => quiz.setExamFailedPrompt(false),
+    leaveTestPrompt: quiz.leaveDestination !== null,
+    closeLeaveTestPrompt: () => quiz.setLeaveDestination(null),
     ratingOpen: bootstrap.ratingOpen,
     closeRating: () => bootstrap.setRatingOpen(false),
     bugReportThanksOpen: bootstrap.bugReportThanksOpen,

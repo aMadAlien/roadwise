@@ -37,11 +37,25 @@ export function useTestActions({
   const { prepareTopicTest } = topicTests;
   const {
     history, interruptedTest, pendingTopic, setPendingTopic, pendingMode, setPendingMode,
-    pendingTicket, setPendingTicket, pendingTicketCategory, setPendingTicketCategory, beginTopicTest, beginTest,
+    pendingTicket, setPendingTicket, pendingTicketCategory, setPendingTicketCategory, beginTopicTest, beginTest, savedTopicTests,
   } = quiz;
 
   async function loadTopic(topic: TopicEntry) {
     if (!isTopicAvailable(topic)) return;
+    const saved = savedTopicTests.find((test) => test.topic === topic.topic);
+    if (saved) {
+      quiz.resumeSavedTest(saved);
+      return;
+    }
+    const completed = quiz.completedTopicTests.find((test) => test.topic === topic.topic);
+    if (completed) {
+      quiz.reviewCompletedTopic(topic, completed);
+      return;
+    }
+    if (topicTests.topicProgress[topic.file.replace(/\.json$/, "")]?.status === "completed") {
+      showError("Відповіді цього завершеного тесту не збереглися. Щоб пройти його знову, скинь прогрес теми.");
+      return;
+    }
     if (hasReachedTopicTestLimit(topic, history)) {
       showError("Цю тему вже пройдено тричі сьогодні. Спробуй знову завтра.");
       return;
@@ -51,6 +65,7 @@ export function useTestActions({
     clearError();
     try {
       const shuffledQuestions = await prepareTopicTest(topic);
+      if (!shuffledQuestions.length) throw new Error("У цій темі поки немає питань.");
       beginTopicTest(topic, shuffledQuestions);
     } catch (error) {
       reportClientError(error instanceof Error ? error : String(error));
@@ -61,7 +76,11 @@ export function useTestActions({
   }
 
   function requestTopic(topic: TopicEntry) {
-    if (interruptedTest) {
+    if (interruptedTest?.mode === "topic" && interruptedTest.topic === topic.topic) {
+      quiz.resumeSavedTest(savedTopicTests.find((test) => test.topic === topic.topic) ?? interruptedTest);
+      return;
+    }
+    if (interruptedTest && interruptedTest.mode !== "topic") {
       setPendingTopic(topic);
       setPendingMode(null);
       setPendingTicket(null);
@@ -69,6 +88,18 @@ export function useTestActions({
       return;
     }
     void loadTopic(topic);
+  }
+
+  function resetTopic(topic: TopicEntry): boolean {
+    try {
+      quiz.resetTopicTest(topic);
+      clearError();
+      return true;
+    } catch (error) {
+      reportClientError(error instanceof Error ? error : String(error));
+      showError("Не вдалося скинути прогрес теми. Спробуй ще раз.");
+      return false;
+    }
   }
 
   async function startMode(mode: "random" | "mistakes", category?: RandomCategory) {
@@ -121,7 +152,7 @@ export function useTestActions({
   }
 
   function requestMode(mode: "random" | "mistakes") {
-    if (interruptedTest) {
+    if (interruptedTest && interruptedTest.mode !== "topic") {
       setPendingTopic(null);
       setPendingMode(mode);
       setPendingTicket(null);
@@ -183,7 +214,7 @@ export function useTestActions({
   }
 
   function requestTicket(category: TicketCategory, ticketNumber: number) {
-    if (interruptedTest) {
+    if (interruptedTest && interruptedTest.mode !== "topic") {
       setPendingTopic(null);
       setPendingMode(null);
       setPendingTicket(ticketNumber);
@@ -219,7 +250,7 @@ export function useTestActions({
       setView("saved");
       return;
     }
-    if (interruptedTest) {
+    if (interruptedTest && interruptedTest.mode !== "topic") {
       setPendingTopic(null);
       setPendingMode("saved");
       setPendingTicket(null);
@@ -230,7 +261,7 @@ export function useTestActions({
   }
 
   return {
-    loadingTopic, requestTopic, requestMode, requestTicket, requestSavedTest,
+    loadingTopic, requestTopic, resetTopic, requestMode, requestTicket, requestSavedTest,
     openTickets, selectTicketCategory, clearTicketCategory: tickets.clearCategory, openErrors, startMode, startPendingTest,
   };
 }

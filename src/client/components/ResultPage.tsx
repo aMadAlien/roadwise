@@ -6,6 +6,8 @@ interface Props {
   result: TestResult;
   selectedMode: TestMode;
   missedQuestions: Question[];
+  questions: Question[];
+  reviewingCompletedTopic: boolean;
   selectedTopic: TopicEntry | null;
   requestTopic: (topic: TopicEntry) => void;
   returnToTopics: () => void;
@@ -24,7 +26,7 @@ interface Props {
 }
 
 export function ResultPage({
-  result, selectedMode, missedQuestions, selectedTopic, requestTopic, returnToTopics, requestMode,
+  result, selectedMode, missedQuestions, questions, reviewingCompletedTopic, selectedTopic, requestTopic, returnToTopics, requestMode,
   selectedTicket, selectedCategory, requestTicket, errors, savedQuestions, requestSavedTest, openTickets, setView,
   shareSending, shareTestResult, shareStatus,
 }: Props) {
@@ -41,7 +43,29 @@ export function ResultPage({
       {result.durationMs !== null && (
         <p>Час складання: {`${String(Math.floor(result.durationMs / 60000)).padStart(2, "0")}:${String(Math.floor((result.durationMs % 60000) / 1000)).padStart(2, "0")}`}</p>
       )}
-      {missedQuestions.length > 0 && (
+      {reviewingCompletedTopic && (
+        <section className="client-result-review" aria-labelledby="completed-review-title">
+          <h3 id="completed-review-title">Відповіді на всі питання</h3>
+          <div className="client-result-review-list">
+            {questions.map((question, questionIndex) => (
+              <article className="client-result-review-item" key={question.id}>
+                <p className="client-eyebrow">Питання {questionIndex + 1} · {question.id}</p>
+                <h4>{question.question}</h4>
+                {question.image && <QuestionImage key={question.id} question={question} />}
+                <ol className="client-completed-answers">
+                  {question.answers.map((answer, index) => (
+                    <li key={index} className={index === question.correctAnswer ? "is-correct" : index === question.userAnswer ? "is-wrong" : ""}>
+                      {answer}{index === question.userAnswer ? " — твоя відповідь" : ""}{index === question.correctAnswer ? " — правильна відповідь" : ""}
+                    </li>
+                  ))}
+                </ol>
+                {question.userAnswer === undefined && <p className="client-result-review-answer is-wrong">Без відповіді</p>}
+              </article>
+            ))}
+          </div>
+        </section>
+      )}
+      {!reviewingCompletedTopic && missedQuestions.length > 0 && (
         <section className="client-result-review" aria-labelledby="result-review-title">
           <p className="client-eyebrow">Робота над помилками</p>
           <h3 id="result-review-title">Питання для повторення · {missedQuestions.length}</h3>
@@ -65,9 +89,9 @@ export function ResultPage({
       <div className="client-result-actions">
         {selectedMode === "topic" && selectedTopic && (
           <>
-            <button className="client-primary" type="button" onClick={() => requestTopic(selectedTopic)}>
-              Пройти ще раз <span aria-hidden="true">↻</span>
-            </button>
+            {!reviewingCompletedTopic && <button className="client-primary" type="button" onClick={() => requestTopic(selectedTopic)}>
+              Переглянути тест <span aria-hidden="true">→</span>
+            </button>}
             <button className="client-secondary" type="button" onClick={returnToTopics}>До списку тем</button>
           </>
         )}

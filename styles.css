@@ -1327,9 +1327,6 @@ button {
     border-color: #4a90d9;
     background: #eaf3fc;
 }
-.topic-picker button.is-last-opened {
-    box-shadow: 0 0 0 2px var(--ink);
-}
 .topic-progress-badge {
     align-self: flex-start;
     font-size: 10px;

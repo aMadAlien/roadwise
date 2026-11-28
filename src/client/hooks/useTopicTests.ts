@@ -8,18 +8,14 @@ export function useTopicTests() {
   const [topicProgress, setTopicProgress] = useState<Record<string, TopicProgress>>(() =>
     readStorage(TOPIC_PROGRESS_KEY, {}),
   );
-  const [lastOpenedTopic, setLastOpenedTopic] = useState(() => localStorage.getItem("roadwise-last-topic") ?? "");
-
   function markTopicOpened(topic: TopicEntry) {
     const topicId = topic.file.replace(/\.json$/, "");
     const nextProgress = {
       ...topicProgress,
-      [topicId]: { status: "started" as const, lastOpenedAt: new Date().toISOString() },
+      [topicId]: { status: "started" as const },
     };
     setTopicProgress(nextProgress);
     writeStorage(TOPIC_PROGRESS_KEY, nextProgress);
-    localStorage.setItem("roadwise-last-topic", topic.topic);
-    setLastOpenedTopic(topic.topic);
   }
 
   async function prepareTopicTest(topic: TopicEntry) {
@@ -34,7 +30,7 @@ export function useTopicTests() {
     if (!topicId) return;
     const progress = {
       ...readStorage<Record<string, TopicProgress>>(TOPIC_PROGRESS_KEY, {}),
-      [topicId]: { status: "started" as const, lastOpenedAt: new Date().toISOString() },
+      [topicId]: { status: "started" as const },
     };
     setTopicProgress(progress);
     writeStorage(TOPIC_PROGRESS_KEY, progress);
@@ -50,7 +46,6 @@ export function useTopicTests() {
             mistakes,
             percent,
             completedAt,
-            lastOpenedAt: completedAt,
           },
         }
       : topicProgress;
@@ -60,13 +55,20 @@ export function useTopicTests() {
     writeStorage(TOPIC_PROGRESS_KEY, progress);
   }
 
+  function clearTopicProgress(topic: TopicEntry) {
+    const progress = { ...readStorage<Record<string, TopicProgress>>(TOPIC_PROGRESS_KEY, {}) };
+    delete progress[topic.file.replace(/\.json$/, "")];
+    writeStorage(TOPIC_PROGRESS_KEY, progress);
+    setTopicProgress(progress);
+  }
+
   return {
     topicProgress,
     setTopicProgress,
-    lastOpenedTopic,
     prepareTopicTest,
     markTopicAnswered,
     getCompletedTopicProgress,
     persistTopicProgress,
+    clearTopicProgress,
   };
 }

@@ -18,15 +18,15 @@ function App() {
     view, setView, quiz, review, topicTests, tickets, ticketCategory, ticketProgress, loading, loadingTopic, errorMessage, errorRetry,
     clearError, visitorThanksVisible, reportVisitorThanksReaction, search, setSearch, visibleTopics, availableTopics,
     totalQuestions, average, homeAverages, streakDays, topicProgressStats, resultStats, weeklyStats, weeklyMaximum, instructorMode, changeInstructorMode,
-    requestMode, requestTopic, requestTicket, requestSavedTest, openTickets, selectTicketCategory, clearTicketCategory,
+    requestMode, requestTopic, resetTopic, requestTicket, requestSavedTest, openTickets, selectTicketCategory, clearTicketCategory,
     shareStatus, shareSending, shareTestResult, feedbackMessage, setFeedbackMessage, feedbackContact, setFeedbackContact,
     feedbackStatus, feedbackSending, submitFeedback, openReportModal,
   } = useAppContext();
   const { errors, savedQuestions, errorQuestions, expandedSavedId, setExpandedSavedId, setConfirmClearSaved,
     toggleSavedQuestion, removeSavedQuestion } = review;
-  const { topicProgress, lastOpenedTopic } = topicTests;
+  const { topicProgress } = topicTests;
   const { history, selectedTopic, selectedTicket, selectedCategory, selectedInstructorMode, selectedMode, questions, currentIndex, result, answerMode,
-    interruptedTest, timerStartedAt, timer, currentQuestion, missedQuestions,
+    interruptedTest, timerStartedAt, timer, currentQuestion, missedQuestions, savedTopicTests, completedTopicTests, reviewingCompletedTopic,
     resumeInterruptedTest, changeAnswerMode, answerQuestion, recordAnswer, goToQuestion, showCorrectAnswer, nextQuestion,
     previousQuestion, returnToTopics, returnToCurrentList, leaveToHome } = quiz;
 
@@ -46,7 +46,7 @@ function App() {
           }} />
         )}
 
-        {view === "topics" && <TopicsPage {...{ setView, search, setSearch, loading, visibleTopics, topicProgress, lastOpenedTopic, loadingTopic, requestTopic }} />}
+        {view === "topics" && <TopicsPage {...{ setView, search, setSearch, loading, visibleTopics, topicProgress, savedTopicTests, completedTopicTests, loadingTopic, requestTopic, resetTopic }} />}
 
         {view === "tickets" && (
           <TicketsPage
@@ -98,7 +98,7 @@ function App() {
 
         {view === "result" && result && (
           <ResultPage {...{
-            result, selectedMode, missedQuestions, selectedTopic, requestTopic, returnToTopics, requestMode,
+            result, selectedMode, missedQuestions, questions, reviewingCompletedTopic, selectedTopic, requestTopic, returnToTopics, requestMode,
             selectedTicket, selectedCategory, requestTicket, errors, savedQuestions, requestSavedTest, openTickets, setView,
             shareSending, shareTestResult, shareStatus,
           }} />

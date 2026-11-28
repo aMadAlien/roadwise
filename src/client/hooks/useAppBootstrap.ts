@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { readTopicTests } from "../../../topic-test-storage.js";
 import { isSavedTopicTest } from "../quiz";
 import { reportClientError } from "../services/clientError";
 import { CURRENT_TEST_KEY, readStorage } from "../storage";
@@ -37,7 +38,9 @@ export function useAppBootstrap({ showError, clearError }: Options) {
         if (active) {
           setTopics(catalog);
           const saved = readStorage<unknown>(CURRENT_TEST_KEY, null);
-          if (isSavedTopicTest(saved)) setSavedTest(saved);
+          const lastTopicTest = readTopicTests().at(-1) ?? null;
+          if (isSavedTopicTest(saved) && saved.mode !== "topic") setSavedTest(saved);
+          else setSavedTest(lastTopicTest);
         }
       })
       .catch((error: unknown) => {

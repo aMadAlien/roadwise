@@ -1,5 +1,5 @@
 import { useAppContext } from "../AppState";
-import { CategoryPickerModal, ExamFailedModal, ResumeTestModal, TicketsIntroModal } from "./TestModals";
+import { CategoryPickerModal, ExamFailedModal, LeaveTestModal, ResumeTestModal, TicketsIntroModal } from "./TestModals";
 import { BugReportThanksModal, RatingModal, ReportQuestionModal } from "./FeedbackModals";
 import { LoadingNotice } from "./Notices";
 import { ClearSavedModal } from "./ClearSavedModal";
@@ -14,7 +14,8 @@ export function AppModals() {
     bugReportThanksOpen, setBugReportThanksOpen,
   } = useAppContext();
   const { pendingTopic, setPendingTopic, pendingTicket, setPendingTicket, setPendingTicketCategory, interruptedTest, pendingMode, setPendingMode,
-    resumeInterruptedTest, examFailedPrompt, selectedMode, incorrectCount, setExamFailedPrompt, currentQuestion } = quiz;
+    resumeInterruptedTest, examFailedPrompt, selectedMode, incorrectCount, setExamFailedPrompt, currentQuestion,
+    leaveDestination, setLeaveDestination, confirmLeaveTest } = quiz;
   const { confirmClearSaved, savedQuestions, clearSavedQuestions, setConfirmClearSaved } = review;
   return (
     <>
@@ -55,6 +56,7 @@ export function AppModals() {
       {examFailedPrompt && selectedMode === "random" && (
         <ExamFailedModal incorrectCount={incorrectCount} onContinue={() => setExamFailedPrompt(false)} />
       )}
+      {leaveDestination && <LeaveTestModal onLeave={confirmLeaveTest} onCancel={() => setLeaveDestination(null)} />}
       {showReportModal && currentQuestion && (
         <ReportQuestionModal
           question={currentQuestion}
