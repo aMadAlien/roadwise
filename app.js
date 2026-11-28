@@ -467,6 +467,16 @@ function renderHome() {
   $("#tests-count").textContent = state.history.length;
   const average = state.history.length ? Math.round(state.history.reduce((sum, item) => sum + item.percent, 0) / state.history.length) : null;
   $("#average-score").textContent = average === null ? "—" : `${average}%`;
+  const today = new Date();
+  const todayKey = today.toISOString().slice(0, 10);
+  const weekStart = new Date(today);
+  weekStart.setUTCDate(weekStart.getUTCDate() - 6);
+  const weekStartKey = weekStart.toISOString().slice(0, 10);
+  const renderAverage = (entries) => entries.length
+    ? `${Math.round(entries.reduce((sum, item) => sum + item.percent, 0) / entries.length)}%`
+    : "—";
+  $("#average-score-week").textContent = renderAverage(state.history.filter((item) => item.date.slice(0, 10) >= weekStartKey));
+  $("#average-score-today").textContent = renderAverage(state.history.filter((item) => item.date.slice(0, 10) === todayKey));
   $("#mistakes-description").textContent = state.errors.length ? `${state.errors.length} питань для повторення` : "Поки що помилок немає";
   $("#random-test-description").textContent = state.instructorMode ? "60 питань за 60 хвилин з усіх тем" : "20 питань для обраної категорії";
   $("#streak-count").textContent = calculateStreak();
