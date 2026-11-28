@@ -14,14 +14,13 @@ interface Props {
 }
 
 export function TicketsPage({
-  tickets, category, instructorMode, ticketProgress, loading, onHome, onSelectCategory, onChangeCategory, onSelect,
+  tickets, category, instructorMode, ticketProgress, loading, onSelectCategory, onChangeCategory, onSelect,
 }: Props) {
   return (
     <section className="client-section client-topics-page">
-      <button className="client-back-link" type="button" onClick={onHome}>← Головна</button>
-      <p className="client-eyebrow">Підготовка до іспиту</p>
-      <h1>Тести за білетами</h1>
-      <p className="client-lead">{category === "instructor" ? "Білети по 60 питань з усіх тем для інструкторського іспиту." : "Обери категорію посвідчення, щоб переглянути відповідні білети по 19–20 питань."}</p>
+      <p className="client-eyebrow">ТЕСТИ ПО БІЛЕТАХ</p>
+      <h1>Тести за <span>білетами</span></h1>
+      <p className="client-lead">{category === "instructor" ? "Білети по 60 питань з усіх тем для інструкторського іспиту." : "Усі доступні білети з офіційних ПДР. Обирай білет і приходь його повністю."}</p>
       {category ? (
         <>
           {!(category === "instructor" && instructorMode) && (
@@ -30,9 +29,27 @@ export function TicketsPage({
           <h2>{category === "instructor" ? "Усі теми · режим інструктора" : `Категорія ${RANDOM_TEST_CATEGORIES[category].label}`}</h2>
           {tickets ? (
             <>
-              <p className="client-ticket-summary">
-                {tickets.length} білетів · {tickets.reduce((total, ticket) => total + ticket.length, 0).toLocaleString("uk-UA")} питань
-              </p>
+              <div className="client-ticket-summary btn-standart">
+                <div>
+                  <span className="client-ticket-summary-number">
+                    {tickets.length}
+                  </span>
+                  <span>
+                    білетів
+                  </span>
+                </div>
+                <div>
+                  <span className="client-ticket-summary-number">
+                    {tickets.reduce((total, ticket) => total + ticket.length, 0).toLocaleString("uk-UA")}
+                  </span>
+                  <span>
+                    всього питань
+                  </span>
+                </div>
+              </div>
+
+
+
               <div className="client-ticket-grid">
                 {tickets.map((ticket, index) => {
                   const number = index + 1;
@@ -46,14 +63,18 @@ export function TicketsPage({
                       onClick={() => onSelect(category, number)}
                     >
                       <span className="client-ticket-number">{String(number).padStart(2, "0")}</span>
-                      <span className="client-ticket-title">Білет {number}</span>
-                      <span className="client-ticket-count">{ticket.length} питань</span>
-                      {progress && (
+                      <div className="client-ticket-content">
+                        <span className="client-ticket-title">Білет {number}</span>
+                        <span className="client-ticket-count">{ticket.length} питань</span>
+                      </div>
+                      <span className="client-ticket-arrow btn-standart" aria-hidden="true">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="22px" height="22px" viewBox="0 0 24 24"><path fill="#000000" d="m3.55 12l7.35 7.35q.375.375.363.875t-.388.875q-.375.375-.875.375t-.875-.375l-7.7-7.675q-.3-.3-.45-.675T.825 12q0-.375.15-.75t.45-.675l7.7-7.7q.375-.375.888-.363t.887.388q.375.375.375.875t-.375.875L3.55 12Z" /></svg>
+                      </span>
+                      {/* {progress && (
                         <span className="client-ticket-status">
                           {progress.passed ? "✓ Складено" : "Не складено"} · {progress.mistakes} помилок
                         </span>
-                      )}
-                      <span className="client-ticket-arrow" aria-hidden="true">↗</span>
+                      )} */}
                     </button>
                   );
                 })}
