@@ -48,7 +48,7 @@ button {
 .app-shell.sidebar-expanded::after {
     background: rgba(23, 35, 31, 0.18);
     /* backdrop-filter: blur(1.5px); */
-    pointer-events: auto;
+    pointer-events: none;
     opacity: 1;
 }
 .sidebar {
@@ -192,13 +192,6 @@ button {
     width: calc(100vw - 64px);
     margin-left: 64px;
     min-width: 0;
-    filter: brightness(1) blur(0);
-    transition:
-        filter 0.22s ease,
-        opacity 0.22s ease;
-}
-.app-shell.sidebar-expanded .main-content {
-    /* filter: brightness(0.82) blur(1.5px); */
 }
 .app-shell.sidebar-collapsed .sidebar {
     width: 64px;
@@ -244,10 +237,15 @@ button {
 }
 .app-shell.sidebar-collapsed .question-action-bar {
     left: 64px;
-    transform: translateY(calc(100% + 12px));
 }
 .app-shell.sidebar-collapsed .question-action-bar.is-visible {
     transform: translateY(0);
+}
+.app-shell:not(.sidebar-collapsed):not(.sidebar-expanded) .question-action-bar {
+    /* left: 250px; */
+}
+.app-shell.sidebar-expanded .question-action-bar {
+    left: 250px;
 }
 .topbar {
     height: 88px;
@@ -286,6 +284,8 @@ button {
     font-size: 11px;
 }
 .app-status {
+    position: relative;
+    z-index: 100;
     margin: 18px 6.5% 0;
     padding: 13px 16px;
     display: flex;
@@ -310,7 +310,7 @@ button {
 }
 .visitor-thanks {
     position: fixed;
-    z-index: 9;
+    z-index: 100;
     right: 26px;
     bottom: 26px;
     display: flex;
@@ -1183,7 +1183,7 @@ button {
 }
 @media (max-width: 800px) {
     .sidebar {
-        width: 64px;
+        width: 64px; 64px;
         padding: 22px 12px;
         align-items: center;
     }
@@ -1228,7 +1228,7 @@ button {
         width: calc(100vw - 64px);
     }
     .app-shell.sidebar-expanded .question-action-bar {
-        left: 64px;
+        left: 165px;
     }
     .app-shell.sidebar-expanded .question-action-bar.is-visible {
         transform: translateY(0);
@@ -1274,7 +1274,6 @@ button {
     .main-content {
         margin-left: 64px;
         width: calc(100vw - 64px);
-        transform: translateX(0);
     }
     .question-action-bar {
         left: 64px;
@@ -1495,7 +1494,7 @@ button {
 .rating-modal {
     position: fixed;
     inset: 0;
-    z-index: 11;
+    z-index: 100;
     display: grid;
     place-items: center;
     padding: 20px;
@@ -1885,7 +1884,7 @@ button {
 }
 .resume-toast {
     position: fixed;
-    z-index: 9;
+    z-index: 100;
     right: 26px;
     bottom: 26px;
     display: flex;
@@ -2222,7 +2221,7 @@ button {
 .report-modal {
     position: fixed;
     inset: 0;
-    z-index: 10;
+    z-index: 100;
     display: grid;
     place-items: center;
     padding: 20px;

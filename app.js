@@ -214,37 +214,29 @@ async function renderTickets(category = state.ticketCategory) {
   const categoryLabel = isInstructorTickets ? "усі теми" : RANDOM_TEST_CATEGORIES[category].label;
   heading.textContent = isInstructorTickets ? "Білети · режим інструктора" : `Білети · ${categoryLabel}`;
   description.textContent = isInstructorTickets ? "Білети по 60 питань, рівномірно розподілених між усіма темами." : "Обери білет і пройди його повністю.";
-  summaryCount.textContent = "…";
+  const selectedTopics = isInstructorTickets ? availableTopicCatalog() : getTicketTopics(category);
+  const totalQuestions = selectedTopics.reduce((total, topic) => total + topic.count, 0);
+  const ticketSize = isInstructorTickets ? INSTRUCTOR_MODE_CONFIG.ticketSize : 20;
+  const ticketCount = ticketSize ? Math.ceil(totalQuestions / ticketSize) : 0;
+  summaryCount.textContent = String(ticketCount);
   summaryLabel.textContent = "білетів";
-  status.textContent = "Формуємо білети для категорії…";
+  status.textContent = `${totalQuestions.toLocaleString("uk-UA")} питань. Завантаження відбудеться після вибору білета.`;
   backButton.classList.toggle("hidden", isInstructorTickets && state.instructorMode);
-  list.replaceChildren();
-
-  try {
-    const tickets = await loadTickets(category);
-    if (state.ticketCategory !== category) return;
-    summaryCount.textContent = String(tickets.length);
-    status.textContent = `${tickets.reduce((total, ticket) => total + ticket.length, 0).toLocaleString("uk-UA")} питань для ${isInstructorTickets ? "усіх тем" : `категорії ${categoryLabel}`}.`;
-    list.innerHTML = tickets.map((ticket, index) => {
-      const number = index + 1;
-      const progress = state.ticketProgress[category]?.[number];
-      const progressClass = progress?.passed ? "is-passed" : progress ? "is-attempted" : "";
-      const progressLabel = progress ? `<span class="ticket-status">${progress.passed ? "✓ Складено" : "Не складено"} · ${progress.mistakes} помилок</span>` : "";
-      return `
-        <button class="ticket-card ${progressClass}" type="button" data-ticket-number="${number}">
-          <span class="ticket-number">${String(number).padStart(2, "0")}</span>
-          <span class="ticket-title">Білет ${number}</span>
-          <span class="ticket-meta">${ticket.length} питань</span>
-          ${progressLabel}
-          <span class="ticket-arrow" aria-hidden="true">↗</span>
-        </button>
-      `;
-    }).join("");
-  } catch (error) {
-    reportClientError(error);
-    status.textContent = "Не вдалося сформувати білети.";
-    showAppError("Не вдалося завантажити питання для білетів. Перевір з’єднання та спробуй ще раз.", () => void renderTickets(category));
-  }
+  list.innerHTML = Array.from({ length: ticketCount }, (_, index) => {
+    const number = index + 1;
+    const progress = state.ticketProgress[category]?.[number];
+    const progressClass = progress?.passed ? "is-passed" : progress ? "is-attempted" : "";
+    const progressLabel = progress ? `<span class="ticket-status">${progress.passed ? "✓ Складено" : "Не складено"} · ${progress.mistakes} помилок</span>` : "";
+    return `
+      <button class="ticket-card ${progressClass}" type="button" data-ticket-number="${number}">
+        <span class="ticket-number">${String(number).padStart(2, "0")}</span>
+        <span class="ticket-title">Білет ${number}</span>
+        <span class="ticket-meta">${isInstructorTickets ? "60 питань" : "до 20 питань"} · завантажити</span>
+        ${progressLabel}
+        <span class="ticket-arrow" aria-hidden="true">↗</span>
+      </button>
+    `;
+  }).join("");
 }
 function saveProgress() {
   localStorage.setItem("roadwise-errors", JSON.stringify(state.errors));
