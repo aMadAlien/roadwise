@@ -489,10 +489,6 @@ function calculateStreak() {
 }
 
 function renderHome() {
-  const topicList = $("#topic-list");
-  const counts = Object.fromEntries(state.topicCatalog.map((topic) => [topic.topic, topic.count]));
-  $("#question-count").textContent = availableTopicCatalog().reduce((total, topic) => total + topic.count, 0);
-  $("#topic-count").textContent = `${topics().length} тем`;
   $("#tests-count").textContent = state.history.length;
   const average = state.history.length ? Math.round(state.history.reduce((sum, item) => sum + item.percent, 0) / state.history.length) : null;
   $("#average-score").textContent = average === null ? "—" : `${average}%`;
@@ -508,12 +504,12 @@ function renderHome() {
   $("#average-score-today").textContent = renderAverage(state.history.filter((item) => item.date.slice(0, 10) === todayKey));
   $("#mistakes-description").textContent = state.errors.length ? `${state.errors.length} питань для повторення` : "Поки що помилок немає";
   $("#random-test-description").textContent = state.instructorMode ? "60 питань за 60 хвилин з усіх тем" : "20 питань для обраної категорії";
-  $("#streak-count").textContent = calculateStreak();
-  topicList.innerHTML = topics().map((topic) => `<div class="topic-row"><span class="topic-bullet"></span><span class="topic-name">${topic}</span><span class="topic-questions">${counts[topic]} питань</span></div>`).join("");
+  const streakCount = $("#streak-count");
+  if (streakCount) streakCount.textContent = calculateStreak();
 }
 
 function showRatingPrompt() {
-  if (!isReturningVisitor || localStorage.getItem("roadwise-rating")) return;
+  if (!isReturningVisitor || state.history.length < 5 || localStorage.getItem("roadwise-rating")) return;
   window.setTimeout(() => $("#rating-modal").classList.remove("hidden"), 650);
 }
 

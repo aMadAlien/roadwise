@@ -142,13 +142,13 @@
         <span>Дякуємо, що знайшли помилку та повідомили про неї! Для нас це важливо 😌</span>
         <div class="visitor-thanks-actions"><button type="button" data-thanks-action="please">Будь ласка</button><button type="button" data-thanks-action="close" aria-label="Закрити">Закрити</button></div>
       </div>
-      <header class="topbar">
+      <!-- <header class="topbar">
 
         <div class="topbar-spacer"></div>
         <div class="streak"><span class="streak-icon">✦</span><span><strong id="streak-count">0</strong> днів
             поспіль</span></div>
         <button class="avatar" type="button" aria-label="Профіль">Ти</button>
-      </header>
+      </header> -->
 
       <section id="home-view" class="view is-visible">
         <div class="hero-heading">
@@ -157,24 +157,30 @@
             <h1>Тести ПДР<br /><em>України онлайн.</em></h1>
             <p class="hero-description">Тренуйся за темами, проходь пробні іспити та закріплюй питання, у яких
               помилився.</p>
+              <button type="button" class="hero-button" data-mode="random">
+                Почати тренування
+                <span class="hero-button-arrow" aria-hidden="true">↗</span>
+              </button>
+              <p class="hero-description">20 запитань | Без реєстрації</p>
           </div>
-          <!-- <div class="hero-road" aria-hidden="true"><span></span><span></span><span></span></div> -->
           <div class="hero-road">
             <img src="/images/hero-road.jpg" alt="Hero Road" />
           </div>
         </div>
 
         <div class="stats-grid">
-          <article class="stat-card stat-card-accent"><span class="stat-label">Пройдено тестів</span><strong
-              id="tests-count">0</strong><span class="stat-foot">Перший крок вже поруч</span></article>
-            <article class="stat-card stat-card-average"><span class="stat-label">Середній результат</span><strong
-              id="average-score">—</strong><div class="stat-submetrics"><span><b id="average-score-week">—</b><small>7 днів</small></span><span><b id="average-score-today">—</b><small>сьогодні</small></span></div></article>
-          <article class="stat-card"><span class="stat-label">Питань у базі</span><strong
-              id="question-count">0</strong><span class="stat-foot">Можна доповнювати у JSON</span></article>
-          <!-- <article class="stat-card"><span class="stat-label">Тем на 90%+</span><strong
-              id="tests-passed-count">0</strong><span class="stat-foot">Актуальний результат тем</span></article> -->
-            <!-- <article class="stat-card"><span class="stat-label">Ще не почато</span><strong
-              id="topics-not-started-count">0</strong><span class="stat-foot">Доступних тем</span></article> -->
+          <article class="stat-card stat-card-accent">
+            <span class="stat-label">Пройдено тестів</span>
+            <strong id="tests-count">0</strong>
+          </article>
+          <article class="stat-card stat-card-average">
+            <span class="stat-label">Середній результат</span>
+            <strong id="average-score">—</strong>
+            <div class="stat-submetrics">
+              <span><b id="average-score-week">—</b><small>7 днів</small></span>
+              <span><b id="average-score-today">—</b><small>сьогодні</small></span>
+            </div>
+          </article>
         </div>
 
         <div class="section-heading">
@@ -216,7 +222,7 @@
           </button>
         </div>
 
-        <div class="topics-section">
+        <div class="topics-section" style="opacity: 0; height: 0;">
           <div class="section-heading compact">
             <div>
               <p class="eyebrow">Структура бази</p>
