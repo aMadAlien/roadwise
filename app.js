@@ -1176,6 +1176,33 @@ function renderResultsView() {
 }
 
 function init() {
+  const sidebarToggle = $("#sidebar-toggle");
+  const appShell = $(".app-shell");
+  if (sidebarToggle && appShell) {
+    const isMobile = () => window.matchMedia("(max-width: 800px)").matches;
+    const syncSidebarToggle = () => {
+      const expanded = isMobile()
+        ? appShell.classList.contains("sidebar-expanded")
+        : !appShell.classList.contains("sidebar-collapsed");
+      sidebarToggle.setAttribute("aria-expanded", String(expanded));
+      sidebarToggle.setAttribute("aria-label", expanded ? "Згорнути навігацію" : "Розгорнути навігацію");
+      appShell.classList.toggle("sidebar-expanded", expanded);
+    };
+    sidebarToggle.addEventListener("click", () => {
+      if (isMobile()) appShell.classList.toggle("sidebar-expanded");
+      else appShell.classList.toggle("sidebar-collapsed");
+      syncSidebarToggle();
+    });
+    appShell.addEventListener("click", (event) => {
+      if (event.target === appShell && appShell.classList.contains("sidebar-expanded")) {
+        appShell.classList.toggle("sidebar-collapsed", !isMobile());
+        appShell.classList.remove("sidebar-expanded");
+        syncSidebarToggle();
+      }
+    });
+    window.addEventListener("resize", syncSidebarToggle);
+    syncSidebarToggle();
+  }
   const instructorModeToggle = $("#instructor-mode-toggle");
   instructorModeToggle.checked = state.instructorMode;
   instructorModeToggle.addEventListener("change", (event) => {
