@@ -427,7 +427,7 @@
         <div class="saved-list" id="saved-list"></div>
         <div class="empty-state" id="saved-empty-state">
           <p class="eyebrow">Ще немає збережених питань</p>
-          <h2>Натисни «Зберегти» під час проходження тесту, щоб додати питання сюди</h2>
+          <h2 id="saved-empty-heading" tabindex="-1">Натисни «Зберегти» під час проходження тесту, щоб додати питання сюди</h2>
         </div>
       </section>
 
@@ -646,10 +646,10 @@
       <button class="report-close" type="button" id="saved-clear-close" aria-label="Закрити">×</button>
       <p class="eyebrow">Підтвердження дії</p>
       <h2 id="saved-clear-title">Видалити всі збережені питання?</h2>
-      <p class="report-question" id="saved-clear-description"></p>
+      <p class="report-question" id="saved-clear-description">Усі збережені питання буде видалено без можливості відновлення.</p>
       <div class="saved-clear-actions">
         <button style="width: 50%; justify-content: center;" class="secondary-button" type="button" id="saved-clear-cancel">Скасувати</button>
-        <button style="width: 50%;" class="saved-clear-confirm" type="button" id="saved-clear-confirm">Видалити всі</button>
+        <button style="width: 50%;" class="saved-clear-confirm" type="button" id="saved-clear-confirm">Так, видалити всі</button>
       </div>
     </div>
   </div>

@@ -412,6 +412,17 @@ function clearSavedQuestions() {
   updateNavBadge();
 }
 
+function openSavedClearModal() {
+  if (!state.savedQuestions.length) return;
+  $("#saved-clear-modal").classList.remove("hidden");
+  $("#saved-clear-cancel").focus();
+}
+
+function closeSavedClearModal(restoreFocus = true) {
+  $("#saved-clear-modal").classList.add("hidden");
+  if (restoreFocus) $("#saved-clear-all").focus();
+}
+
 function updateNavBadge() {
   const badge = $("#saved-nav-count");
   badge.textContent = state.savedQuestions.length;
@@ -1323,7 +1334,17 @@ function init() {
   $("#report-form").addEventListener("submit", submitReport);
   $("#feedback-form").addEventListener("submit", submitFeedback);
   $("#exam-failed-continue").addEventListener("click", () => $("#exam-failed-modal").classList.add("hidden"));
-  $("#saved-clear-all").addEventListener("click", clearSavedQuestions);
+  $("#saved-clear-all").addEventListener("click", openSavedClearModal);
+  $("#saved-clear-close").addEventListener("click", () => closeSavedClearModal());
+  $("#saved-clear-cancel").addEventListener("click", () => closeSavedClearModal());
+  $("#saved-clear-confirm").addEventListener("click", () => {
+    closeSavedClearModal(false);
+    clearSavedQuestions();
+    $("#saved-empty-heading").focus();
+  });
+  $("#saved-clear-modal").addEventListener("click", (event) => {
+    if (event.target.id === "saved-clear-modal") closeSavedClearModal();
+  });
   $("#app-status-retry").addEventListener("click", () => {
     if (state.retryAction) state.retryAction();
     else loadQuestions().catch(handleInitialLoadError);
@@ -1348,6 +1369,10 @@ function init() {
     if (event.key !== "Escape") return;
     if (!$("#leave-test-modal").classList.contains("hidden")) {
       cancelLeaveTest();
+      return;
+    }
+    if (!$("#saved-clear-modal").classList.contains("hidden")) {
+      closeSavedClearModal();
       return;
     }
     closeReportModal();
