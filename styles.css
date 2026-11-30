@@ -101,6 +101,18 @@ button {
     pointer-events: none;
     opacity: 1;
 }
+@media (min-width: 801px) {
+    .app-shell.sidebar-expanded::after {
+        background: transparent;
+        backdrop-filter: none;
+        opacity: 0;
+    }
+}
+@media (max-width: 800px) {
+    .app-shell.sidebar-expanded::after {
+        pointer-events: auto;
+    }
+}
 .sidebar {
     width: 250px;
     z-index: 20;
@@ -141,6 +153,11 @@ button {
     border-radius: 8px;
     background: var(--white);
     color: var(--ink);
+}
+@media (min-width: 801px) {
+    .sidebar-toggle {
+        display: none;
+    }
 }
 .brand {
     width: 100%;
@@ -239,8 +256,8 @@ button {
 }
 .main-content {
     flex: none;
-    width: calc(100vw - 64px);
-    margin-left: 64px;
+    width: calc(100vw - 250px);
+    margin-left: 250px;
     min-width: 0;
 }
 .app-shell.sidebar-collapsed .sidebar {
@@ -283,6 +300,7 @@ button {
     padding: 12px;
 }
 .app-shell.sidebar-collapsed .main-content {
+    width: calc(100vw - 64px);
     margin-left: 64px;
 }
 .app-shell.sidebar-collapsed .question-action-bar {

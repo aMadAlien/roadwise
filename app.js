@@ -1167,22 +1167,25 @@ function init() {
   const appShell = $(".app-shell");
   if (sidebarToggle && appShell) {
     const isMobile = () => window.matchMedia("(max-width: 800px)").matches;
+    let mobileMode = isMobile();
     const syncSidebarToggle = () => {
-      const expanded = isMobile()
-        ? appShell.classList.contains("sidebar-expanded")
-        : !appShell.classList.contains("sidebar-collapsed");
+      const mobile = isMobile();
+      if (mobile !== mobileMode) {
+        appShell.classList.remove("sidebar-expanded");
+        mobileMode = mobile;
+      }
+      const expanded = mobile ? appShell.classList.contains("sidebar-expanded") : true;
+      appShell.classList.remove("sidebar-collapsed");
       sidebarToggle.setAttribute("aria-expanded", String(expanded));
       sidebarToggle.setAttribute("aria-label", expanded ? "Згорнути навігацію" : "Розгорнути навігацію");
       appShell.classList.toggle("sidebar-expanded", expanded);
     };
     sidebarToggle.addEventListener("click", () => {
       if (isMobile()) appShell.classList.toggle("sidebar-expanded");
-      else appShell.classList.toggle("sidebar-collapsed");
       syncSidebarToggle();
     });
     appShell.addEventListener("click", (event) => {
-      if (event.target === appShell && appShell.classList.contains("sidebar-expanded")) {
-        appShell.classList.toggle("sidebar-collapsed", !isMobile());
+      if (event.target === appShell && isMobile() && appShell.classList.contains("sidebar-expanded")) {
         appShell.classList.remove("sidebar-expanded");
         syncSidebarToggle();
       }
