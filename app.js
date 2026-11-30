@@ -1152,6 +1152,10 @@ function renderResultsView() {
   const showEmpty = !hasHistory;
   $("#results-empty-state").classList.toggle("hidden", !showEmpty);
   $("#results-stats").classList.toggle("hidden", showEmpty);
+  $("#weekly-stats").classList.toggle("hidden", !hasHistory);
+  $("#weekly-stats-empty").classList.toggle("hidden", hasHistory);
+  if (hasHistory) renderWeeklyStatsChart();
+  else $("#weekly-stats-chart").replaceChildren();
   if (showEmpty) return;
   $("#results-actions").classList.add("hidden");
   const totalTests = state.history.length;
@@ -1170,6 +1174,50 @@ function renderResultsView() {
   $("#stat-total-errors").textContent = totalErrors;
   $("#stat-errors-review").textContent = state.errors.length;
   $("#mistakes-preview").innerHTML = state.errors.length ? `<p class="eyebrow">Незавершені помилки</p><p>У тебе ${state.errors.length} питань для повторення.</p>` : `<p class="eyebrow">Без помилок</p><p>Немає збережених помилок для повторення.</p>`;
+}
+
+function renderWeeklyStatsChart() {
+  const today = new Date();
+  const days = Array.from({ length: 7 }, (_, index) => {
+    const date = new Date(today);
+    date.setHours(12, 0, 0, 0);
+    date.setDate(today.getDate() - (6 - index));
+    const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+    return { date, key, topic: 0, ticket: 0, exams: 0, total: 0, failed: 0 };
+  });
+  const daysByKey = new Map(days.map((day) => [day.key, day]));
+
+  state.history.forEach((entry) => {
+    const date = new Date(entry.date);
+    if (Number.isNaN(date.getTime())) return;
+    const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+    const day = daysByKey.get(key);
+    if (!day) return;
+    day.total += 1;
+    if (entry.mode === "topic") day.topic += 1;
+    else if (entry.mode === "ticket") day.ticket += 1;
+    else if (entry.mode === "random" || !entry.mode) {
+      day.exams += 1;
+      if (!(entry.passed ?? entry.percent >= EXAM_PASS_PERCENT)) day.failed += 1;
+    }
+  });
+
+  const weeklyMaximum = Math.max(1, ...days.map((day) => day.total));
+  const formatter = new Intl.DateTimeFormat("uk-UA", { weekday: "short", day: "numeric", month: "short" });
+  const barKinds = ["topic", "ticket", "exams", "total", "failed"];
+  const barLabels = { topic: "За темами", ticket: "Білети", exams: "Іспити", total: "Усього", failed: "Не складено" };
+  $("#weekly-stats-chart").innerHTML = days.map((day) => {
+    const label = formatter.format(day.date);
+    const counts = barKinds.map((kind) => day[kind]);
+    const bars = barKinds.map((kind) => {
+      const count = day[kind];
+      const height = Math.max(count ? 8 : 2, count / weeklyMaximum * 100);
+      return `<span class="weekly-bar weekly-bar-${kind}" title="${barLabels[kind]}: ${count}" style="height: ${height}%"></span>`;
+    }).join("");
+    const totalLabel = pluralizeUk(day.total, "тест", "тести", "тестів");
+    const failedLabel = pluralizeUk(day.failed, "іспит", "іспити", "іспитів");
+    return `<div class="weekly-chart-day" aria-label="${label}: ${day.total} ${totalLabel}, ${day.failed} ${failedLabel} не складено"><div class="weekly-chart-bars">${bars}</div><div class="weekly-chart-counts">${counts.map((count) => `<span>${count}</span>`).join("")}</div><div class="weekly-chart-label">${label}</div></div>`;
+  }).join("");
 }
 
 function init() {

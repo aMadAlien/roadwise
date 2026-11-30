@@ -2621,6 +2621,13 @@ button {
     background: var(--white);
     border: 1px solid var(--line);
 }
+.weekly-stats-empty {
+    margin: 55px 0 70px;
+    padding: 22px 26px;
+    border: 1px dashed var(--line);
+    background: var(--white);
+    color: var(--muted);
+}
 .weekly-stats-heading {
     display: flex;
     align-items: end;
