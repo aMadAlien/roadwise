@@ -1,0 +1,165 @@
+:root {
+  color-scheme: light;
+  font-family: Arial, sans-serif;
+  color: #17231f;
+  background: #f7fbfd;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  line-height: 1.65;
+}
+
+a {
+  color: #287c46;
+}
+
+.seo-header,
+.seo-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 18px max(24px, calc((100% - 1040px) / 2));
+  background: #eff7fa;
+}
+
+.seo-header nav,
+.seo-footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px;
+}
+
+.seo-header a,
+.seo-footer a {
+  color: #17231f;
+  text-decoration: none;
+}
+
+.seo-brand {
+  font-size: 22px;
+  font-weight: 700;
+}
+
+.seo-main {
+  width: min(100% - 40px, 920px);
+  min-height: calc(100vh - 150px);
+  margin: 0 auto;
+  padding: 32px 0 64px;
+}
+
+.seo-breadcrumbs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 30px;
+  color: #718078;
+  font-size: 14px;
+}
+
+.seo-breadcrumbs a {
+  color: inherit;
+}
+
+h1,
+h2 {
+  line-height: 1.2;
+}
+
+h1 {
+  margin: 0 0 20px;
+  font-size: clamp(32px, 6vw, 48px);
+}
+
+h2 {
+  margin-top: 36px;
+  font-size: 25px;
+}
+
+.seo-lead {
+  color: #43564c;
+  font-size: 19px;
+}
+
+.seo-card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 14px;
+  margin: 24px 0;
+}
+
+.seo-card {
+  display: flex;
+  min-height: 78px;
+  flex-direction: column;
+  justify-content: center;
+  gap: 5px;
+  padding: 16px;
+  border: 1px solid #c9e7cb;
+  border-radius: 12px;
+  background: #fff;
+  color: #17231f;
+  text-decoration: none;
+}
+
+.seo-card:hover {
+  border-color: #449e48;
+}
+
+.seo-card span {
+  font-weight: 700;
+}
+
+.seo-card small {
+  color: #718078;
+}
+
+.seo-cta {
+  margin-top: 42px;
+  padding: 24px;
+  border-radius: 16px;
+  background: #deeff5;
+}
+
+.seo-cta strong {
+  font-size: 21px;
+}
+
+.seo-button {
+  display: inline-block;
+  padding: 10px 18px;
+  border-radius: 8px;
+  background: #287c46;
+  color: #fff;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.seo-footer {
+  justify-content: center;
+  font-size: 14px;
+}
+
+@media (max-width: 600px) {
+  .seo-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .seo-main {
+    width: min(100% - 32px, 920px);
+  }
+
+  .seo-footer {
+    align-items: center;
+    flex-direction: column;
+    gap: 8px;
+  }
+}

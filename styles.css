@@ -20,6 +20,56 @@ body {
     color: var(--ink);
     font-family: "DM Sans", sans-serif;
 }
+.seo-content {
+    max-width: 900px;
+    margin: 64px auto 24px;
+    padding: 32px;
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    background: var(--white);
+    line-height: 1.7;
+}
+.seo-content h2 {
+    margin: 8px 0 16px;
+    font-family: "Arsenal", sans-serif;
+    font-size: clamp(24px, 4vw, 36px);
+    line-height: 1.15;
+}
+.seo-content p {
+    color: #53645b;
+}
+.seo-feature-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+    gap: 8px 20px;
+    margin: 24px 0;
+}
+.seo-feature-list p {
+    margin: 0;
+}
+.seo-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin: 24px 0;
+}
+.seo-links a {
+    padding: 9px 13px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    color: var(--ink);
+    text-decoration: none;
+    font-weight: 600;
+}
+.seo-links a:hover {
+    background: var(--mint);
+}
+@media (max-width: 600px) {
+    .seo-content {
+        margin: 40px 0 20px;
+        padding: 22px;
+    }
+}
 button,
 a {
     font: inherit;

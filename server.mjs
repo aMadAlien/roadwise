@@ -24,6 +24,15 @@ const visitorCookieName = "roadwise_visitor";
 const visitorThanksReactionCookieName = "roadwise_thanks_reacted";
 const thankedVisitorId = "";
 const bugReportThankedVisitorId = "ecbde032cdad6b5f78f715ccc54b03ba";
+const SEO_CATEGORIES = {
+  a: { slug: "a", label: "A, A1", name: "мотоциклів", description: "Тренуй додаткові питання для категорій A та A1: загальні правила, будова і терміни, відповідальність та безпека водіїв мотоциклів." },
+  b: { slug: "b", label: "B, B1", name: "легкових автомобілів", description: "Готуйся до тестів для категорій B та B1: додаткові питання про автомобілі, будову, терміни, відповідальність і безпеку." },
+  c: { slug: "c", label: "C, C1", name: "вантажних автомобілів", description: "Повторюй додаткові питання для категорій C та C1: вантажні автомобілі, правила їх експлуатації, безпека та відповідальність." },
+  d: { slug: "d", label: "D, D1", name: "автобусів", description: "Тренуй додаткові питання для категорій D та D1: перевезення пасажирів автобусами, будова, безпека і відповідальність." },
+  e: { slug: "e", label: "BE, C1E, CE, D1E, DE", name: "автомобілів із причепами", description: "Перевір знання для категорій BE, C1E, CE, D1E та DE: додаткові питання про транспортні состави й причепи." },
+  t: { slug: "t", label: "T", name: "трамваїв і тролейбусів", description: "Готуйся до додаткових тестів для категорії T: загальні питання, будова, терміни, юридична відповідальність і безпека." }
+};
+const SEO_STATIC_PATHS = ["/pdr-test/", "/temy/", "/bilety/", "/kategorii/", "/znaky/", "/znaky-zaboronni/", "/huzhovyi-transport/"];
 const targetedSurveyVersion = 2;
 const targetedSurveyQuestions = [
   { title: "З якою метою ти найчастіше заходиш на Roadwise?", options: ["Готуюся до теоретичного іспиту", "Вчу окремі теми", "Повторюю складні питання", "Тренуюсь для себе", "Все одразу"] },
@@ -990,6 +999,204 @@ async function dismissTargetedFeedback(request, response) {
   sendJson(response, 204, null);
 }
 
+function escapeHtml(value) {
+  return String(value).replace(/[&<>"']/g, (character) => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    "\"": "&quot;",
+    "'": "&#39;"
+  })[character]);
+}
+
+function seoPageHtml(pathname, title, description, content) {
+  const canonical = `https://roadwise.in.ua${pathname}`;
+  const jsonLd = JSON.stringify({
+    "@context": "https://schema.org",
+    "@type": "WebPage",
+    name: title,
+    description,
+    url: canonical,
+    inLanguage: "uk-UA",
+    primaryImageOfPage: {
+      "@type": "ImageObject",
+      url: "https://roadwise.in.ua/images/roadwise-social.png",
+      width: 1200,
+      height: 630
+    },
+    isPartOf: { "@type": "WebSite", name: "Roadwise", url: "https://roadwise.in.ua/" }
+  }).replace(/</g, "\\u003c");
+  return `<!doctype html>
+<html lang="uk-UA">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="${escapeHtml(description)}">
+  <meta name="robots" content="index, follow, max-image-preview:large">
+  <meta property="og:locale" content="uk_UA">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Roadwise">
+  <meta property="og:title" content="${escapeHtml(title)}">
+  <meta property="og:description" content="${escapeHtml(description)}">
+  <meta property="og:url" content="${canonical}">
+  <meta property="og:image" content="https://roadwise.in.ua/images/roadwise-social.png">
+  <meta property="og:image:secure_url" content="https://roadwise.in.ua/images/roadwise-social.png">
+  <meta property="og:image:type" content="image/png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Roadwise — безкоштовні онлайн-тести ПДР України">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="${escapeHtml(title)}">
+  <meta name="twitter:description" content="${escapeHtml(description)}">
+  <meta name="twitter:image" content="https://roadwise.in.ua/images/roadwise-social.png">
+  <meta name="twitter:image:alt" content="Roadwise — безкоштовні онлайн-тести ПДР України">
+  <link rel="canonical" href="${canonical}">
+  <link rel="icon" type="image/png" href="/favicon.svg">
+  <link rel="stylesheet" href="/seo.css">
+  <title>${escapeHtml(title)}</title>
+  <script type="application/ld+json">${jsonLd}</script>
+</head>
+<body>
+  <header class="seo-header"><a class="seo-brand" href="/">Roadwise</a><nav aria-label="Основна навігація"><a href="/temy/">Теми</a><a href="/bilety/">Білети</a><a href="/kategorii/">Категорії</a></nav></header>
+  <main class="seo-main">
+    <nav class="seo-breadcrumbs" aria-label="Навігаційний ланцюжок"><a href="/">Головна</a><span aria-hidden="true">/</span><span>${escapeHtml(title)}</span></nav>
+    <article><h1>${escapeHtml(title)}</h1>${content}
+      <aside class="seo-cta"><strong>Почни підготовку вже зараз</strong><p>Тести ПДР України доступні безкоштовно, без реєстрації та без реклами.</p><a class="seo-button" href="/">Відкрити тренажер</a></aside>
+    </article>
+  </main>
+  <footer class="seo-footer"><a href="/">Roadwise — тести ПДР України</a><a href="/temy/">Усі теми</a><a href="/bilety/">Тести за білетами</a></footer>
+</body>
+</html>`;
+}
+
+function seoTopicEntries() {
+  return loadTopicIndex()
+    .filter((entry) => AVAILABLE_TOPICS.includes(entry.file.replace(/\.json$/, "")))
+    .map((entry) => ({ ...entry, id: entry.file.replace(/\.json$/, "") }));
+}
+
+function seoTopicLabel(entry) {
+  return entry.topic.replace(/^\s*\d+(?:\.\d+)*\.?\s*/, "").trim();
+}
+
+function seoTopicLink(entry) {
+  return `<a class="seo-card" href="/temy/${encodeURIComponent(entry.id)}/"><span>${escapeHtml(seoTopicLabel(entry))}</span><small>${entry.count} питань</small></a>`;
+}
+
+function seoCategoryLinks() {
+  return Object.entries(SEO_CATEGORIES).map(([key, category]) =>
+    `<a class="seo-card" href="/kategorii/${category.slug}/"><span>Категорія ${escapeHtml(category.label)}</span><small>Підготовка до іспиту</small></a>`
+  ).join("");
+}
+
+function handleSeoRequest(request, response, requestPath) {
+  if (request.method !== "GET") return false;
+  if (requestPath === "/sitemap.xml") {
+    try {
+      const topicEntries = seoTopicEntries();
+      const urls = [
+        ...SEO_STATIC_PATHS,
+        ...Object.values(SEO_CATEGORIES).map((category) => `/kategorii/${category.slug}/`),
+        ...topicEntries.map((entry) => `/temy/${entry.id}/`)
+      ];
+      const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((url) => `  <url><loc>https://roadwise.in.ua${url}</loc></url>`).join("\n")}\n</urlset>`;
+      response.writeHead(200, { "Content-Type": "application/xml; charset=utf-8", "Cache-Control": "public, max-age=3600" });
+      response.end(xml);
+    } catch (error) {
+      reportCriticalError(error, "seo-sitemap");
+      sendJson(response, 500, { error: "Не вдалося сформувати карту сайту" });
+    }
+    return true;
+  }
+
+  const knownRoute = requestPath === "/pdr-test" || requestPath === "/temy" || requestPath === "/bilety" || requestPath === "/kategorii" ||
+    requestPath === "/znaky" || requestPath === "/znaky-zaboronni" || requestPath === "/huzhovyi-transport" ||
+    /^\/kategorii\/[a-z]$/.test(requestPath) || /^\/temy\/[a-z0-9-]+$/.test(requestPath);
+  if (knownRoute) {
+    response.writeHead(301, { Location: `${requestPath}/` });
+    response.end();
+    return true;
+  }
+
+  const topicPathMatch = requestPath.match(/^\/temy\/([a-z0-9-]+)\/$/);
+  const categoryPathMatch = requestPath.match(/^\/kategorii\/([a-z])\/$/);
+  const knownSeoPath = SEO_STATIC_PATHS.includes(requestPath) || Boolean(topicPathMatch) || Boolean(categoryPathMatch);
+  if (!knownSeoPath) return false;
+
+  try {
+    let title;
+    let description;
+    let content;
+    const topicEntries = seoTopicEntries();
+    if (topicPathMatch) {
+      const entry = topicEntries.find((topic) => topic.id === topicPathMatch[1]);
+      if (!entry) {
+        response.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
+        response.end("Not found");
+        return true;
+      }
+      const label = seoTopicLabel(entry);
+      title = `Тести ПДР: ${label.toLocaleLowerCase("uk-UA")} онлайн`;
+      description = `Пройди онлайн-тести ПДР за темою «${label}»: ${entry.count} питань для підготовки до теоретичного іспиту водія. Безкоштовно, без реєстрації та реклами.`;
+      content = `<p class="seo-lead">Тренуйся за темою «${escapeHtml(label)}» у зручному темпі. У розділі доступно ${entry.count} питань; правильні відповіді та помилки допоможуть повторити матеріал перед теоретичним іспитом.</p><p>Тренажер охоплює офіційні розділи правил дорожнього руху й тематичні добірки. Прогрес тестів зберігається локально у браузері, тож створювати обліковий запис не потрібно.</p><p><a href="/temy/">Переглянути всі теми ПДР</a> · <a href="/bilety/">Перейти до тестів за білетами</a></p>`;
+    } else if (categoryPathMatch) {
+      const categoryKey = categoryPathMatch[1];
+      const category = SEO_CATEGORIES[categoryKey];
+      if (!category) {
+        response.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
+        response.end("Not found");
+        return true;
+      }
+      const categoryEntries = topicEntries.filter((entry) => RANDOM_TEST_CATEGORIES[categoryKey].topicIds.includes(entry.id));
+      const count = categoryEntries.reduce((total, entry) => total + entry.count, 0);
+      title = `Тести ПДР категорії ${category.label} онлайн`;
+      description = `Безкоштовні тести ПДР для категорії ${category.label}: питання про ${category.name}, додаткові теми та підготовка до теоретичного іспиту. Без реєстрації й реклами.`;
+      content = `<p class="seo-lead">${escapeHtml(category.description)} На сайті зібрано ${count} додаткових тематичних питань для цієї категорії.</p><h2>Що повторити</h2><p>Додаткові питання розподілені за темами: загальні вимоги, будова й терміни, юридична відповідальність та безпека. Також можна пройти білети або випадковий тест із загальних і категорійних питань.</p><div class="seo-card-grid">${categoryEntries.map(seoTopicLink).join("")}</div><p><a href="/kategorii/">Інші категорії посвідчень</a> · <a href="/bilety/">Білети ПДР</a></p>`;
+    } else if (requestPath === "/pdr-test/") {
+      title = "Безкоштовні тести ПДР України онлайн";
+      description = "Онлайн-тести ПДР для підготовки до теоретичного іспиту водія: за темами, білетами та категоріями. Безкоштовно, без реєстрації та реклами.";
+      content = `<p class="seo-lead">Roadwise — онлайн-тренажер для підготовки до теоретичного іспиту з правил дорожнього руху України. Вибирай тренування за темами, проходь білети або перевіряй себе випадковим тестом.</p><h2>Підготовка без зайвих кроків</h2><ul><li>Безкоштовний доступ до тренувань.</li><li>Не потрібно реєструватися чи створювати профіль.</li><li>На сайті немає реклами.</li><li>Доступні питання за темами, білетами та категоріями посвідчення.</li></ul><h2>Обери формат</h2><div class="seo-card-grid"><a class="seo-card" href="/temy/"><span>Тести ПДР за темами</span><small>Вивчай правила розділ за розділом</small></a><a class="seo-card" href="/bilety/"><span>Тести за білетами</span><small>Перевір знання у форматі іспиту</small></a><a class="seo-card" href="/kategorii/"><span>Категорії A, B, C, D, E, T</span><small>Питання для потрібного посвідчення</small></a></div>`;
+    } else if (requestPath === "/temy/") {
+      title = "Усі теми ПДР України — тести онлайн";
+      description = `Каталог із ${topicEntries.length} доступних тем ПДР: правила дорожнього руху, перехрестя, дорожні знаки, безпека й питання категорій. Безкоштовне тренування онлайн.`;
+      content = `<p class="seo-lead">Обирай тему та проходь питання окремо, щоб послідовно повторювати правила дорожнього руху України. У каталозі ${topicEntries.length} доступних тем; у кожній показана кількість питань.</p><div class="seo-card-grid">${topicEntries.map(seoTopicLink).join("")}</div>`;
+    } else if (requestPath === "/bilety/") {
+      title = "Тести ПДР за білетами онлайн";
+      description = "Проходь онлайн-білети ПДР України для підготовки до теоретичного іспиту. Обери категорію посвідчення та тренуйся безкоштовно, без реєстрації й реклами.";
+      content = `<p class="seo-lead">Тренуйся у форматі білетів ПДР: обирай категорію посвідчення та проходь білети у власному темпі. Питання охоплюють загальні правила й додаткові теми відповідної категорії.</p><h2>Доступні категорії</h2><div class="seo-card-grid">${seoCategoryLinks()}</div><p>Для швидкого повторення можна вибрати не білет, а окрему тему з <a href="/temy/">каталогу тем ПДР</a>.</p>`;
+    } else if (requestPath === "/kategorii/") {
+      title = "Тести ПДР за категоріями водійських посвідчень";
+      description = "Підготовка до теоретичного іспиту ПДР для категорій A, B, C, D, BE та T. Обери потрібну категорію та тренуйся безкоштовно.";
+      content = `<p class="seo-lead">Для різних категорій посвідчення є додаткові тематичні питання. Вибери потрібну категорію, щоб побачити її теми й перейти до підготовки.</p><div class="seo-card-grid">${seoCategoryLinks()}</div><p>Базові правила дорожнього руху спільні для всіх водіїв. Повторюй їх у <a href="/temy/">тестах за темами</a> або проходь <a href="/bilety/">білети ПДР</a>.</p>`;
+    } else if (requestPath === "/znaky/") {
+      const signEntries = topicEntries.filter((entry) => /^35-|^36-/.test(entry.id));
+      title = "Дорожні знаки України — тести ПДР онлайн";
+      description = "Тести з дорожніх знаків України: попереджувальні, пріоритету, заборонні, наказові, інформаційні знаки, таблички та дорожня розмітка.";
+      content = `<p class="seo-lead">Повторюй дорожні знаки й розмітку за окремими темами: від попереджувальних знаків до правил пріоритету та інформаційних позначень.</p><div class="seo-card-grid">${signEntries.map(seoTopicLink).join("")}</div><p>Окремо доступні <a href="/znaky-zaboronni/">тести на заборонні дорожні знаки</a>.</p>`;
+    } else if (requestPath === "/znaky-zaboronni/") {
+      const entry = topicEntries.find((topic) => topic.id === "35-3-zaboronni-znaky");
+      if (!entry) throw new Error("Тема заборонних знаків відсутня в доступному каталозі");
+      title = "Заборонні дорожні знаки — тести ПДР онлайн";
+      description = `Тренувальні тести з теми «Заборонні знаки» ПДР України: ${entry.count} питань для підготовки до іспиту водія.`;
+      content = `<p class="seo-lead">Перевір знання заборонних дорожніх знаків України та повтори правила їх дії. У тематичному тренуванні доступно ${entry.count} питань.</p><p>Для повної підготовки переглянь також <a href="/znaky/">тести з усіх дорожніх знаків і розмітки</a> або <a href="/temy/">повний каталог тем ПДР</a>.</p>${seoTopicLink(entry)}`;
+    } else {
+      const entry = topicEntries.find((topic) => topic.id === "07-vymohy-do-osib-yaki-keruyut-huzhovym-transportom-i-pohonychiv-tvaryn");
+      if (!entry) throw new Error("Тема гужового транспорту відсутня в доступному каталозі");
+      title = "Гужовий транспорт і гужовий віз у ПДР — тести онлайн";
+      description = `Вимоги ПДР до осіб, які керують гужовим транспортом (гужовим возом), і погоничів тварин. Тренувальні питання онлайн: ${entry.count} питань.`;
+      content = `<p class="seo-lead">Підготуйся до питань ПДР про гужовий транспорт (гужовий віз) і погоничів тварин. У цій темі розглядаються відповідні вимоги правил дорожнього руху; для тренування доступно ${entry.count} питань.</p><p>Гужовий транспорт є окремою темою серед вимог до учасників дорожнього руху. Також можна повторити <a href="/temy/">інші теми ПДР</a> та пройти <a href="/bilety/">тести за білетами</a>.</p>${seoTopicLink(entry)}`;
+    }
+
+    response.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "public, max-age=3600" });
+    response.end(seoPageHtml(requestPath, title, description, content));
+  } catch (error) {
+    reportCriticalError(error, "seo-page");
+    response.writeHead(500, { "Content-Type": "text/plain; charset=utf-8" });
+    response.end("Не вдалося сформувати SEO-сторінку");
+  }
+  return true;
+}
+
 function serveStatic(request, response) {
   let requestedPath;
   try {
@@ -1048,6 +1255,7 @@ const server = http.createServer((request, response) => {
     sendJson(response, 400, { error: "Некоректний запит" });
     return;
   }
+  if (handleSeoRequest(request, response, requestPath)) return;
   if (request.method === "OPTIONS" && (requestPath === "/api/report-question" || requestPath === "/api/feedback" || requestPath === "/api/analytics/event" || requestPath === "/api/visitor-thanks" || requestPath === "/api/targeted-feedback" || requestPath === "/api/targeted-feedback-dismiss")) {
     response.writeHead(204, response.corsHeaders);
     response.end();
