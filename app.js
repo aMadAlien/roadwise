@@ -529,7 +529,17 @@ function confirmRating() {
   window.setTimeout(closeRatingPrompt, 700);
 }
 
+function closeMobileSidebar() {
+  if (!window.matchMedia("(max-width: 800px)").matches) return;
+  const appShell = $(".app-shell");
+  if (!appShell.classList.contains("sidebar-expanded")) return;
+  appShell.classList.remove("sidebar-expanded");
+  $("#sidebar-toggle").setAttribute("aria-expanded", "false");
+  $("#sidebar-toggle").setAttribute("aria-label", "Розгорнути навігацію");
+}
+
 function showView(viewName) {
+  closeMobileSidebar();
   document.querySelectorAll(".view").forEach((view) => view.classList.toggle("is-visible", view.id === `${viewName}-view`));
   document.querySelectorAll("[data-view]").forEach((link) => link.classList.toggle("is-active", link.dataset.view === viewName));
   if (viewName !== "test") stopExamTimer();
