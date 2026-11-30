@@ -33,7 +33,7 @@ export function useTestActions({
 }: Options) {
   const [loadingTopic, setLoadingTopic] = useState(false);
   const { errors, savedQuestions, loadMistakeQuestions, loadErrorQuestions, clearErrorQuestions } = review;
-  const { loadTickets } = tickets;
+  const { prepareTickets, loadTicket } = tickets;
   const { prepareTopicTest } = topicTests;
   const {
     history, interruptedTest, pendingTopic, setPendingTopic, pendingMode, setPendingMode,
@@ -183,16 +183,8 @@ export function useTestActions({
   }
 
   async function selectTicketCategory(category: TicketCategory) {
-    setLoadingTopic(true);
     clearError();
-    try {
-      await loadTickets(availableTopics, category);
-    } catch (error) {
-      reportClientError(error instanceof Error ? error : String(error));
-      showError(error instanceof Error ? error.message : "Не вдалося сформувати білети.", () => void selectTicketCategory(category));
-    } finally {
-      setLoadingTopic(false);
-    }
+    prepareTickets(availableTopics, category);
   }
 
   async function openErrors() {
@@ -228,8 +220,7 @@ export function useTestActions({
     setLoadingTopic(true);
     clearError();
     try {
-      const loadedTickets = await loadTickets(availableTopics, category);
-      const ticketQuestions = loadedTickets[ticketNumber - 1];
+      const ticketQuestions = await loadTicket(category, ticketNumber);
       if (!ticketQuestions?.length) throw new Error("Цей білет не знайдено.");
       beginTest("ticket", ticketQuestions, {
         ticket: ticketNumber,

@@ -1,54 +1,44 @@
 import { useState } from "react";
 import { INSTRUCTOR_MODE_CONFIG } from "../../../available-topics.js";
-import { loadQuestionsForTopics } from "../services/questions";
-import { generateTickets, getTicketTopics } from "../services/tickets";
+import { getTicketTopics } from "../services/tickets";
 import { TICKET_PROGRESS_KEY, readStorage, writeStorage } from "../storage";
 import type { Question, RandomCategory, TicketCategory, TicketProgress, TopicEntry } from "../types";
 
 export function useTickets() {
   const [tickets, setTickets] = useState<Question[][] | null>(null);
   const [category, setCategory] = useState<TicketCategory | null>(null);
-  const [ticketSets, setTicketSets] = useState<Partial<Record<TicketCategory, Question[][]>>>({});
-  const [questionCache, setQuestionCache] = useState<Record<string, Question[]>>({});
   const [ticketProgress, setTicketProgress] = useState<Record<string, TicketProgress>>(() =>
     readStorage(TICKET_PROGRESS_KEY, {}),
   );
+  const [ticketPreview, setTicketPreview] = useState<{ count: number; totalQuestions: number } | null>(null);
 
-  async function loadTickets(topics: TopicEntry[], selectedCategory: TicketCategory): Promise<Question[][]> {
+  function prepareTickets(topics: TopicEntry[], selectedCategory: TicketCategory) {
     setCategory(selectedCategory);
-    const cachedTickets = ticketSets[selectedCategory];
-    if (cachedTickets) {
-      setTickets(cachedTickets);
-      return cachedTickets;
-    }
     setTickets(null);
     const selectedTopics = selectedCategory === "instructor" ? topics : getTicketTopics(topics, selectedCategory);
-    const missingTopics = selectedTopics.filter((topic) => !Object.hasOwn(questionCache, topic.file));
-    const loadedGroups = await loadQuestionsForTopics(missingTopics);
-    const nextQuestionCache = { ...questionCache };
-    missingTopics.forEach((topic, index) => {
-      nextQuestionCache[topic.file] = loadedGroups[index];
+    const totalQuestions = selectedTopics.reduce((total, topic) => total + topic.count, 0);
+    const ticketSize = selectedCategory === "instructor" ? INSTRUCTOR_MODE_CONFIG.ticketSize : 20;
+    setTicketPreview({
+      count: ticketSize ? Math.ceil(totalQuestions / ticketSize) : 0,
+      totalQuestions,
     });
-    setQuestionCache(nextQuestionCache);
-    const groups = selectedTopics.map((topic) => {
-      const questions = nextQuestionCache[topic.file];
-      if (!questions) throw new Error(`Не вдалося завантажити питання теми «${topic.topic}».`);
-      return questions;
-    });
-    const isInstructorSet = selectedCategory === "instructor";
-    const generatedTickets = generateTickets(
-      groups,
-      isInstructorSet ? INSTRUCTOR_MODE_CONFIG.ticketSize : 20,
-      isInstructorSet,
+  }
+
+  async function loadTicket(selectedCategory: TicketCategory, ticketNumber: number): Promise<Question[]> {
+    const response = await fetch(
+      `/api/questions/ticket?category=${encodeURIComponent(selectedCategory)}&number=${ticketNumber}`,
+      { cache: "no-store" },
     );
-    setTicketSets((current) => ({ ...current, [selectedCategory]: generatedTickets }));
-    setTickets(generatedTickets);
-    return generatedTickets;
+    if (!response.ok) throw new Error(`Не вдалося завантажити білет (${response.status}).`);
+    const data = await response.json() as { questions?: Question[] };
+    if (!Array.isArray(data.questions)) throw new Error("Некоректний формат питань білета.");
+    return data.questions;
   }
 
   function clearCategory() {
     setCategory(null);
     setTickets(null);
+    setTicketPreview(null);
   }
 
   function recordTicketProgress(selectedCategory: TicketCategory, ticketNumber: number, progress: TicketProgress) {
@@ -57,5 +47,5 @@ export function useTickets() {
     writeStorage(TICKET_PROGRESS_KEY, nextProgress);
   }
 
-  return { tickets, category, ticketProgress, loadTickets, clearCategory, recordTicketProgress };
+  return { tickets, ticketPreview, category, ticketProgress, prepareTickets, loadTicket, clearCategory, recordTicketProgress };
 }

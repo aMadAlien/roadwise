@@ -3,6 +3,7 @@ import type { Question, RandomCategory, TicketCategory, TicketProgress } from ".
 
 interface Props {
   tickets: Question[][] | null;
+  ticketPreview: { count: number; totalQuestions: number } | null;
   category: TicketCategory | null;
   instructorMode: boolean;
   ticketProgress: Record<string, TicketProgress>;
@@ -14,7 +15,7 @@ interface Props {
 }
 
 export function TicketsPage({
-  tickets, category, instructorMode, ticketProgress, loading, onSelectCategory, onChangeCategory, onSelect,
+  tickets, ticketPreview, category, instructorMode, ticketProgress, loading, onSelectCategory, onChangeCategory, onSelect,
 }: Props) {
   return (
     <section className="client-section client-topics-page">
@@ -27,31 +28,44 @@ export function TicketsPage({
             <button className="client-back-link" type="button" onClick={onChangeCategory}>← Обрати іншу категорію</button>
           )}
           <h2>{category === "instructor" ? "Усі теми · режим інструктора" : `Категорія ${RANDOM_TEST_CATEGORIES[category].label}`}</h2>
-          {tickets ? (
+          {ticketPreview ? (
             <>
               <div className="client-ticket-summary btn-standart">
-                <div>
-                  <span className="client-ticket-summary-number">
-                    {tickets.length}
-                  </span>
-                  <span>
-                    білетів
-                  </span>
+                <div className="client-ticket-item">
+                  <div className="client-ticket-summary-icon">
+                    <img src="https://img.icons8.com/?size=100&id=f3o1AGoVZ2Un&format=png&color=000000" alt="" />
+                  </div>
+                  <div>
+                    <span className="client-ticket-summary-number">
+                      {ticketPreview.count}
+                    </span>
+                    <span>
+                      білетів
+                    </span>
+                  </div>
                 </div>
-                <div>
-                  <span className="client-ticket-summary-number">
-                    {tickets.reduce((total, ticket) => total + ticket.length, 0).toLocaleString("uk-UA")}
-                  </span>
-                  <span>
-                    всього питань
-                  </span>
+
+                <span className="client-ticket-summary-divider" />
+
+                <div className="client-ticket-item">
+                  <div className="client-ticket-summary-icon">
+                    <img src="https://img.icons8.com/?size=100&id=AefXIkx4A693&format=png&color=000000" alt="" />
+                  </div>
+                  <div>
+                    <span className="client-ticket-summary-number">
+                      {ticketPreview.totalQuestions.toLocaleString("uk-UA")}
+                    </span>
+                    <span>
+                      всього питань
+                    </span>
+                  </div>
                 </div>
               </div>
 
 
 
               <div className="client-ticket-grid">
-                {tickets.map((ticket, index) => {
+                {Array.from({ length: ticketPreview.count }, (_, index) => {
                   const number = index + 1;
                   const progress = ticketProgress[`${category}:${number}`];
                   return (
@@ -65,7 +79,7 @@ export function TicketsPage({
                       <span className="client-ticket-number">{String(number).padStart(2, "0")}</span>
                       <div className="client-ticket-content">
                         <span className="client-ticket-title">Білет {number}</span>
-                        <span className="client-ticket-count">{ticket.length} питань</span>
+                        <span className="client-ticket-count">{category === "instructor" ? "60 питань" : "до 20 питань"} · завантажити</span>
                       </div>
                       <span className="client-ticket-arrow btn-standart" aria-hidden="true">
                         <svg xmlns="http://www.w3.org/2000/svg" width="22px" height="22px" viewBox="0 0 24 24"><path fill="#000000" d="m3.55 12l7.35 7.35q.375.375.363.875t-.388.875q-.375.375-.875.375t-.875-.375l-7.7-7.675q-.3-.3-.45-.675T.825 12q0-.375.15-.75t.45-.675l7.7-7.7q.375-.375.888-.363t.887.388q.375.375.375.875t-.375.875L3.55 12Z" /></svg>

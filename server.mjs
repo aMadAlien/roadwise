@@ -378,6 +378,76 @@ function getRandomQuestions(count, category = null) {
   return shuffleArray(pool).slice(0, count);
 }
 
+function generateTicketSet(groups, ticketSize = 20, fillPartialTickets = false) {
+  const allQuestions = groups.flat();
+  const questionsByTopic = new Map();
+  allQuestions.forEach((question) => {
+    const topicQuestions = questionsByTopic.get(question.topic) || [];
+    topicQuestions.push(question);
+    questionsByTopic.set(question.topic, topicQuestions);
+  });
+  const ticketCount = Math.ceil(allQuestions.length / ticketSize);
+  if (!ticketCount) return [];
+  const tickets = Array.from({ length: ticketCount }, () => []);
+  let ticketIndex = 0;
+  questionsByTopic.forEach((topicQuestions) => {
+    topicQuestions.forEach((question) => {
+      tickets[ticketIndex].push(question);
+      ticketIndex = (ticketIndex + 1) % ticketCount;
+    });
+  });
+  if (fillPartialTickets && allQuestions.length >= ticketSize) {
+    tickets.forEach((ticket, index) => {
+      const includedIds = new Set(ticket.map((question) => question.id));
+      const startIndex = (index * ticketSize) % allQuestions.length;
+      for (let offset = 0; ticket.length < ticketSize && offset < allQuestions.length; offset += 1) {
+        const question = allQuestions[(startIndex + offset) % allQuestions.length];
+        if (!includedIds.has(question.id)) {
+          ticket.push(question);
+          includedIds.add(question.id);
+        }
+      }
+    });
+  }
+  return tickets;
+}
+
+function handleTicketQuestions(request, response) {
+  try {
+    const url = new URL(request.url, "http://localhost");
+    const category = url.searchParams.get("category");
+    const requestedNumber = Number(url.searchParams.get("number"));
+    if (category !== "instructor" && (!category || !Object.hasOwn(RANDOM_TEST_CATEGORIES, category))) {
+      sendJson(response, 400, { error: "Некоректна категорія" });
+      return;
+    }
+    if (!Number.isInteger(requestedNumber) || requestedNumber < 1) {
+      sendJson(response, 400, { error: "Некоректний номер білета" });
+      return;
+    }
+
+    const index = loadTopicIndex();
+    const selectedTopicIds = category === "instructor" ? null : new Set(RANDOM_TEST_CATEGORIES[category].topicIds);
+    const categoryTopicIds = new Set(Object.values(RANDOM_TEST_CATEGORIES).flatMap(({ topicIds }) => topicIds));
+    const entries = index.filter((entry) => {
+      const topicId = entry.file.replace(/\.json$/, "");
+      if (AVAILABLE_RANDOM_TOPICS.length && !AVAILABLE_RANDOM_TOPICS.includes(topicId)) return false;
+      return category === "instructor" || !categoryTopicIds.has(topicId) || selectedTopicIds.has(topicId);
+    });
+    const ticketSize = category === "instructor" ? INSTRUCTOR_MODE_CONFIG.ticketSize : 20;
+    const tickets = generateTicketSet(entries.map((entry) => loadTopicFile(entry.file)), ticketSize, category === "instructor");
+    const questions = tickets[requestedNumber - 1];
+    if (!questions?.length) {
+      sendJson(response, 404, { error: "Білет не знайдено" });
+      return;
+    }
+    sendJson(response, 200, { questions });
+  } catch (error) {
+    reportCriticalError(error, "questions-ticket");
+    sendJson(response, 500, { error: "Не вдалося отримати білет" });
+  }
+}
+
 function handleRandomQuestions(request, response) {
   try {
     const url = new URL(request.url, "http://localhost");
@@ -985,6 +1055,10 @@ const server = http.createServer((request, response) => {
   }
   if (request.method === "GET" && requestPath === "/api/questions/random") {
     handleRandomQuestions(request, response);
+    return;
+  }
+  if (request.method === "GET" && requestPath === "/api/questions/ticket") {
+    handleTicketQuestions(request, response);
     return;
   }
   if (request.method === "GET" && requestPath === "/api/targeted-feedback-prompt") {

@@ -161,18 +161,14 @@ function generateTickets(groups, ticketSize = 20, fillPartialTickets = false) {
   return tickets;
 }
 
-async function loadTickets(category) {
-  if (state.ticketCache.has(category)) return state.ticketCache.get(category);
-  const selectedTopics = category === "instructor" ? availableTopicCatalog() : getTicketTopics(category);
-  const groups = await Promise.all(selectedTopics.map((topic) => loadTopicQuestions(topic)));
-  const isInstructorSet = category === "instructor";
-  const tickets = generateTickets(
-    groups,
-    isInstructorSet ? INSTRUCTOR_MODE_CONFIG.ticketSize : 20,
-    isInstructorSet,
+async function loadTicket(category, ticketNumber) {
+  const response = await fetch(
+    `api/questions/ticket?category=${encodeURIComponent(category)}&number=${encodeURIComponent(ticketNumber)}&v=${dataRequestVersion}`,
+    { cache: "no-store" },
   );
-  state.ticketCache.set(category, tickets);
-  return tickets;
+  if (!response.ok) throw new Error(`Не вдалося завантажити білет: ${response.status}`);
+  const data = await response.json();
+  return Array.isArray(data.questions) ? data.questions : [];
 }
 
 async function renderTickets(category = state.ticketCategory) {
@@ -713,8 +709,7 @@ async function startTest(mode = "random", topic = null, options = {}) {
     testSize = state.currentTest.length;
   } else if (mode === "ticket") {
     try {
-      const tickets = await loadTickets(options.category);
-      state.currentTest = tickets[options.ticket - 1] || [];
+      state.currentTest = await loadTicket(options.category, options.ticket);
     } catch (error) {
       reportClientError(error);
       showAppError("Не вдалося завантажити білет. Перевір з'єднання та спробуй ще раз.", () => startTest(mode, topic, { ...options, skipPrompt: true }));

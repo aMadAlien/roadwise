@@ -1,6 +1,6 @@
 import type { Dispatch, SetStateAction } from "react";
 import type { useStatistics } from "../hooks/useStatistics";
-import type { HistoryEntry, Question, SavedTopicTest, TopicEntry, View } from "../types";
+import type { HistoryEntry, Question, SavedTopicTest, View } from "../types";
 import { ResumeTestNotice } from "./Notices";
 
 interface Props extends Pick<ReturnType<typeof useStatistics>, "homeAverages" | "streakDays" | "topicProgressStats"> {
@@ -9,21 +9,17 @@ interface Props extends Pick<ReturnType<typeof useStatistics>, "homeAverages" | 
   resumeInterruptedTest: () => void;
   history: HistoryEntry[];
   average: number | null;
-  loading: boolean;
-  totalQuestions: number;
-  availableTopics: TopicEntry[];
   requestMode: (mode: "random" | "mistakes") => void;
   instructorMode: boolean;
   errors: string[];
   savedQuestions: Question[];
   openTickets: () => Promise<void>;
-  requestTopic: (topic: TopicEntry) => void;
 }
 
 export function HomePage({
-  setView, interruptedTest, resumeInterruptedTest, history, average, homeAverages, loading,
-  totalQuestions, availableTopics, streakDays, topicProgressStats, requestMode, errors,
-  savedQuestions, openTickets, requestTopic, instructorMode,
+  setView, interruptedTest, resumeInterruptedTest, history, average, homeAverages,
+  streakDays, topicProgressStats, requestMode, errors,
+  savedQuestions, openTickets, instructorMode,
 }: Props) {
   return (
     <>
@@ -61,11 +57,6 @@ export function HomePage({
             <span><strong>{homeAverages.week}</strong><small>7 днів</small></span>
             <span><strong>{homeAverages.today}</strong><small>сьогодні</small></span>
           </div>
-        </article>
-        <article>
-          <span>Питань у базі</span>
-          <strong>{loading ? "…" : totalQuestions.toLocaleString("uk-UA")}</strong>
-          <small>{availableTopics.length} доступних тем</small>
         </article>
         <article>
           <span>Активна серія</span>
@@ -119,27 +110,6 @@ export function HomePage({
             <span>{savedQuestions.length ? `${savedQuestions.length} питань у списку` : "Збирай питання для повторення"}</span>
             <span className="client-mode-arrow" aria-hidden="true">↗</span>
           </button>
-        </div>
-      </section>
-
-      <section className="client-section client-topic-preview">
-        <div className="client-section-heading">
-          <div>
-            <p className="client-eyebrow">Структура бази</p>
-            <h2>Теми</h2>
-          </div>
-          <button className="client-text-button" type="button" onClick={() => setView("topics")}>
-            Усі теми <span aria-hidden="true">→</span>
-          </button>
-        </div>
-        <div className="client-topic-list">
-          {availableTopics.slice(0, 5).map((topic) => (
-            <button className="client-topic-row" type="button" key={topic.file} onClick={() => requestTopic(topic)}>
-              <span className="client-topic-dot" />
-              <span>{topic.topic}</span>
-              <small>{topic.count} питань</small>
-            </button>
-          ))}
         </div>
       </section>
     </>

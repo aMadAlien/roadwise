@@ -15,7 +15,7 @@ import { ErrorNotice, VisitorThanksNotice } from "./components/Notices";
 
 function App() {
   const {
-    view, setView, quiz, review, topicTests, tickets, ticketCategory, ticketProgress, loading, loadingTopic, errorMessage, errorRetry,
+    view, setView, quiz, review, topicTests, tickets, ticketPreview, ticketCategory, ticketProgress, loading, loadingTopic, errorMessage, errorRetry,
     clearError, visitorThanksVisible, reportVisitorThanksReaction, search, setSearch, visibleTopics, availableTopics,
     totalQuestions, average, homeAverages, streakDays, topicProgressStats, resultStats, weeklyStats, weeklyMaximum, instructorMode, changeInstructorMode,
     requestMode, requestTopic, resetTopic, requestTicket, requestSavedTest, openTickets, selectTicketCategory, clearTicketCategory,
@@ -40,9 +40,9 @@ function App() {
 
         {view === "home" && (
           <HomePage {...{
-            setView, interruptedTest, resumeInterruptedTest, history, average, homeAverages, loading,
-            totalQuestions, availableTopics, streakDays, topicProgressStats, requestMode, errors,
-            savedQuestions, openTickets, requestTopic, instructorMode,
+            setView, interruptedTest, resumeInterruptedTest, history, average, homeAverages,
+            streakDays, topicProgressStats, requestMode, errors,
+            savedQuestions, openTickets, instructorMode,
           }} />
         )}
 
@@ -51,6 +51,7 @@ function App() {
         {view === "tickets" && (
           <TicketsPage
             tickets={tickets}
+            ticketPreview={ticketPreview}
             category={ticketCategory}
             instructorMode={instructorMode}
             ticketProgress={ticketProgress}
