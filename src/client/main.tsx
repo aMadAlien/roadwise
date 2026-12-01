@@ -2,7 +2,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App";
 import { AppStateProvider } from "./AppState";
-import "./app.css";
+import "./tailwind.css";
 
 const rootElement = document.getElementById("root");
 
