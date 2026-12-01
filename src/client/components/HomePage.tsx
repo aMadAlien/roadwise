@@ -2,6 +2,7 @@ import type { Dispatch, SetStateAction } from "react";
 import type { useStatistics } from "../hooks/useStatistics";
 import type { HistoryEntry, Question, SavedTopicTest, View } from "../types";
 import { ResumeTestNotice } from "./Notices";
+import Button from "../elements/Button";
 
 interface Props extends Pick<ReturnType<typeof useStatistics>, "homeAverages" | "streakDays" | "topicProgressStats"> {
   setView: Dispatch<SetStateAction<View>>;
@@ -43,15 +44,45 @@ export function HomePage({
             Обрати тему <span aria-hidden="true">→</span>
           </button>
         </div>
-        {/* <div className="client-hero-image">
-          <img src="/images/hero-road.jpg" alt="" />
-        </div> */}
       </section>
 
-      <section className="client-hero__stats-block">
-        <div className="client-hero__stats">
+      <section className="client-hero__start-block">
+        <img src="./images/design/notebook.png" alt="" />
+        {/* <div className="client-hero__start"></div> */}
+        <div className="">
+          <p className="rotate-[-3deg] -ml-1 my-3 text-2xl font-bold leading-[120%]">Обирай режим і починай тест!</p>
+          <Button className="rotate-[-2deg] text-lg text-nowrap flex items-center gap-2" type="button" onClick={() => setView("topics")}>
+            Розпочати тест <svg xmlns="http://www.w3.org/2000/svg" width="0.5em" height="1em" viewBox="0 0 12 24"><title>arrow-filled</title><path fill="currentColor" fillRule="evenodd" d="M10.157 12.711L4.5 18.368l-1.414-1.414l4.95-4.95l-4.95-4.95L4.5 5.64l5.657 5.657a1 1 0 0 1 0 1.414" /></svg>
+          </Button>
         </div>
-        
+      </section>
+
+
+      <section className="client-hero__stats-block">
+        <div className="client-hero__stats absolute"></div>
+
+        <div className="flex gap-2 items-center ml-2">
+          <svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" role="img" width="20" height="20" viewBox="0 0 24 24" style={{ opacity: 1, transform: 'rotate(0deg)', color: 'rgb(42, 141, 67)' }}><path fill="currentColor" d="M21 21H3v-2h18zM8 10H4v7h4zm6-7h-4v14h4zm6 3h-4v11h4z"></path></svg>
+          <p className="text-sm font-semibold text-gray-300">Наша статистика</p>
+        </div>
+
+        <div className="flex gap-2 items-center w-[80%] ml-6">
+
+          <div className="">
+            <div className="text-4xl leading-[100%] text-white font-bold">208</div>
+            <p className="text-sm font-light text-gray-200">користувачів вже склали тести</p>
+          </div>
+
+          <div className="h-[70px] w-[3px] bg-gray-700" />
+
+          <div className="">
+            <div className="text-4xl leading-[100%] text-white font-bold">73</div>
+            <p className="text-sm font-light text-gray-200">успішно складено іспитів</p>
+          </div>
+
+        </div>
+
+
         <img width={120} src="https://cdn3d.iconscout.com/3d/premium/thumb/trophy-3d-icon-png-download-10410936.png" alt="" />
       </section>
 

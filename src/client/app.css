@@ -1,5 +1,3 @@
-@import url("https://fonts.googleapis.com/css2?family=Roboto:ital,wght@0,100..900;1,100..900&display=swap");
-
 :root {
   font-family: "Roboto", sans-serif;
   color: #17231f;
@@ -388,24 +386,65 @@ button {
   transform: rotate(45deg);
 }
 
+.client-hero__start-block::before {
+  content: "";
+  position: absolute;
+  background: #e0e5f6;
+  border-radius: 30px;
+  z-index: -1;
+  inset: 0 -5%;
+  height: 110%;
+  width: 105%;
+
+  /* Перспектива */
+  transform: perspective(800px) rotateY(-15deg) skewX(-8deg);
+
+  /* Бордер */
+  border: 1px solid rgba(207, 207, 207, 0.8);
+
+  /* 3D тіні */
+  box-shadow:
+    0 4px 12px rgba(255, 255, 255, 0.3) inset,
+    /* 0 -3px 8px rgba(30, 70, 40, 0.08) inset, */ 0 -3px 18px rgba(36, 121, 155, 0.536) inset,
+    0 8px 15px rgba(30, 70, 40, 0.12),
+    0 20px 35px rgba(30, 70, 40, 0.1);
+
+  z-index: -1;
+}
+
+.client-hero__start-block img {
+  width: 130%;
+  transform: translateX(-15%);
+}
+
+.client-hero__start-block {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 2fr;
+  gap: 20px;
+  align-items: center;
+  margin-top: 50px;
+}
+
 .client-hero__stats-block {
   position: relative;
+  margin-top: 40px;
 }
 
-.client-hero__stats-block img {
-  position: absolute;
-  top: 10%;
-  right: -5%;
-  transform: scaleX(-1);
-}
-
+.client-hero__start,
 .client-hero__stats {
   position: relative;
   padding: 16px;
   font-weight: 700;
   width: 100%;
   height: 150px;
-  margin-top: 50px;
+}
+
+.client-hero__stats-block img {
+  position: absolute;
+  top: -5%;
+  right: -5%;
+  transform: scaleX(-1);
 }
 
 .client-hero__stats::before {
@@ -414,7 +453,7 @@ button {
   background: #1b2835;
   border-radius: 30px;
   z-index: -1;
-  inset: 0 10px;
+  inset: 0 5px;
 
   /* Перспектива */
   transform: perspective(800px) rotateY(15deg) skewX(8deg);
@@ -1496,7 +1535,7 @@ button.client-mode-card:hover {
   border-radius: 10px;
 }
 
-.client-correct-answer.hidden {
+.client-correct-answer.is-hidden {
   opacity: 0;
   pointer-events: none;
   transform: translateY(6px);
