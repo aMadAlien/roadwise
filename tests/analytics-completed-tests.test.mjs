@@ -1,0 +1,95 @@
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { once } from "node:events";
+import { copyFile, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { createServer } from "node:net";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { test } from "node:test";
+import { fileURLToPath } from "node:url";
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+
+test("completed tests are recorded per visitor, retained and available only through the authenticated API", async () => {
+  const directory = await mkdtemp(path.join(tmpdir(), "roadwise-completed-tests-"));
+  let server;
+  try {
+    await Promise.all(["server.mjs", "available-topics.js", "package.json"].map((file) => copyFile(path.join(root, file), path.join(directory, file))));
+    const firstId = "0123456789abcdef0123456789abcdef";
+    const secondId = "11111111111111111111111111111111";
+    const retainedTime = new Date(Date.now() - 364 * 86_400_000).toISOString();
+    const expiredTime = new Date(Date.now() - 366 * 86_400_000).toISOString();
+    await writeFile(path.join(directory, "analytics.json"), JSON.stringify({
+      visitors: { [firstId]: {
+        firstSeen: "2020-01-01T00:00:00Z", lastSeen: "2020-01-01T00:00:00Z",
+        visits: 1, testStarts: 0, testsCompleted: 0, questionsAnswered: 0,
+        completedTests: [
+          { completedAt: expiredTime, mode: "random", topic: null, category: "a", ticket: null },
+          { completedAt: retainedTime, mode: "random", topic: null, category: "a", ticket: null }
+        ]
+      } }
+    }));
+    const listener = createServer();
+    listener.listen(0, "127.0.0.1");
+    await once(listener, "listening");
+    const port = listener.address().port;
+    await new Promise((resolve, reject) => listener.close((error) => error ? reject(error) : resolve()));
+    const base = `http://127.0.0.1:${port}`;
+    server = spawn(process.execPath, ["server.mjs"], {
+      cwd: directory,
+      env: { ...process.env, PORT: String(port), ANALYTICS_KEY: "test-key", TELEGRAM_BOT_TOKEN: "", TELEGRAM_WEBHOOK_URL: "", TELEGRAM_WEBHOOK_SECRET: "" },
+      stdio: ["ignore", "pipe", "pipe"]
+    });
+    let output = "";
+    server.stdout.on("data", (chunk) => { output += chunk; });
+    server.stderr.on("data", (chunk) => { output += chunk; });
+    let ready = false;
+    for (let attempt = 0; attempt < 50; attempt += 1) {
+      if (server.exitCode !== null) throw new Error(`Server exited: ${output}`);
+      try {
+        const response = await fetch(`${base}/api/analytics`, { headers: { "x-analytics-key": "test-key" } });
+        if (response.ok) { ready = true; break; }
+      } catch {
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      }
+    }
+    assert.ok(ready, `Server failed to start: ${output}`);
+    assert.equal((await fetch(`${base}/analytics.json`)).status, 404);
+    assert.equal((await fetch(`${base}/api/analytics`)).status, 401);
+    const post = (id, payload) => fetch(`${base}/api/analytics/event`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: `roadwise_visitor=${id}` },
+      body: JSON.stringify(payload)
+    });
+    const events = [
+      [firstId, { event: "test_started", mode: "topic", topic: "Правила руху", total: 10 }],
+      [firstId, { event: "test_completed", mode: "topic", topic: "Правила руху", total: 10, correct: 7 }],
+      [firstId, { event: "test_completed", mode: "ticket", category: "b", ticket: 5, total: 20, correct: 18 }],
+      [secondId, { event: "test_completed", mode: "random", category: "instructor", total: 60, correct: 50 }],
+      [secondId, { event: "test_completed", mode: "mistakes", total: 4, correct: 4 }]
+    ];
+    for (const [id, payload] of events) assert.equal((await post(id, payload)).status, 204);
+    assert.equal((await post(firstId, { event: "test_completed", mode: "ticket", category: "invalid", ticket: 1 })).status, 400);
+    const data = await (await fetch(`${base}/api/analytics`, { headers: { "x-analytics-key": "test-key" } })).json();
+    const first = data.visitors.find((visitor) => visitor.id === firstId);
+    const second = data.visitors.find((visitor) => visitor.id === secondId);
+    assert.deepEqual(first.completedTests.map(({ mode, topic, category, ticket }) => ({ mode, topic, category, ticket })), [
+      { mode: "random", topic: null, category: "a", ticket: null },
+      { mode: "topic", topic: "Правила руху", category: null, ticket: null },
+      { mode: "ticket", topic: null, category: "b", ticket: 5 }
+    ]);
+    assert.deepEqual(second.completedTests.map(({ mode, category }) => ({ mode, category })), [
+      { mode: "random", category: "instructor" }, { mode: "mistakes", category: null }
+    ]);
+    assert.ok(first.completedTests.every((item) => Number.isFinite(Date.parse(item.completedAt))));
+    const saved = JSON.parse(await readFile(path.join(directory, "analytics.json"), "utf8"));
+    assert.equal(saved.visitors[firstId].completedTests.length, 3);
+    assert.equal(saved.visitors[secondId].completedTests.length, 2);
+  } finally {
+    if (server && server.exitCode === null) {
+      server.kill();
+      await once(server, "exit");
+    }
+    await rm(directory, { recursive: true, force: true });
+  }
+});

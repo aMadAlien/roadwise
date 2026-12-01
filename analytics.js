@@ -121,6 +121,8 @@ function renderVisitorDetails() {
     return;
   }
   const dates = Object.entries(visitor.activityByDay || {}).sort(([first], [second]) => second.localeCompare(first));
+  const completedTests = [...(visitor.completedTests || [])].sort((first, second) => second.completedAt.localeCompare(first.completedAt));
+  const testModes = { random: "Іспит", topic: "Тема", ticket: "Білет", mistakes: "Помилки", saved: "Збережені питання" };
   panel.classList.remove("hidden");
   panel.innerHTML = `
     <h3>Активність користувача</h3>
@@ -137,6 +139,22 @@ function renderVisitorDetails() {
             <td>${activity.recorded ? "Точні лічильники" : "Лише факт активності"}</td>
           </tr>
         `).join("") || '<tr><td class="empty-row" colspan="5">Немає даних про активні дні.</td></tr>'}</tbody>
+      </table>
+    </div>
+    <h3>Завершені тести</h3>
+    <p>Деталі збираються відтепер і зберігаються 365 днів. Раніше завершені тести тут недоступні.</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Дата і час</th><th>Тип</th><th>Тема</th><th>Білет</th><th>Категорія</th></tr></thead>
+        <tbody>${completedTests.map((test) => `
+          <tr>
+            <td>${escapeHtml(formatDate(test.completedAt, true))}</td>
+            <td>${escapeHtml(testModes[test.mode] || test.mode)}</td>
+            <td>${escapeHtml(test.topic || "—")}</td>
+            <td>${test.ticket === null ? "—" : escapeHtml(test.ticket)}</td>
+            <td>${escapeHtml(test.category === "instructor" ? "Інструктор" : test.category?.toUpperCase() || "—")}</td>
+          </tr>
+        `).join("") || '<tr><td class="empty-row" colspan="5">Деталей завершених тестів поки немає.</td></tr>'}</tbody>
       </table>
     </div>`;
 }

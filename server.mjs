@@ -9,6 +9,7 @@ const root = path.dirname(fileURLToPath(import.meta.url));
 const port = Number(process.env.PORT || 3000);
 const maxBodySize = 20_000;
 const analyticsPath = path.join(root, "analytics.json");
+const completedTestRetentionMs = 365 * 24 * 60 * 60 * 1000;
 const questionsDir = path.join(root, "questions.by-topic");
 let questionsByIdCache = null;
 const analyticsKey = process.env.ANALYTICS_KEY;
@@ -77,12 +78,37 @@ function loadAnalytics() {
 }
 
 function saveAnalytics() {
+  pruneCompletedTests();
   analyticsWrite = analyticsWrite.catch(() => {}).then(() => fs.promises.writeFile(analyticsPath, JSON.stringify(analytics, null, 2))).catch((error) => {
     console.error(`Analytics write error (${analyticsPath}):`, error.message);
     throw error;
   });
   return analyticsWrite;
 }
+
+function pruneCompletedTests() {
+  const cutoff = Date.now() - completedTestRetentionMs;
+  let changed = false;
+  for (const visitor of Object.values(analytics.visitors)) {
+    if (!Array.isArray(visitor.completedTests)) continue;
+    const retained = visitor.completedTests.filter((test) => {
+      const timestamp = Date.parse(test.completedAt);
+      return Number.isFinite(timestamp) && timestamp >= cutoff;
+    });
+    if (retained.length !== visitor.completedTests.length) {
+      visitor.completedTests = retained;
+      changed = true;
+    }
+  }
+  return changed;
+}
+
+function removeExpiredCompletedTests() {
+  if (pruneCompletedTests()) saveAnalytics().catch((error) => console.error("Analytics write error:", error.message));
+}
+
+removeExpiredCompletedTests();
+setInterval(removeExpiredCompletedTests, 60 * 60 * 1000).unref();
 
 function parseCookies(request) {
   return Object.fromEntries((request.headers.cookie || "").split(";").map((part) => part.trim().split("=")).filter(([key, value]) => key && value).map(([key, ...value]) => [key, decodeURIComponent(value.join("="))]));
@@ -138,6 +164,7 @@ function trackPageView(request, response) {
 }
 
 function publicAnalytics() {
+  removeExpiredCompletedTests();
   const daily = Object.fromEntries(Object.entries(analytics.daily).map(([date, value]) => [date, {
     views: value.views,
     uniqueVisitors: (value.visitors || []).length,
@@ -189,7 +216,8 @@ function publicAnalytics() {
       activeDays: dates.length,
       currentStreak,
       bestStreak,
-      activityByDay
+      activityByDay,
+      completedTests: visitor.completedTests || []
     };
   }).sort((first, second) => Date.parse(second.lastSeen || 0) - Date.parse(first.lastSeen || 0));
   return {
@@ -245,8 +273,23 @@ function analyticsEventPayload(payload) {
   const total = Number.isInteger(payload.total) ? Math.max(0, Math.min(payload.total, 1000)) : 0;
   const correct = Number.isInteger(payload.correct) ? Math.max(0, Math.min(payload.correct, total)) : 0;
   const rating = Number.isInteger(payload.rating) && payload.rating >= 1 && payload.rating <= 5 ? payload.rating : null;
+  const category = payload.category ?? null;
+  const ticket = payload.ticket ?? null;
   if (event === "site_rating" && rating === null) return null;
-  return { event, mode, topic, total, correct, rating };
+  if (category !== null && (typeof category !== "string" || (category !== "instructor" && !Object.hasOwn(RANDOM_TEST_CATEGORIES, category)))) return null;
+  if (ticket !== null && (!Number.isInteger(ticket) || ticket < 1 || ticket > 10000)) return null;
+  return { event, mode, topic, total, correct, rating, category, ticket };
+}
+
+function recordCompletedTest(visitor, payload, completedAt) {
+  visitor.completedTests ||= [];
+  visitor.completedTests.push({
+    completedAt,
+    mode: payload.mode,
+    topic: payload.mode === "topic" && payload.topic !== "all" ? payload.topic : null,
+    category: payload.category,
+    ticket: payload.mode === "ticket" ? payload.ticket : null
+  });
 }
 
 function ratingText(payload) {
@@ -339,11 +382,18 @@ async function trackAnalyticsEvent(request, response) {
       visitor.testsCompleted += 1;
       visitor.questionsAnswered += payload.total;
       visitorDay.testsCompleted += 1;
+      recordCompletedTest(visitor, payload, now);
     }
     visitor.lastSeen = now;
     analytics.visitors[visitorId] = visitor;
     analytics.daily[date] = day;
-    saveAnalytics().catch((error) => console.error("Analytics write error:", error.message));
+    try {
+      await saveAnalytics();
+    } catch (error) {
+      reportCriticalError(error, "analytics-write");
+      sendJson(response, 500, { error: "Не вдалося зберегти аналітичну подію" });
+      return;
+    }
     sendJson(response, 204, null);
   } catch (error) {
     sendJson(response, error.message === "Повідомлення завелике" ? 413 : 400, { error: "Не вдалося зберегти аналітичну подію" });
@@ -1234,6 +1284,9 @@ function serveStatic(request, response) {
   }
   const relativePath = requestedPath === "/" ? "index.html" : requestedPath.replace(/^\//, "");
   let filePath = path.resolve(root, relativePath);
+  if (process.platform === "win32" ? filePath.toLowerCase() === analyticsPath.toLowerCase() : filePath === analyticsPath) {
+    response.writeHead(404); response.end("Not found"); return;
+  }
   if (
     relativePath === "questions.by-topic/index.json" &&
     !fs.existsSync(filePath)

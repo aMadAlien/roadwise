@@ -75,7 +75,9 @@ function trackAnalyticsEvent(event, details = {}) {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ event, ...details }),
     keepalive: true
-  }).catch(() => { });
+  }).then((response) => {
+    if (!response.ok) throw new Error(`Не вдалося зберегти аналітичну подію ${event}: ${response.status}`);
+  }).catch(reportClientError);
 }
 
 trackAnalyticsEvent("page_view", { mode: "none", topic: "all", total: 0 });
@@ -1148,7 +1150,7 @@ function finishTest() {
     };
     localStorage.setItem("roadwise-ticket-progress", JSON.stringify(state.ticketProgress));
   }
-  trackAnalyticsEvent("test_completed", { mode: state.mode, topic: state.topic || "all", category: state.selectedCategory, ticket: state.ticketNumber, total: state.currentTest.length, correct });
+  trackAnalyticsEvent("test_completed", { mode: state.mode, topic: state.topic || "all", category: state.activeInstructorTest ? "instructor" : state.selectedCategory, ticket: state.ticketNumber, total: state.currentTest.length, correct });
   stopExamTimer();
   clearCurrentTestProgress();
   if (state.mode === "topic" && state.topic) removeTopicTest(state.topic);
