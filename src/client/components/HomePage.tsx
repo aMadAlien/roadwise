@@ -23,25 +23,29 @@ export function HomePage({
 }: Props) {
   return (
     <>
-      {interruptedTest && <ResumeTestNotice test={interruptedTest} onResume={resumeInterruptedTest} />}
+      {/* {interruptedTest && <ResumeTestNotice test={interruptedTest} onResume={resumeInterruptedTest} />} */}
       <section className="client-hero">
         <div>
-          <p className="client-eyebrow">Твій простір для підготовки</p>
+          {/* <p className="client-eyebrow">Твій простір для підготовки</p> */}
+          <p className="client-eyebrow--accent">Безкоштовні тести ПДР</p>
           <h1>
             Тести ПДР
             <br />
-            <em>України онлайн.</em>
+            України
+            <br />
+            <em> онлайн.</em>
           </h1>
           <p className="client-lead">
-            Тренуйся за темами, проходь пробні іспити та закріплюй питання, у яких помилився.
+            {/* Тренуйся за темами, проходь пробні іспити та закріплюй питання, у яких помилився. */}
+            Тренуйся, вивчай правила <br /> та складай іспит впевнено!
           </p>
           <button className="client-primary" type="button" onClick={() => setView("topics")}>
             Обрати тему <span aria-hidden="true">→</span>
           </button>
         </div>
-        <div className="client-hero-image">
+        {/* <div className="client-hero-image">
           <img src="/images/hero-road.jpg" alt="" />
-        </div>
+        </div> */}
       </section>
 
       <section className="client-stats" aria-label="Статистика">

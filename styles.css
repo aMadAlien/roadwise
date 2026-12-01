@@ -1646,22 +1646,6 @@ button {
     background: var(--yellow);
     opacity: 0.72;
 }
-.feature-mark {
-    position: relative;
-    z-index: 1;
-    display: inline-grid;
-    place-items: center;
-    width: 54px;
-    height: 54px;
-    margin-bottom: 24px;
-    border: 1px solid var(--ink);
-    background: var(--ink);
-    color: var(--yellow);
-    font:
-        700 20px Arsenal,
-        sans-serif;
-    transform: rotate(-5deg);
-}
 .feature-dialog-actions {
     position: relative;
     z-index: 1;

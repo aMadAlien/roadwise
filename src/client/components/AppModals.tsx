@@ -1,5 +1,5 @@
 import { useAppContext } from "../AppState";
-import { CategoryPickerModal, ExamFailedModal, LeaveTestModal, ResumeTestModal, TicketsIntroModal } from "./TestModals";
+import { CategoryPickerModal, ExamFailedModal, LeaveTestModal, ResumeTestModal } from "./TestModals";
 import { BugReportThanksModal, RatingModal, ReportQuestionModal } from "./FeedbackModals";
 import { LoadingNotice } from "./Notices";
 import { ClearSavedModal } from "./ClearSavedModal";
@@ -10,7 +10,7 @@ export function AppModals() {
     loadingTopic, quiz, review, survey, startPendingTest, showCategoryPicker, setShowCategoryPicker,
     categoryChoice, setCategoryChoice, rememberCategory, setRememberCategory, startMode,
     showReportModal, setShowReportModal, reportMessage, setReportMessage, reportStatus, reportSending, submitQuestionReport,
-    ticketsIntroOpen, closeTicketsIntro, openTickets, ratingOpen, setRatingOpen, rating, changeRating, ratingStatus, confirmRating,
+    ratingOpen, setRatingOpen, rating, changeRating, ratingStatus, confirmRating,
     bugReportThanksOpen, setBugReportThanksOpen,
   } = useAppContext();
   const { pendingTopic, setPendingTopic, pendingTicket, setPendingTicket, setPendingTicketCategory, interruptedTest, pendingMode, setPendingMode,
@@ -67,9 +67,6 @@ export function AppModals() {
           onSubmit={(event) => void submitQuestionReport(event)}
           onClose={() => setShowReportModal(false)}
         />
-      )}
-      {ticketsIntroOpen && (
-        <TicketsIntroModal onTry={() => { closeTicketsIntro(); void openTickets(); }} onClose={closeTicketsIntro} />
       )}
       {ratingOpen && (
         <RatingModal

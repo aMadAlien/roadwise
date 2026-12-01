@@ -75,7 +75,6 @@ export function useAppState() {
     loading: bootstrap.loading,
     promptsReady: bootstrap.promptsReady,
     ratingOpen: bootstrap.ratingOpen,
-    ticketsIntroOpen: bootstrap.ticketsIntroOpen,
   });
   const feedback = useFeedbackActions({ quiz, setRatingOpen: bootstrap.setRatingOpen });
   const actions = useTestActions({
@@ -110,8 +109,6 @@ export function useAppState() {
     closeRating: () => bootstrap.setRatingOpen(false),
     bugReportThanksOpen: bootstrap.bugReportThanksOpen,
     closeBugReportThanks: () => bootstrap.setBugReportThanksOpen(false),
-    ticketsIntroOpen: bootstrap.ticketsIntroOpen,
-    closeTicketsIntro: bootstrap.closeTicketsIntro,
     surveyOpen: survey.surveyOpen,
     surveySending: survey.surveySending,
     closeSurvey: survey.closeTargetedSurvey,
@@ -145,8 +142,6 @@ export function useAppState() {
     survey,
     bugReportThanksOpen: bootstrap.bugReportThanksOpen,
     setBugReportThanksOpen: bootstrap.setBugReportThanksOpen,
-    ticketsIntroOpen: bootstrap.ticketsIntroOpen,
-    closeTicketsIntro: bootstrap.closeTicketsIntro,
     ratingOpen: bootstrap.ratingOpen,
     setRatingOpen: bootstrap.setRatingOpen,
     showCategoryPicker,

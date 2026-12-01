@@ -18,7 +18,6 @@ export function useAppBootstrap({ showError, clearError }: Options) {
   const [visitorThanksVisible, setVisitorThanksVisible] = useState(false);
   const [bugReportThanksOpen, setBugReportThanksOpen] = useState(false);
   const [ratingOpen, setRatingOpen] = useState(false);
-  const [ticketsIntroOpen, setTicketsIntroOpen] = useState(false);
   const [promptsReady, setPromptsReady] = useState(false);
 
   function retryCatalogLoad() {
@@ -108,15 +107,11 @@ export function useAppBootstrap({ showError, clearError }: Options) {
     const returningVisitor = localStorage.getItem("roadwise_visited") === "1";
     localStorage.setItem("roadwise_visited", "1");
     const completedTests = readStorage<unknown[]>(HISTORY_KEY, []);
-    const introTimeout = window.setTimeout(() => {
-      if (!returningVisitor && !localStorage.getItem("roadwise-tickets-intro-seen")) setTicketsIntroOpen(true);
-    }, 500);
     const ratingTimeout = window.setTimeout(() => {
       if (returningVisitor && completedTests.length >= 5 && !localStorage.getItem("roadwise-rating")) setRatingOpen(true);
     }, 650);
     const promptsReadyTimeout = window.setTimeout(() => setPromptsReady(true), 800);
     return () => {
-      window.clearTimeout(introTimeout);
       window.clearTimeout(ratingTimeout);
       window.clearTimeout(promptsReadyTimeout);
     };
@@ -134,14 +129,8 @@ export function useAppBootstrap({ showError, clearError }: Options) {
     }).catch((error: unknown) => console.error("Could not record visitor thanks reaction.", error));
   }
 
-  function closeTicketsIntro() {
-    localStorage.setItem("roadwise-tickets-intro-seen", "1");
-    setTicketsIntroOpen(false);
-  }
-
   return {
     topics, loading, savedTest, retryCatalogLoad, visitorThanksVisible, reportVisitorThanksReaction,
-    bugReportThanksOpen, setBugReportThanksOpen, ratingOpen, setRatingOpen, ticketsIntroOpen,
-    setTicketsIntroOpen, closeTicketsIntro, promptsReady,
+    bugReportThanksOpen, setBugReportThanksOpen, ratingOpen, setRatingOpen, promptsReady,
   };
 }

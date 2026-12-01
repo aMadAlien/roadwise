@@ -109,19 +109,3 @@ export function LeaveTestModal({ onLeave, onCancel }: { onLeave: () => void; onC
     </div>
   );
 }
-
-export function TicketsIntroModal({ onTry, onClose }: { onTry: () => void; onClose: () => void }) {
-  return (
-    <div className="client-modal-backdrop">
-      <section className="client-modal" role="dialog" aria-modal="true" aria-labelledby="tickets-intro-title">
-        <p className="client-eyebrow">Нове у Roadwise</p>
-        <h2 id="tickets-intro-title">Зустрічай тести за білетами</h2>
-        <p>Усі доступні питання розподілено на білети по 19–20 питань. Проходь їх у будь-якому порядку й повторюй, коли зручно.</p>
-        <div className="client-modal-actions">
-          <button className="client-primary" type="button" onClick={onTry}>Спробувати білети <span aria-hidden="true">→</span></button>
-          <button className="client-secondary" type="button" onClick={onClose}>Можливо, пізніше</button>
-        </div>
-      </section>
-    </div>
-  );
-}
