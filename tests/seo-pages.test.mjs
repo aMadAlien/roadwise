@@ -119,3 +119,21 @@ test("social preview image is publicly served as a 1200 by 630 PNG", async () =>
   assert.equal(image.readUInt32BE(16), 1200);
   assert.equal(image.readUInt32BE(20), 630);
 });
+
+test("questions by ids returns only requested questions", async () => {
+  const ids = ["PDF-0001", "PDF-0080", "PDF-9999"];
+  const response = await fetch(`${baseUrl}/api/questions/by-ids`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ ids })
+  });
+  const data = await response.json();
+  assert.equal(response.status, 200);
+  assert.deepEqual(data.questions.map((question) => question.id), ids.slice(0, 2));
+  const invalid = await fetch(`${baseUrl}/api/questions/by-ids`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ ids: ["not-a-question-id"] })
+  });
+  assert.equal(invalid.status, 400);
+});

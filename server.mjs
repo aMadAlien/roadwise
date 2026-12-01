@@ -10,6 +10,7 @@ const port = Number(process.env.PORT || 3000);
 const maxBodySize = 20_000;
 const analyticsPath = path.join(root, "analytics.json");
 const questionsDir = path.join(root, "questions.by-topic");
+let questionsByIdCache = null;
 const analyticsKey = process.env.ANALYTICS_KEY;
 const AVAILABLE_RANDOM_TOPICS = AVAILABLE_TOPICS;
 const criticalAlertCooldownMs = 5 * 60 * 1000;
@@ -385,6 +386,32 @@ function getRandomQuestions(count, category = null) {
   });
   const pool = entries.flatMap((entry) => loadTopicFile(entry.file));
   return shuffleArray(pool).slice(0, count);
+}
+
+function getQuestionsByIds(ids) {
+  if (!questionsByIdCache) {
+    questionsByIdCache = new Map();
+    for (const entry of loadTopicIndex()) {
+      for (const question of loadTopicFile(entry.file)) {
+        questionsByIdCache.set(question.id, question);
+      }
+    }
+  }
+  return [...new Set(ids)].map((id) => questionsByIdCache.get(id)).filter(Boolean);
+}
+
+async function handleQuestionsByIds(request, response) {
+  try {
+    const payload = JSON.parse(await readBody(request));
+    if (!Array.isArray(payload?.ids) || payload.ids.length > 1000 || payload.ids.some((id) => typeof id !== "string" || !/^PDF-\d{4,8}$/.test(id))) {
+      sendJson(response, 400, { error: "Некоректний список ID питань" });
+      return;
+    }
+    sendJson(response, 200, { questions: getQuestionsByIds(payload.ids) });
+  } catch (error) {
+    reportCriticalError(error, "questions-by-ids");
+    sendJson(response, 500, { error: "Не вдалося завантажити питання для повторення" });
+  }
 }
 
 function generateTicketSet(groups, ticketSize = 20, fillPartialTickets = false) {
@@ -1256,13 +1283,17 @@ const server = http.createServer((request, response) => {
     return;
   }
   if (handleSeoRequest(request, response, requestPath)) return;
-  if (request.method === "OPTIONS" && (requestPath === "/api/report-question" || requestPath === "/api/feedback" || requestPath === "/api/analytics/event" || requestPath === "/api/visitor-thanks" || requestPath === "/api/targeted-feedback" || requestPath === "/api/targeted-feedback-dismiss")) {
+  if (request.method === "OPTIONS" && (requestPath === "/api/questions/by-ids" || requestPath === "/api/report-question" || requestPath === "/api/feedback" || requestPath === "/api/analytics/event" || requestPath === "/api/visitor-thanks" || requestPath === "/api/targeted-feedback" || requestPath === "/api/targeted-feedback-dismiss")) {
     response.writeHead(204, response.corsHeaders);
     response.end();
     return;
   }
   if (request.method === "GET" && requestPath === "/api/questions/random") {
     handleRandomQuestions(request, response);
+    return;
+  }
+  if (request.method === "POST" && requestPath === "/api/questions/by-ids") {
+    handleQuestionsByIds(request, response);
     return;
   }
   if (request.method === "GET" && requestPath === "/api/questions/ticket") {

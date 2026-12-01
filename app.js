@@ -112,6 +112,27 @@ async function loadQuestionsForTopics(topicEntries) {
   return questionGroups.flat();
 }
 
+async function loadQuestionsByIds(ids) {
+  const uniqueIds = [...new Set(ids)];
+  const batches = [];
+  for (let index = 0; index < uniqueIds.length; index += 1000) {
+    batches.push(uniqueIds.slice(index, index + 1000));
+  }
+  const questionGroups = await Promise.all(batches.map(async (batch) => {
+    const response = await fetch("api/questions/by-ids", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ids: batch }),
+      cache: "no-store"
+    });
+    if (!response.ok) throw new Error(`Не вдалося завантажити питання для повторення: ${response.status}`);
+    const data = await response.json();
+    if (!Array.isArray(data.questions)) throw new Error("Сервер повернув некоректний список питань");
+    return data.questions;
+  }));
+  return questionGroups.flat();
+}
+
 async function loadRandomQuestions(count, category) {
   const categoryParam = category ? `&category=${encodeURIComponent(category)}` : "";
   const response = await fetch(`api/questions/random?count=${count}${categoryParam}&v=${dataRequestVersion}`, { cache: "no-store" });
@@ -454,8 +475,7 @@ async function renderErrorsView() {
   $("#errors-empty-state").classList.toggle("hidden", hasErrors);
   $("#errors-actions").classList.toggle("hidden", !hasErrors);
   if (!hasErrors) { list.innerHTML = ""; return; }
-  const questions = await loadQuestionsForTopics(availableTopicCatalog());
-  const errorQuestions = state.errors.map((id) => questions.find((question) => question.id === id)).filter(Boolean);
+  const errorQuestions = await loadQuestionsByIds(state.errors);
   list.innerHTML = errorQuestions.map((question) => `<div class="error-item"><div class="error-item-topic">${question.topic} · ${question.id}</div><strong>${question.question}</strong>${question.image ? `<img src="${question.image}" alt="Ілюстрація до питання ${question.id}" loading="lazy" />` : ""}<ul>${question.answers.map((answer, index) => `<li class="${index === question.correctAnswer ? "is-correct" : ""}">${answer}</li>`).join("")}</ul></div>`).join("");
 }
 
