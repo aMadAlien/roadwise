@@ -48,6 +48,13 @@ export function HomePage({
         </div> */}
       </section>
 
+      <section className="client-hero__stats-block">
+        <div className="client-hero__stats">
+        </div>
+        
+        <img width={120} src="https://cdn3d.iconscout.com/3d/premium/thumb/trophy-3d-icon-png-download-10410936.png" alt="" />
+      </section>
+
       <section className="client-stats" aria-label="Статистика">
         <article>
           <span>Пройдено тестів</span>
