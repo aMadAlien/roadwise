@@ -35,8 +35,9 @@ function App() {
       {view !== "quiz" && <AppHeader />}
 
       <main className={"client-main " + (view === "quiz" ? "quiz-active" : "client-main--bg")}>
+
         {
-          view === "quiz"? "" : <span className="client-main--bg-overlay"><span/></span>
+          view === "quiz" ? "" : <span className="client-main--bg-overlay"><span /></span>
         }
         {errorMessage && <ErrorNotice message={errorMessage} retry={errorRetry} loading={loading || loadingTopic} onClose={clearError} />}
         {visitorThanksVisible && <VisitorThanksNotice onReaction={reportVisitorThanksReaction} />}

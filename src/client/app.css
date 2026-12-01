@@ -113,6 +113,9 @@ button {
 
 .client-app {
   display: flex;
+  width: 100%;
+  max-width: 1024px;
+  margin: 0 auto;
   min-height: 100vh;
   min-height: 100dvh;
 }
@@ -298,6 +301,7 @@ button {
 }
 
 .client-app.is-quiz-active {
+  max-width: none;
   min-height: 100vh;
   min-height: 100dvh;
   background-color: #e9eee9;
@@ -426,6 +430,14 @@ button {
   margin-top: 50px;
 }
 
+/* Макет розрахований на 440px: блоки не ширші за нього й масштабуються через container query units */
+.client-hero__start-block,
+.client-hero__stats-block {
+  container-type: inline-size;
+  width: 100%;
+  max-width: 440px;
+}
+
 .client-hero__stats-block {
   position: relative;
   margin-top: 40px;
@@ -434,17 +446,25 @@ button {
 .client-hero__start,
 .client-hero__stats {
   position: relative;
-  padding: 16px;
+  padding: clamp(10px, 3.8cqw, 16px);
   font-weight: 700;
   width: 100%;
-  height: 150px;
+  height: clamp(112px, 34cqw, 150px);
 }
 
 .client-hero__stats-block img {
   position: absolute;
   top: -5%;
   right: -5%;
+  width: clamp(80px, 27cqw, 120px);
   transform: scaleX(-1);
+}
+
+@media (max-width: 360px) {
+  .client-hero__start-block {
+    grid-template-columns: 1fr 2.2fr;
+    gap: 12px;
+  }
 }
 
 .client-hero__stats::before {
