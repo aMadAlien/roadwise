@@ -36,15 +36,40 @@ function formatPercent(value) {
   return `${new Intl.NumberFormat("uk-UA", { maximumFractionDigits: 1 }).format(value)}%`;
 }
 
+function countWeeklyActiveVisitors(visitors, now = new Date()) {
+  const today = Date.parse(`${now.toISOString().slice(0, 10)}T00:00:00Z`);
+  const days = Array.from({ length: 7 }, (_, index) => new Date(today - (6 - index) * 86_400_000).toISOString().slice(0, 10));
+  return visitors.filter((visitor) => {
+    const activity = visitor.activityByDay || {};
+    let consecutiveDays = 0;
+    let hasConsecutiveDays = false;
+    let completed = 0;
+    for (const day of days) {
+      if (activity[day]) {
+        consecutiveDays += 1;
+        if (consecutiveDays >= 2) hasConsecutiveDays = true;
+        if (Number.isFinite(activity[day].testsCompleted)) completed += activity[day].testsCompleted;
+      } else {
+        consecutiveDays = 0;
+      }
+    }
+    return hasConsecutiveDays && completed >= 5;
+  }).length;
+}
+
 function renderSummary(data) {
   const visitors = data.visitors || [];
   const repeatVisitors = visitors.filter((visitor) => visitor.activeDays >= 2).length;
+  const weeklyActiveVisitors = countWeeklyActiveVisitors(visitors);
+  const streakVisitors = visitors.filter((visitor) => visitor.currentStreak >= 2).length;
 
   const cards = [
     ["Унікальні користувачі", data.totalUniqueVisitors, "За весь період"],
     ["Постійні користувачі", repeatVisitors, "Активність у 2+ різні дні"],
     ["Перегляди сторінок", data.totalPageViews, "Усього"],
-    ["Завершення тестів", `${formatNumber(data.totalTestsCompleted)} / ${formatNumber(data.totalTestStarts)}`, `Завершення від розпочатих: ${data.completionRate}%`]
+    ["Завершення тестів", `${formatNumber(data.totalTestsCompleted)} / ${formatNumber(data.totalTestStarts)}`, `Завершення від розпочатих: ${data.completionRate}%`],
+    ["Активні за 7 днів", weeklyActiveVisitors, "2+ дні поспіль і 5+ завершених тестів за останні 7 календарних днів (UTC); за наявними даними"],
+    ["Поточний стрік від 2 днів", streakVisitors, "Останній активний день — сьогодні або вчора (UTC)"]
   ];
   $("#summary-cards").innerHTML = cards.map(([label, value, note]) => `
     <article class="summary-card"><span>${escapeHtml(label)}</span><strong>${typeof value === "number" ? formatNumber(value) : value}</strong><small>${escapeHtml(note)}</small></article>
