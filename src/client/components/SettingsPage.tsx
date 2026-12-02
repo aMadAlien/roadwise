@@ -12,10 +12,12 @@ interface Props {
 export function SettingsPage({ setView, answerMode, changeAnswerMode, instructorMode, changeInstructorMode }: Props) {
   return (
     <section className="client-section client-topics-page">
-      <button className="client-back-link" type="button" onClick={() => setView("home")}>← Головна</button>
-      <p className="client-eyebrow">Персоналізація</p>
-      <h1>Режим відповіді</h1>
-      <p className="client-lead">Обери, як показувати результат після вибору відповіді. Налаштування збережеться на цьому пристрої.</p>
+      {/* <button className="client-back-link" type="button" onClick={() => setView("home")}>← Головна</button> */}
+      <div className="title__overlay -z-1">
+        <p className="client-eyebrow">Персоналізація</p>
+        <h1>Режим відповіді</h1>
+        <p className="client-lead">Обери, як показувати результат після вибору відповіді. Налаштування збережеться на цьому пристрої.</p>
+      </div>
       <fieldset className="client-answer-modes">
         <legend className="sr-only">Режим відповіді</legend>
         <label className={answerMode === "instant" ? "is-selected" : ""}>

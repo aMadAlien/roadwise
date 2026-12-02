@@ -37,14 +37,14 @@ export function AppHeader() {
     onClick: () => void;
     count?: number;
   }[] = [
-    { label: "Головна", icon: "home", active: view === "home", onClick: () => setView("home") },
-    { label: "Мій тест", icon: "test", active: view === "topics" || view === "quiz", onClick: () => setView("topics") },
-    { label: "Білети", icon: "tickets", active: view === "tickets", onClick: () => void openTickets() },
-    { label: "Результати", icon: "results", active: view === "results" || view === "result", onClick: () => setView("results") },
-    { label: "Збережені", icon: "saved", active: view === "saved", onClick: () => setView("saved"), count: savedQuestions.length },
-    { label: "Помилки", icon: "errors", active: view === "errors", onClick: () => void openErrors(), count: errors.length },
-    { label: "Режим відповіді", icon: "settings", active: view === "settings", onClick: () => setView("settings") },
-  ];
+      { label: "Головна", icon: "home", active: view === "home", onClick: () => setView("home") },
+      { label: "Мій тест", icon: "test", active: view === "topics" || view === "quiz", onClick: () => setView("topics") },
+      { label: "Білети", icon: "tickets", active: view === "tickets", onClick: () => void openTickets() },
+      { label: "Результати", icon: "results", active: view === "results" || view === "result", onClick: () => setView("results") },
+      { label: "Збережені", icon: "saved", active: view === "saved", onClick: () => setView("saved"), count: savedQuestions.length },
+      { label: "Помилки", icon: "errors", active: view === "errors", onClick: () => void openErrors(), count: errors.length },
+      { label: "Режим відповіді", icon: "settings", active: view === "settings", onClick: () => setView("settings") },
+    ];
 
   return (
     <aside className={`client-sidebar${collapsed ? " is-collapsed" : ""}`}>
@@ -74,7 +74,7 @@ export function AppHeader() {
           >
             <SidebarIcon name={icon} />
             <span className="client-sidebar-label">{label}</span>
-            {count !== undefined && count > 0 && <span className="client-sidebar-badge">{count}</span>}
+            {count !== undefined && count > 0 && <span className={`${label == "Помилки" ? "client-sidebar-badge--error " : ""}client-sidebar-badge`}>{count}</span>}
           </button>
         ))}
       </nav>
@@ -90,6 +90,6 @@ export function AppHeader() {
           <span className="client-sidebar-label">Зворотний зв’язок</span>
         </button>
       </div>
-    </aside>
+    </aside >
   );
 }

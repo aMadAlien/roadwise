@@ -1,6 +1,7 @@
 import type { Dispatch, SetStateAction } from "react";
 import { QuestionImage } from "./QuestionImage";
 import type { Question, View } from "../types";
+import Button from "../elements/Button";
 
 interface Props {
   setView: Dispatch<SetStateAction<View>>;
@@ -15,17 +16,19 @@ interface Props {
 export function SavedPage({ setView, savedQuestions, requestSavedTest, setConfirmClearSaved, expandedSavedId, setExpandedSavedId, removeSavedQuestion }: Props) {
   return (
     <section className="client-section client-topics-page">
-      <button className="client-back-link" type="button" onClick={() => setView("home")}>← Головна</button>
-      <div className="client-saved-heading">
+      {/* <button className="client-back-link" type="button" onClick={() => setView("home")}>← Головна</button> */}
+      <div className="client-saved-heading title__overlay">
         <div>
           <p className="client-eyebrow">Твоя добірка</p>
           <h1>Збережені питання</h1>
-          <p className="client-lead">{savedQuestions.length} питань збережено на цьому пристрої.</p>
+          <p className="client-lead">
+            Тут зібрані всі питання, збережені для повторення. Їх можна переглядати, проходити за ними окремі тренувальні тести або видаляти по одному чи всі одразу після засвоєння матеріалу.
+          </p>
         </div>
         {savedQuestions.length > 0 && (
           <div className="client-saved-actions">
-            <button className="client-primary" type="button" onClick={requestSavedTest}>Почати тренування <span aria-hidden="true">→</span></button>
-            <button className="client-text-button" type="button" onClick={() => setConfirmClearSaved(true)}>Очистити список</button>
+            <Button type="button" onClick={requestSavedTest}>Почати тренування <span aria-hidden="true">→</span></Button>
+            <Button mode="gray" type="button" onClick={() => setConfirmClearSaved(true)}>Очистити список</Button>
           </div>
         )}
       </div>

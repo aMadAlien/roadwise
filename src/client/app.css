@@ -273,6 +273,10 @@ button {
   font-weight: 700;
 }
 
+.client-sidebar-badge--error {
+  background: #e74c3c;  
+}
+
 .client-sidebar.is-collapsed .client-sidebar-link {
   width: 40px;
   justify-content: center;
@@ -391,6 +395,11 @@ button {
   background: radial-gradient(ellipse, rgba(255, 255, 255, 0.8) 0%, rgba(255, 255, 255, 0.6) 45%, transparent 75%);
   filter: blur(15px);
   transform: rotate(45deg);
+}
+
+.title__overlay--1:before {
+  inset: 20px -60px;
+  transform: rotate(-45deg);
 }
 
 .client-hero__start-block::before {

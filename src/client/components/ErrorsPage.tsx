@@ -1,3 +1,4 @@
+import Button from "../elements/Button";
 import type { Question } from "../types";
 import { QuestionImage } from "./QuestionImage";
 
@@ -12,15 +13,15 @@ interface Props {
 export function ErrorsPage({ onHome, onStart, errorsCount, loading, questions }: Props) {
   return (
     <section className="client-section client-topics-page">
-      <button className="client-back-link" type="button" onClick={onHome}>← Головна</button>
-      <p className="client-eyebrow">Повторення</p>
-      <h1>Мої помилки</h1>
-      <p className="client-lead">{errorsCount} питань для повторення.</p>
-      {errorsCount > 0 && (
-        <button className="client-primary client-errors-start" type="button" onClick={onStart}>
-          Почати повторення <span aria-hidden="true">→</span>
-        </button>
-      )}
+      {/* <button className="client-back-link" type="button" onClick={onHome}>← Головна</button> */}
+      <div className="title__overlay">
+        <p className="client-eyebrow">Повторення</p>
+        <h1>Мої помилки</h1>
+        <p className="client-lead">Тут знаходяться {errorsCount} питань, в яких було допущено помилки. Вони звідси нікуди не дінуться поки ви їх не освоїте і кожен раз потраплятимуть знову</p>
+        {errorsCount > 0 && (
+          <Button onClick={onStart}>Повторити повторення</Button>
+        )}
+      </div>
       {loading ? (
         <p className="client-loading" role="status">Завантажуємо питання для повторення…</p>
       ) : questions.length ? (
