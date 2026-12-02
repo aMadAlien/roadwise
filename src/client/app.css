@@ -795,6 +795,12 @@ button.client-mode-card:hover {
   background: transparent;
   color: #365d76;
   cursor: pointer;
+  font-weight: 500;
+  text-shadow: 1px 1px 5px rgba(80, 69, 69, 0.1);
+
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 
 .client-text-button:hover,
@@ -808,7 +814,7 @@ button.client-mode-card:hover {
 
 .client-back-link {
   display: inline-flex;
-  margin: 0 0 28px;
+  margin: 0 0 20px;
   padding: 6px 0;
 }
 
@@ -1048,7 +1054,7 @@ button.client-mode-card:hover {
   align-items: center;
   gap: 7.5%;
   padding: 8px 16px;
-  border: 0;
+  border: 1px solid transparent;
   border-radius: 16px;
   background: #fff;
   cursor: pointer;
@@ -1066,11 +1072,13 @@ button.client-mode-card:hover {
 
 .client-ticket-card.is-passed {
   border-color: #b7d5bd;
-  background: #f3faf4;
+  /* background: #f3faf4; */
+  box-shadow: inset -8px -15px 23px -4px #e4ffe7;
 }
 
 .client-ticket-card.is-attempted:not(.is-passed) {
   border-color: #e5c4c0;
+  box-shadow: inset -8px -15px 23px -4px #ffeeec;
 }
 
 .client-ticket-content {

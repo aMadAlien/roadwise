@@ -1,12 +1,13 @@
 import { RANDOM_TEST_CATEGORIES } from "../../../available-topics.js";
 import type { Question, RandomCategory, TicketCategory, TicketProgress } from "../types";
+import Button from "../elements/Button";
 
 interface Props {
   tickets: Question[][] | null;
   ticketPreview: { count: number; totalQuestions: number } | null;
   category: TicketCategory | null;
   instructorMode: boolean;
-  ticketProgress: Record<string, TicketProgress>;
+  ticketProgress: Partial<Record<TicketCategory, Record<number, TicketProgress>>>;
   loading: boolean;
   onHome: () => void;
   onSelectCategory: (category: TicketCategory) => void;
@@ -35,7 +36,7 @@ export function TicketsPage({
       {category ? (
         <>
           {!(category === "instructor" && instructorMode) && (
-            <button className="client-back-link" type="button" onClick={onChangeCategory}>← Обрати іншу категорію</button>
+            <button className="client-back-link " type="button" onClick={onChangeCategory}>← Обрати іншу категорію</button>
           )}
           <h2>{category === "instructor" ? "Усі теми · режим інструктора" : `Категорія ${RANDOM_TEST_CATEGORIES[category].label}`}</h2>
           {ticketPreview ? (
@@ -77,8 +78,7 @@ export function TicketsPage({
               <div className="client-ticket-grid">
                 {Array.from({ length: ticketPreview.count }, (_, index) => {
                   const number = index + 1;
-                  const progress = ticketProgress[`${category}:${number}`];
-                  console.log(ticketProgress, category, number, `${category}:${number}`);
+                  const progress = ticketProgress[category]?.[number];
                   return (
                     <button
                       className={`client-ticket-card${progress?.passed ? " is-passed" : progress ? " is-attempted" : ""}`}
@@ -90,7 +90,10 @@ export function TicketsPage({
                       <span className="client-ticket-number">{String(number).padStart(2, "0")}</span>
                       <div className="client-ticket-content">
                         <span className="client-ticket-title">Білет {number}</span>
-                        <span className="client-ticket-count">{category === "instructor" ? "60 питань" : "20 питань"}</span>
+                        <span className="client-ticket-count">{category === "instructor" ? "60 питань" : (
+                          progress?.mistakes ? `${progress?.mistakes} з 20 помилок` :
+                            progress?.passed ? "20 питань без жодної помилки!" : "20 питань"
+                        )}</span>
                       </div>
                       <span className="client-ticket-arrow btn-standart" aria-hidden="true">
                         <svg xmlns="http://www.w3.org/2000/svg" width="22px" height="22px" viewBox="0 0 24 24"><path fill="#000000" d="m3.55 12l7.35 7.35q.375.375.363.875t-.388.875q-.375.375-.875.375t-.875-.375l-7.7-7.675q-.3-.3-.45-.675T.825 12q0-.375.15-.75t.45-.675l7.7-7.7q.375-.375.888-.363t.887.388q.375.375.375.875t-.375.875L3.55 12Z" /></svg>
