@@ -6,7 +6,7 @@ import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -15,6 +15,18 @@ test("completed tests are recorded per visitor and leaderboard scores are saved 
   let server;
   try {
     await Promise.all(["server.mjs", "available-topics.js", "package.json"].map((file) => copyFile(path.join(root, file), path.join(directory, file))));
+    const telegramMockPath = path.join(directory, "telegram-mock.mjs");
+    await writeFile(telegramMockPath, [
+      "const originalFetch = globalThis.fetch;",
+      "globalThis.fetch = async (url, options) => {",
+      "  if (String(url).endsWith('/sendMessage')) {",
+      "    const text = JSON.parse(options.body).text;",
+      "    process.stdout.write(`TELEGRAM_MOCK:${JSON.stringify(text)}\\n`);",
+      "    return new Response(JSON.stringify({ ok: true }), { status: 200, headers: { 'Content-Type': 'application/json' } });",
+      "  }",
+      "  return originalFetch(url, options);",
+      "};"
+    ].join("\n"));
     const firstId = "0123456789abcdef0123456789abcdef";
     const secondId = "11111111111111111111111111111111";
     const retainedTime = new Date(Date.now() - 364 * 86_400_000).toISOString();
@@ -35,9 +47,9 @@ test("completed tests are recorded per visitor and leaderboard scores are saved 
     const port = listener.address().port;
     await new Promise((resolve, reject) => listener.close((error) => error ? reject(error) : resolve()));
     const base = `http://127.0.0.1:${port}`;
-    server = spawn(process.execPath, ["server.mjs"], {
+    server = spawn(process.execPath, ["--import", pathToFileURL(telegramMockPath).href, "server.mjs"], {
       cwd: directory,
-      env: { ...process.env, PORT: String(port), ANALYTICS_KEY: "test-key", TELEGRAM_BOT_TOKEN: "", TELEGRAM_WEBHOOK_URL: "", TELEGRAM_WEBHOOK_SECRET: "" },
+      env: { ...process.env, PORT: String(port), ANALYTICS_KEY: "test-key", TELEGRAM_BOT_TOKEN: "test-token", TELEGRAM_CHAT_ID: "test-chat", TELEGRAM_WEBHOOK_URL: "", TELEGRAM_WEBHOOK_SECRET: "" },
       stdio: ["ignore", "pipe", "pipe"]
     });
     let output = "";
@@ -90,6 +102,22 @@ test("completed tests are recorded per visitor and leaderboard scores are saved 
     const secondNameResponse = await leaderboardPost(secondId, "name", { name: "Другий" });
     assert.equal(secondNameResponse.status, 200);
     assert.equal((await secondNameResponse.json()).welcomeBonus, 5);
+    assert.equal((await post(firstId, { event: "site_rating", rating: 5 })).status, 204);
+    const feedbackResponse = await fetch(`${base}/api/feedback`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: `roadwise_visitor=${firstId}` },
+      body: JSON.stringify({ message: "Тестове повідомлення", contact: "" })
+    });
+    assert.equal(feedbackResponse.status, 200);
+    const questionReportResponse = await fetch(`${base}/api/report-question`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: `roadwise_visitor=${firstId}` },
+      body: JSON.stringify({
+        message: "Тестове повідомлення про питання",
+        question: { id: "question-1", topic: "Тема", text: "Текст питання", selectedAnswer: "Відповідь" }
+      })
+    });
+    assert.equal(questionReportResponse.status, 200);
     const score = (id, completionId, mode, correct, total) => leaderboardPost(id, "score", { completionId, mode, correct, total });
     const completionIds = Array.from({ length: 7 }, (_, index) => `00000000-0000-4000-8000-${String(index + 1).padStart(12, "0")}`);
     const awardedScores = [
@@ -143,6 +171,23 @@ test("completed tests are recorded per visitor and leaderboard scores are saved 
     assert.equal(saved.visitors[firstId].name, "Перейменований");
     assert.equal(saved.visitors[firstId].points, 26);
     assert.equal(saved.visitors[firstId].scoredTests.length, 7);
+    const telegramMessages = [...output.matchAll(/^TELEGRAM_MOCK:(.+)$/gm)].map(([, message]) => JSON.parse(message));
+    const firstNameNotifications = telegramMessages.filter((message) =>
+      message.includes("Користувач додав ім’я до рейтингу Roadwise") && message.includes(`ID користувача: ${firstId}`)
+    );
+    assert.equal(firstNameNotifications.length, 1);
+    assert.ok(telegramMessages.some((message) =>
+      message.includes("⭐ Нова оцінка Roadwise") &&
+      message.includes(`Ім’я користувача: Перейменований\nID користувача: ${firstId}`)
+    ));
+    assert.ok(telegramMessages.some((message) =>
+      message.includes("💬 Нове повідомлення Roadwise") &&
+      message.includes(`Ім’я користувача: Перейменований\nID користувача: ${firstId}`)
+    ));
+    assert.ok(telegramMessages.some((message) =>
+      message.includes("⚠️ Помилка в питанні") &&
+      message.includes(`Ім’я користувача: Перейменований\nID користувача: ${firstId}`)
+    ));
   } finally {
     if (server && server.exitCode === null) {
       server.kill();

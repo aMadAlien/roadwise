@@ -331,7 +331,7 @@ button {
   min-width: 0;
   width: min(100% - 48px, 1240px);
   height: 100dvh;
-  overflow: auto;
+  overflow: hidden auto;
   padding: 48px 16px 96px;
 
   /* background-image: linear-gradient(rgb(243 245 242 / 48%), rgb(243 245 242 / 48%)), url("/images/design/bg_main.png"); */

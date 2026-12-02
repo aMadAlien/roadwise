@@ -143,6 +143,12 @@ function visitorRecord(visitorId, now) {
   return visitor;
 }
 
+function telegramVisitorIdentity(visitorId) {
+  const visitorName = analytics.visitors[visitorId]?.name;
+  const name = typeof visitorName === "string" && visitorName.trim() ? visitorName.trim() : "не вказане";
+  return `Ім’я користувача: ${name}\nID користувача: ${visitorId}`;
+}
+
 function publicLeaderboard(visitorId) {
   const visitor = analytics.visitors[visitorId];
   const rankedVisitors = Object.entries(analytics.visitors)
@@ -205,6 +211,7 @@ async function saveLeaderboardName(request, response) {
       sendJson(response, 500, { error: "Не вдалося зберегти ім’я" });
       return;
     }
+    if (welcomeBonus > 0) void notifyLeaderboardNameTelegram(visitorId);
     sendJson(response, 200, { ...publicLeaderboard(visitorId), welcomeBonus });
   } catch (error) {
     const status = error.message === "Повідомлення завелике" ? 413 : error instanceof SyntaxError ? 400 : 500;
@@ -408,7 +415,7 @@ function ratingText(payload) {
   return [
     "⭐ Нова оцінка Roadwise",
     `Оцінка: ${payload.rating}/5`,
-    `Відвідувач: ${payload.visitorId}`,
+    telegramVisitorIdentity(payload.visitorId),
     `Час: ${new Date().toISOString()}`
   ].join("\n\n");
 }
@@ -737,7 +744,7 @@ function telegramText(payload) {
     `Питання: ${question.text}`,
     `Обрана відповідь: ${question.selectedAnswer || "не обрано"}`,
     `Опис: ${payload.message}`,
-    `Відвідувач: ${payload.visitorId}`
+    telegramVisitorIdentity(payload.visitorId)
   ].join("\n\n");
 }
 
@@ -746,7 +753,7 @@ function feedbackText(payload) {
     "💬 Нове повідомлення Roadwise",
     `Повідомлення: ${payload.message}`,
     `Контакт: ${payload.contact || "анонімно"}`,
-    `Відвідувач: ${payload.visitorId}`
+    telegramVisitorIdentity(payload.visitorId)
   ].join("\n\n");
 }
 
@@ -820,6 +827,27 @@ async function sendTelegramMessage(chatId, text) {
     body: JSON.stringify({ chat_id: chatId, text: text.slice(0, 4000) })
   });
   if (!telegramResponse.ok) throw new Error(`Telegram API: ${await telegramResponse.text()}`);
+}
+
+async function notifyLeaderboardNameTelegram(visitorId) {
+  if (!TELEGRAM_BOT_TOKEN || !TELEGRAM_CHAT_ID) {
+    console.error("Leaderboard name notification skipped: Telegram is not configured");
+    return;
+  }
+  pruneRateLimitStore(telegramRateLimit, telegramRateLimitWindowMs);
+  const telegramLimit = consumeRateLimit(telegramRateLimit, "global", telegramRateLimitMax, telegramRateLimitWindowMs);
+  if (!telegramLimit.allowed) {
+    console.error(`Leaderboard name notification skipped: Telegram rate limit exceeded, retry in ${telegramLimit.retryAfter}s`);
+    return;
+  }
+  try {
+    await sendTelegramMessage(TELEGRAM_CHAT_ID, [
+      "👤 Користувач додав ім’я до рейтингу Roadwise",
+      telegramVisitorIdentity(visitorId)
+    ].join("\n\n"));
+  } catch (error) {
+    console.error("Leaderboard name Telegram notification failed:", errorDetails(error));
+  }
 }
 
 async function notifyTargetedSurveyTelegram(text) {
@@ -993,7 +1021,7 @@ async function reportVisitorThanksReaction(request, response) {
       rejectRateLimitedRequest(response, telegramLimit.retryAfter);
       return;
     }
-    await sendTelegramMessage(TELEGRAM_CHAT_ID, `Реакція відвідувача на подяку: ${action}\nВідвідувач: ${visitorId}`);
+    await sendTelegramMessage(TELEGRAM_CHAT_ID, `Реакція відвідувача на подяку: ${action}\n\n${telegramVisitorIdentity(visitorId)}`);
     response.setHeader("Set-Cookie", `${visitorThanksReactionCookieName}=1; Max-Age=31536000; Path=/; SameSite=Lax; HttpOnly`);
     sendJson(response, 204, null);
   } catch (error) {
@@ -1109,7 +1137,7 @@ async function getTargetedFeedbackPrompt(request, response) {
       "👀 Користувач побачив запрошення до опитування Roadwise",
       `Тестів завершено: ${visitor.testsCompleted || 0}`,
       `Відповідей: ${survey.answers.length} із ${targetedSurveyQuestions.length}`,
-      `Відвідувач: ${visitorId}`
+      telegramVisitorIdentity(visitorId)
     ].join("\n\n"));
   }
   sendJson(response, 200, {
@@ -1149,7 +1177,7 @@ async function submitTargetedFeedback(request, response) {
       `📝 Опитування Roadwise: ${questionIndex + 1}/${targetedSurveyQuestions.length}`,
       `Питання: ${question.title}`,
       `Відповідь: ${answer}`,
-      `Відвідувач: ${visitorId}`
+      telegramVisitorIdentity(visitorId)
     ].join("\n\n");
     await sendTelegramMessage(TELEGRAM_CHAT_ID, telegramText);
     survey.answers.push(answer);
@@ -1182,7 +1210,7 @@ async function dismissTargetedFeedback(request, response) {
     await notifyTargetedSurveyTelegram([
       "✖️ Користувач закрив незавершене опитування Roadwise",
       `Відповідей до закриття: ${survey.answers.length} із ${targetedSurveyQuestions.length}`,
-      `Відвідувач: ${visitorId}`
+      telegramVisitorIdentity(visitorId)
     ].join("\n\n"));
   }
   sendJson(response, 204, null);
