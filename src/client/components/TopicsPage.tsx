@@ -32,12 +32,19 @@ export function TopicsPage({ setView, search, setSearch, loading, visibleTopics,
 
   return (
     <section className="client-section client-topics-page">
-      <button className="client-back-link" type="button" onClick={() => setView("home")}>
+      {/* <button className="client-back-link" type="button" onClick={() => setView("home")}>
         ← Головна
-      </button>
-      <p className="client-eyebrow">Почати тренування</p>
-      <h1>Обери тему</h1>
-      <p className="client-lead">У темі потрібно відповісти на всі питання. Результат збережеться на цьому пристрої.</p>
+      </button> */}
+      <div className="title__overlay">
+        <p className="client-eyebrow">Почати тренування</p>
+        <h1>Обери тему</h1>
+        <p className="client-lead">
+          Проходь теми в будь-якому зручному порядку!<br />
+          *Твій прогрес автоматично зберігається на цьому пристрої, доки ти самостійно його не скинеш.
+        </p>
+
+      </div>
+        <div className="btn-standart btn-standart--green text-center cursor-default relative z-2">За кожну тему, складену правильно на 70% або більше, отримуй <em className="text-yellow-500 font-bold text-shadow-sm">+1 бал</em>.</div>
       <label className="client-search">
         <span className="sr-only">Пошук тем</span>
         <input

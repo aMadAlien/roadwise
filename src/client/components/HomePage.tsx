@@ -25,7 +25,7 @@ export function HomePage({
   return (
     <>
       {/* {interruptedTest && <ResumeTestNotice test={interruptedTest} onResume={resumeInterruptedTest} />} */}
-      <section className="client-hero" >
+      <section className="client-hero title__overlay">
         <div>
           {/* <p className="client-eyebrow">Твій простір для підготовки</p> */}
           <p className="client-eyebrow--accent">Безкоштовні тести ПДР</p>
