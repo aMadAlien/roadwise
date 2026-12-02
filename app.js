@@ -603,6 +603,10 @@ function closeNameModal() {
   localStorage.setItem("roadwise-name-prompt-dismissed", "1");
 }
 
+function closeLeaderboardWelcomeModal() {
+  $("#leaderboard-welcome-modal").classList.add("hidden");
+}
+
 async function saveProfileName(event) {
   event.preventDefault();
   const submitButton = $("#name-save-button");
@@ -619,6 +623,7 @@ async function saveProfileName(event) {
     if (!response.ok) throw new Error(data.error || "Не вдалося зберегти ім’я");
     renderLeaderboard(data);
     closeNameModal();
+    if (data.welcomeBonus > 0) $("#leaderboard-welcome-modal").classList.remove("hidden");
   } catch (error) {
     status.textContent = error.message;
     reportClientError(error);
@@ -1523,6 +1528,10 @@ function init() {
   $("#name-form").addEventListener("submit", saveProfileName);
   $("#name-later-button").addEventListener("click", closeNameModal);
   $("#name-modal").addEventListener("click", (event) => { if (event.target.id === "name-modal") closeNameModal(); });
+  $("#leaderboard-welcome-close").addEventListener("click", closeLeaderboardWelcomeModal);
+  $("#leaderboard-welcome-modal").addEventListener("click", (event) => {
+    if (event.target.id === "leaderboard-welcome-modal") closeLeaderboardWelcomeModal();
+  });
   document.querySelectorAll(".rating-star").forEach((star) => {
     star.addEventListener("mouseenter", () => updateRatingStars(Number(star.dataset.rating)));
     star.addEventListener("mouseleave", () => updateRatingStars(pendingRating || 0));
@@ -1540,6 +1549,10 @@ function init() {
     }
     if (!$("#name-modal").classList.contains("hidden")) {
       closeNameModal();
+      return;
+    }
+    if (!$("#leaderboard-welcome-modal").classList.contains("hidden")) {
+      closeLeaderboardWelcomeModal();
       return;
     }
     closeReportModal();

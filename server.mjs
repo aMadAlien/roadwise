@@ -193,6 +193,8 @@ async function saveLeaderboardName(request, response) {
     setVisitorCookie(response, visitorId);
     const now = new Date().toISOString();
     const visitor = visitorRecord(visitorId, now);
+    const welcomeBonus = visitor.name.trim() ? 0 : 5;
+    visitor.points += welcomeBonus;
     visitor.name = name;
     visitor.lastSeen = now;
     analytics.visitors[visitorId] = visitor;
@@ -203,7 +205,7 @@ async function saveLeaderboardName(request, response) {
       sendJson(response, 500, { error: "Не вдалося зберегти ім’я" });
       return;
     }
-    sendJson(response, 200, publicLeaderboard(visitorId));
+    sendJson(response, 200, { ...publicLeaderboard(visitorId), welcomeBonus });
   } catch (error) {
     const status = error.message === "Повідомлення завелике" ? 413 : error instanceof SyntaxError ? 400 : 500;
     sendJson(response, status, { error: "Не вдалося зберегти ім’я" });

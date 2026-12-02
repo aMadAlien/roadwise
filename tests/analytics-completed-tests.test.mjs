@@ -77,8 +77,19 @@ test("completed tests are recorded per visitor and leaderboard scores are saved 
     assert.equal((await post(firstId, { event: "test_completed", mode: "ticket", category: "invalid", ticket: 1 })).status, 400);
     assert.equal((await leaderboardPost(firstId, "name", { name: "   " })).status, 400);
     assert.equal((await leaderboardPost(firstId, "name", { name: "Ім’я, яке довше за тридцять символів" })).status, 400);
-    assert.equal((await leaderboardPost(firstId, "name", { name: "Перший" })).status, 200);
-    assert.equal((await leaderboardPost(secondId, "name", { name: "Другий" })).status, 200);
+    const firstNameResponse = await leaderboardPost(firstId, "name", { name: "Перший" });
+    assert.equal(firstNameResponse.status, 200);
+    const firstName = await firstNameResponse.json();
+    assert.equal(firstName.welcomeBonus, 5);
+    assert.equal(firstName.profile.points, 5);
+    const renamedResponse = await leaderboardPost(firstId, "name", { name: "Перейменований" });
+    const renamedProfile = await renamedResponse.json();
+    assert.equal(renamedResponse.status, 200);
+    assert.equal(renamedProfile.welcomeBonus, 0);
+    assert.equal(renamedProfile.profile.points, 5);
+    const secondNameResponse = await leaderboardPost(secondId, "name", { name: "Другий" });
+    assert.equal(secondNameResponse.status, 200);
+    assert.equal((await secondNameResponse.json()).welcomeBonus, 5);
     const score = (id, completionId, mode, correct, total) => leaderboardPost(id, "score", { completionId, mode, correct, total });
     const completionIds = Array.from({ length: 7 }, (_, index) => `00000000-0000-4000-8000-${String(index + 1).padStart(12, "0")}`);
     const awardedScores = [
@@ -96,7 +107,7 @@ test("completed tests are recorded per visitor and leaderboard scores are saved 
       assert.equal((await response.json()).awardedPoints, expectedPoints);
     }
     const duplicateScore = await score(firstId, completionIds[0], "random", 20, 20);
-    assert.deepEqual(await duplicateScore.json(), { awardedPoints: 0, points: 21, duplicate: true });
+    assert.deepEqual(await duplicateScore.json(), { awardedPoints: 0, points: 26, duplicate: true });
     assert.equal((await score(firstId, "00000000-0000-4000-8000-000000000008", "mistakes", 20, 20)).status, 400);
     assert.equal((await score(secondId, "00000000-0000-4000-8000-000000000009", "random", 54, 60)).status, 200);
     for (let index = 0; index < 9; index += 1) {
@@ -105,11 +116,11 @@ test("completed tests are recorded per visitor and leaderboard scores are saved 
     }
     const leaderboardResponse = await fetch(`${base}/api/leaderboard`, { headers: { Cookie: `roadwise_visitor=${firstId}` } });
     const leaderboard = await leaderboardResponse.json();
-    assert.deepEqual(leaderboard.profile, { name: "Перший", points: 21, rank: 1 });
+    assert.deepEqual(leaderboard.profile, { name: "Перейменований", points: 26, rank: 1 });
     assert.equal(leaderboard.leaders.length, 10);
     assert.deepEqual(leaderboard.leaders.slice(0, 2), [
-      { name: "Перший", points: 21 },
-      { name: "Другий", points: 5 }
+      { name: "Перейменований", points: 26 },
+      { name: "Другий", points: 10 }
     ]);
     const outsiderId = (11).toString(16).padStart(32, "0");
     const outsiderResponse = await fetch(`${base}/api/leaderboard`, { headers: { Cookie: `roadwise_visitor=${outsiderId}` } });
@@ -129,8 +140,8 @@ test("completed tests are recorded per visitor and leaderboard scores are saved 
     const saved = JSON.parse(await readFile(path.join(directory, "analytics.json"), "utf8"));
     assert.equal(saved.visitors[firstId].completedTests.length, 3);
     assert.equal(saved.visitors[secondId].completedTests.length, 2);
-    assert.equal(saved.visitors[firstId].name, "Перший");
-    assert.equal(saved.visitors[firstId].points, 21);
+    assert.equal(saved.visitors[firstId].name, "Перейменований");
+    assert.equal(saved.visitors[firstId].points, 26);
     assert.equal(saved.visitors[firstId].scoredTests.length, 7);
   } finally {
     if (server && server.exitCode === null) {
