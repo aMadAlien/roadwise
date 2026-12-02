@@ -1018,6 +1018,27 @@ button.client-mode-card:hover {
   gap: 16px;
 }
 
+.client-category-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(115px, 1fr));
+  /* grid-template-columns: 1fr 1fr; */
+  gap: 16px;
+}
+
+.client-category-card {
+  position: relative;
+  height: 75px;
+  padding: 16px;
+  border: 0;
+  border-radius: 16px;
+  background: #fff;
+  cursor: pointer;
+  box-shadow: 0 1px 12px rgba(0, 0, 0, 0.1);
+  transition:
+    border-color 140ms ease,
+    transform 140ms ease;
+}
+
 .client-ticket-card {
   position: relative;
   display: grid;
@@ -1026,7 +1047,7 @@ button.client-mode-card:hover {
   height: 75px;
   align-items: center;
   gap: 7.5%;
-  padding: 16px;
+  padding: 8px 16px;
   border: 0;
   border-radius: 16px;
   background: #fff;

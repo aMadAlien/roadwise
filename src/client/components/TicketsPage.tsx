@@ -19,9 +19,19 @@ export function TicketsPage({
 }: Props) {
   return (
     <section className="client-section client-topics-page">
-      <p className="client-eyebrow">ТЕСТИ ПО БІЛЕТАХ</p>
-      <h1>Тести за <span>білетами</span></h1>
-      <p className="client-lead">{category === "instructor" ? "Білети по 60 питань з усіх тем для інструкторського іспиту." : "Усі доступні білети з офіційних ПДР. Обирай білет і приходь його повністю."}</p>
+      {/* <p className="client-eyebrow">ТЕСТИ ПО БІЛЕТАХ</p> */}
+      <div className="title__overlay mb-10">
+
+        <h1>Тести за <span>білетами</span></h1>
+        {category === "instructor" ?
+          <p className="client-lead">Білети по 60 питань з усіх тем для інструкторського іспиту.</p> :
+          <p className="client-lead">
+            Усі екзаменаційні питання, згруповані за категоріями, а також окремий розділ для майбутніх інструкторів із власними умовами складання іспиту.
+            <br />
+            На тебе чекають 20 питань за 20 хвилин. Результати зберігаються автоматично, а за успішно складені іспити отримуй бали для участі в загальному рейтингу!
+          </p>
+        }
+      </div>
       {category ? (
         <>
           {!(category === "instructor" && instructorMode) && (
@@ -68,6 +78,7 @@ export function TicketsPage({
                 {Array.from({ length: ticketPreview.count }, (_, index) => {
                   const number = index + 1;
                   const progress = ticketProgress[`${category}:${number}`];
+                  console.log(ticketProgress, category, number, `${category}:${number}`);
                   return (
                     <button
                       className={`client-ticket-card${progress?.passed ? " is-passed" : progress ? " is-attempted" : ""}`}
@@ -79,7 +90,7 @@ export function TicketsPage({
                       <span className="client-ticket-number">{String(number).padStart(2, "0")}</span>
                       <div className="client-ticket-content">
                         <span className="client-ticket-title">Білет {number}</span>
-                        <span className="client-ticket-count">{category === "instructor" ? "60 питань" : "до 20 питань"} · завантажити</span>
+                        <span className="client-ticket-count">{category === "instructor" ? "60 питань" : "20 питань"}</span>
                       </div>
                       <span className="client-ticket-arrow btn-standart" aria-hidden="true">
                         <svg xmlns="http://www.w3.org/2000/svg" width="22px" height="22px" viewBox="0 0 24 24"><path fill="#000000" d="m3.55 12l7.35 7.35q.375.375.363.875t-.388.875q-.375.375-.875.375t-.875-.375l-7.7-7.675q-.3-.3-.45-.675T.825 12q0-.375.15-.75t.45-.675l7.7-7.7q.375-.375.888-.363t.887.388q.375.375.375.875t-.375.875L3.55 12Z" /></svg>
@@ -99,31 +110,31 @@ export function TicketsPage({
           ) : null}
         </>
       ) : (
-        <div className="client-ticket-grid">
+        <div className="client-category-grid">
           {Object.entries(RANDOM_TEST_CATEGORIES).map(([key, option]) => (
             <button
-              className="client-ticket-card"
+              className="client-category-card"
               type="button"
               key={key}
               disabled={loading}
               onClick={() => onSelectCategory(key as RandomCategory)}
             >
-              <span className="client-ticket-number">КАТЕГОРІЯ</span>
+              {/* <span className="client-ticket-number">КАТЕГОРІЯ</span> */}
               <span className="client-ticket-title">{option.label}</span>
-              <span className="client-ticket-count">Обрати білети</span>
-              <span className="client-ticket-arrow" aria-hidden="true">↗</span>
+              {/* <span className="client-ticket-count">Обрати білети</span> */}
+              {/* <span className="client-ticket-arrow" aria-hidden="true">↗</span> */}
             </button>
           ))}
           <button
-            className="client-ticket-card"
+            className="client-category-card"
             type="button"
             disabled={loading}
             onClick={() => onSelectCategory("instructor")}
           >
-            <span className="client-ticket-number">УСІ ТЕМИ</span>
+            {/* <span className="client-ticket-number">УСІ ТЕМИ</span> */}
             <span className="client-ticket-title">Інструктор</span>
-            <span className="client-ticket-count">60 питань у білеті</span>
-            <span className="client-ticket-arrow" aria-hidden="true">↗</span>
+            {/* <span className="client-ticket-count">60 питань у білеті</span> */}
+            {/* <span className="client-ticket-arrow" aria-hidden="true">↗</span> */}
           </button>
         </div>
       )}
