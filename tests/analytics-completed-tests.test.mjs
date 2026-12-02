@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
-test("completed tests are recorded per visitor, retained and available only through the authenticated API", async () => {
+test("completed tests are recorded per visitor and leaderboard scores are saved once with the configured rules", async () => {
   const directory = await mkdtemp(path.join(tmpdir(), "roadwise-completed-tests-"));
   let server;
   try {
@@ -61,6 +61,11 @@ test("completed tests are recorded per visitor, retained and available only thro
       headers: { "Content-Type": "application/json", Cookie: `roadwise_visitor=${id}` },
       body: JSON.stringify(payload)
     });
+    const leaderboardPost = (id, endpoint, payload) => fetch(`${base}/api/leaderboard/${endpoint}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: `roadwise_visitor=${id}` },
+      body: JSON.stringify(payload)
+    });
     const events = [
       [firstId, { event: "test_started", mode: "topic", topic: "Правила руху", total: 10 }],
       [firstId, { event: "test_completed", mode: "topic", topic: "Правила руху", total: 10, correct: 7 }],
@@ -70,6 +75,45 @@ test("completed tests are recorded per visitor, retained and available only thro
     ];
     for (const [id, payload] of events) assert.equal((await post(id, payload)).status, 204);
     assert.equal((await post(firstId, { event: "test_completed", mode: "ticket", category: "invalid", ticket: 1 })).status, 400);
+    assert.equal((await leaderboardPost(firstId, "name", { name: "   " })).status, 400);
+    assert.equal((await leaderboardPost(firstId, "name", { name: "Ім’я, яке довше за тридцять символів" })).status, 400);
+    assert.equal((await leaderboardPost(firstId, "name", { name: "Перший" })).status, 200);
+    assert.equal((await leaderboardPost(secondId, "name", { name: "Другий" })).status, 200);
+    const score = (id, completionId, mode, correct, total) => leaderboardPost(id, "score", { completionId, mode, correct, total });
+    const completionIds = Array.from({ length: 7 }, (_, index) => `00000000-0000-4000-8000-${String(index + 1).padStart(12, "0")}`);
+    const awardedScores = [
+      [completionIds[0], "random", 20, 20, 7],
+      [completionIds[1], "random", 18, 20, 5],
+      [completionIds[2], "random", 14, 20, 3],
+      [completionIds[3], "random", 13, 20, 0],
+      [completionIds[4], "topic", 7, 10, 1],
+      [completionIds[5], "topic", 6, 10, 0],
+      [completionIds[6], "ticket", 18, 20, 5]
+    ];
+    for (const [completionId, mode, correct, total, expectedPoints] of awardedScores) {
+      const response = await score(firstId, completionId, mode, correct, total);
+      assert.equal(response.status, 200);
+      assert.equal((await response.json()).awardedPoints, expectedPoints);
+    }
+    const duplicateScore = await score(firstId, completionIds[0], "random", 20, 20);
+    assert.deepEqual(await duplicateScore.json(), { awardedPoints: 0, points: 21, duplicate: true });
+    assert.equal((await score(firstId, "00000000-0000-4000-8000-000000000008", "mistakes", 20, 20)).status, 400);
+    assert.equal((await score(secondId, "00000000-0000-4000-8000-000000000009", "random", 54, 60)).status, 200);
+    for (let index = 0; index < 9; index += 1) {
+      const id = (index + 3).toString(16).padStart(32, "0");
+      assert.equal((await leaderboardPost(id, "name", { name: `Учасник ${index + 1}` })).status, 200);
+    }
+    const leaderboardResponse = await fetch(`${base}/api/leaderboard`, { headers: { Cookie: `roadwise_visitor=${firstId}` } });
+    const leaderboard = await leaderboardResponse.json();
+    assert.deepEqual(leaderboard.profile, { name: "Перший", points: 21, rank: 1 });
+    assert.equal(leaderboard.leaders.length, 10);
+    assert.deepEqual(leaderboard.leaders.slice(0, 2), [
+      { name: "Перший", points: 21 },
+      { name: "Другий", points: 5 }
+    ]);
+    const outsiderId = (11).toString(16).padStart(32, "0");
+    const outsiderResponse = await fetch(`${base}/api/leaderboard`, { headers: { Cookie: `roadwise_visitor=${outsiderId}` } });
+    assert.equal((await outsiderResponse.json()).profile.rank, 11);
     const data = await (await fetch(`${base}/api/analytics`, { headers: { "x-analytics-key": "test-key" } })).json();
     const first = data.visitors.find((visitor) => visitor.id === firstId);
     const second = data.visitors.find((visitor) => visitor.id === secondId);
@@ -85,6 +129,9 @@ test("completed tests are recorded per visitor, retained and available only thro
     const saved = JSON.parse(await readFile(path.join(directory, "analytics.json"), "utf8"));
     assert.equal(saved.visitors[firstId].completedTests.length, 3);
     assert.equal(saved.visitors[secondId].completedTests.length, 2);
+    assert.equal(saved.visitors[firstId].name, "Перший");
+    assert.equal(saved.visitors[firstId].points, 21);
+    assert.equal(saved.visitors[firstId].scoredTests.length, 7);
   } finally {
     if (server && server.exitCode === null) {
       server.kill();

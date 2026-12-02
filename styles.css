@@ -342,6 +342,19 @@ button {
 .streak-icon {
     color: var(--orange);
 }
+.points-total {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    color: var(--muted);
+    font-size: 13px;
+}
+.points-total strong {
+    color: var(--ink);
+}
+.points-icon {
+    color: var(--yellow);
+}
 .avatar {
     border: 0;
     width: 36px;
@@ -350,6 +363,22 @@ button {
     color: #fff;
     background: var(--ink);
     font-size: 11px;
+}
+.profile-button {
+    max-width: min(220px, 42vw);
+    overflow: hidden;
+    padding: 9px 14px;
+    border: 1px solid var(--ink);
+    background: var(--ink);
+    color: var(--white);
+    font-size: 12px;
+    font-weight: 700;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.profile-button:hover {
+    background: var(--mint-dark);
+    border-color: var(--mint-dark);
 }
 .app-status {
     position: relative;
@@ -751,6 +780,107 @@ button {
 .topic-count {
     color: var(--muted);
     font-size: 12px;
+}
+.leaderboard-section {
+    margin: 0 0 38px;
+}
+.leaderboard-section .section-heading {
+    margin-bottom: 10px;
+}
+.leaderboard-card {
+    padding: 10px 16px 12px;
+    border: 1px solid var(--line);
+    background: var(--white);
+}
+.leaderboard-table-wrap {
+    overflow-x: auto;
+}
+.leaderboard-own-status {
+    margin: 0 0 7px;
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 600;
+}
+.leaderboard-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 16px;
+    text-align: left;
+}
+.leaderboard-table th,
+.leaderboard-table td {
+    height: 34px;
+    padding: 6px 10px;
+    border-bottom: 1px solid #e8f0eb;
+}
+.leaderboard-table th {
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 600;
+}
+.leaderboard-table th:first-child,
+.leaderboard-table td:first-child {
+    width: 0px;
+    text-align: center;
+    font-size: 13px !important;3
+}
+.leaderboard-table th:last-child,
+.leaderboard-table td:last-child {
+    width: 90px;
+    text-align: right;
+    font-size: 13px !important;
+}
+.leaderboard-table tbody tr:last-child td {
+    border-bottom: 0;
+}
+.leaderboard-table .leaderboard-row--first {
+    background: #fff6dc;
+    color: #70520c;
+    font-weight: 700;
+}
+.leaderboard-name-initial {
+    position: relative;
+    display: inline-block;
+}
+
+.leaderboard-name-initial:after {
+    content: '';
+    position: absolute;
+    top: -10px;
+    left: 50%;
+    width: 120%;
+    height: 30px;
+    background: url('/images/design/crown.svg') no-repeat center;
+    background-size: contain;
+    transform: translateY(-11%) translateX(-69%) rotate(-17deg);
+    pointer-events: none;
+}
+.leaderboard-table .leaderboard-row--second {
+    background: #f0f5f2;
+    color: #45554d;
+    font-weight: 700;
+}
+.leaderboard-table .leaderboard-row--third {
+    background: #fff0e9;
+    color: #8f4e32;
+    font-weight: 700;
+}
+.leaderboard-table .leaderboard-row--current {
+    border-top: 2px solid var(--mint-dark);
+    background: #eaf5ee;
+    color: var(--ink);
+    font-weight: 700;
+}
+.leaderboard-rules {
+    margin: 9px 0 0;
+    color: var(--muted);
+    font-size: 10px;
+    line-height: 1.5;
+}
+.leaderboard-status {
+    margin: 8px 0 0;
+    color: #8f3e2d;
+    font-size: 11px;
 }
 .mode-grid {
     display: grid;
@@ -1637,6 +1767,34 @@ button {
 .feature-dialog {
     max-width: 500px;
     padding-top: 32px;
+}
+.name-field {
+    display: grid;
+    gap: 8px;
+    margin: 18px 0 4px;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 600;
+}
+.name-field input {
+    width: 100%;
+    padding: 12px 13px;
+    border: 1px solid var(--line);
+    border-radius: 0;
+    background: var(--white);
+    color: var(--ink);
+    font: inherit;
+    font-size: 15px;
+}
+.name-field input:focus {
+    outline: 2px solid var(--mint-dark);
+    outline-offset: 2px;
+}
+.name-form-status {
+    min-height: 16px;
+    margin: 4px 0 0;
+    color: #8f3e2d;
+    font-size: 12px;
 }
 .feature-dialog::before {
     width: 230px;

@@ -340,12 +340,13 @@ button {
 .client-main--bg-overlay {
   position: fixed;
   top: 0;
-  left: 0;
+  left: 50%;
   z-index: -1;
   display: block;
-  width: 100%;
+  width: min(100%, 1024px);
   height: 100%;
   pointer-events: none;
+  transform: translateX(-50%);
 }
 
 .client-main--bg-overlay span {

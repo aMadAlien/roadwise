@@ -9,6 +9,7 @@ let pendingRating = null;
 let pendingTestStart = null;
 let pendingLeaveView = null;
 let resumeToastTest = null;
+let leaderboardProfileName = "";
 const $ = (selector) => document.querySelector(selector);
 const shuffle = (items) => [...items].sort(() => Math.random() - 0.5);
 const dataRequestVersion = Date.now().toString(36);
@@ -529,9 +530,136 @@ function renderHome() {
   if (streakCount) streakCount.textContent = calculateStreak();
 }
 
+function renderLeaderboardRows(leaders, profile) {
+  const body = $("#leaderboard-body");
+  const rows = Array.from({ length: 10 }, (_, index) => {
+    const leader = leaders[index];
+    const row = document.createElement("tr");
+    if (index < 3 && leader) row.className = `leaderboard-row--${["first", "second", "third"][index]}`;
+    const rank = document.createElement("td");
+    rank.textContent = leader ? String(index + 1) : "—";
+    const name = document.createElement("td");
+    if (leader && index === 0 && leader.name) {
+      const [firstLetter, ...remainingName] = Array.from(leader.name);
+      const initial = document.createElement("span");
+      initial.className = "leaderboard-name-initial";
+      initial.textContent = firstLetter;
+      name.append(initial, document.createTextNode(remainingName.join("")));
+    } else {
+      name.textContent = leader ? leader.name : index === 0 && !leaders.length ? "Поки що немає учасників" : "";
+    }
+    const points = document.createElement("td");
+    points.textContent = leader ? String(leader.points) : "";
+    row.append(rank, name, points);
+    return row;
+  });
+  const isOutsideTopTen = Boolean(profile?.name) && profile.rank > 10;
+  const ownStatus = $("#leaderboard-own-status");
+  ownStatus.classList.toggle("hidden", !isOutsideTopTen);
+  if (isOutsideTopTen) {
+    const row = document.createElement("tr");
+    row.className = "leaderboard-row--current";
+    const rank = document.createElement("td");
+    const name = document.createElement("td");
+    name.textContent = profile.name;
+    const points = document.createElement("td");
+    points.textContent = String(profile.points);
+    row.append(rank, name, points);
+    rows.push(row);
+  }
+  body.replaceChildren(...rows);
+}
+
+function renderLeaderboard(data) {
+  leaderboardProfileName = data.profile.name || "";
+  const points = Number.isSafeInteger(data.profile.points) ? data.profile.points : 0;
+  const profileButton = $("#profile-name-button");
+  profileButton.textContent = leaderboardProfileName || "Додати ім’я";
+  profileButton.setAttribute("aria-label", leaderboardProfileName ? `Змінити ім’я: ${leaderboardProfileName}` : "Додати ім’я");
+  $("#profile-points").textContent = String(points);
+  $("#profile-points-label").textContent = pluralizeUk(points, "бал", "бали", "балів");
+  renderLeaderboardRows(data.leaders, data.profile);
+  $("#leaderboard-status").classList.add("hidden");
+}
+
+async function loadLeaderboard() {
+  const response = await fetch("api/leaderboard", { cache: "no-store" });
+  if (!response.ok) throw new Error(`Не вдалося завантажити рейтинг: ${response.status}`);
+  const data = await response.json();
+  if (!data.profile || !Array.isArray(data.leaders)) throw new Error("Сервер повернув некоректні дані рейтингу");
+  renderLeaderboard(data);
+  return data;
+}
+
+function openNameModal() {
+  $("#name-form-status").textContent = "";
+  $("#profile-name-input").value = leaderboardProfileName;
+  $("#name-modal").classList.remove("hidden");
+  $("#profile-name-input").focus();
+}
+
+function closeNameModal() {
+  $("#name-modal").classList.add("hidden");
+  localStorage.setItem("roadwise-name-prompt-dismissed", "1");
+}
+
+async function saveProfileName(event) {
+  event.preventDefault();
+  const submitButton = $("#name-save-button");
+  const status = $("#name-form-status");
+  submitButton.disabled = true;
+  status.textContent = "";
+  try {
+    const response = await fetch("api/leaderboard/name", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: $("#profile-name-input").value })
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || "Не вдалося зберегти ім’я");
+    renderLeaderboard(data);
+    closeNameModal();
+  } catch (error) {
+    status.textContent = error.message;
+    reportClientError(error);
+  } finally {
+    submitButton.disabled = false;
+  }
+}
+
+async function trackLeaderboardScore(result) {
+  try {
+    const response = await fetch("api/leaderboard/score", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(result),
+      keepalive: true
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || `Не вдалося зберегти бали: ${response.status}`);
+    let refreshed = true;
+    try {
+      await loadLeaderboard();
+    } catch (error) {
+      refreshed = false;
+      reportClientError(error);
+    }
+    $("#leaderboard-status").textContent = data.awardedPoints
+      ? `За цей тест додано ${data.awardedPoints} ${pluralizeUk(data.awardedPoints, "бал", "бали", "балів")}.${refreshed ? "" : " Рейтинг не оновився."}`
+      : `За цей результат бали не нараховано.${refreshed ? "" : " Рейтинг не оновився."}`;
+    $("#leaderboard-status").classList.remove("hidden");
+  } catch (error) {
+    $("#leaderboard-status").textContent = "Не вдалося оновити рейтинг. Спробуй оновити сторінку.";
+    $("#leaderboard-status").classList.remove("hidden");
+    reportClientError(error);
+  }
+}
+
 function showRatingPrompt() {
   if (!isReturningVisitor || state.history.length < 5 || localStorage.getItem("roadwise-rating")) return;
-  window.setTimeout(() => $("#rating-modal").classList.remove("hidden"), 650);
+  window.setTimeout(() => {
+    if ($("#name-modal").classList.contains("hidden")) $("#rating-modal").classList.remove("hidden");
+  }, 650);
 }
 
 function closeRatingPrompt() { $("#rating-modal").classList.add("hidden"); }
@@ -1151,6 +1279,14 @@ function finishTest() {
     localStorage.setItem("roadwise-ticket-progress", JSON.stringify(state.ticketProgress));
   }
   trackAnalyticsEvent("test_completed", { mode: state.mode, topic: state.topic || "all", category: state.activeInstructorTest ? "instructor" : state.selectedCategory, ticket: state.ticketNumber, total: state.currentTest.length, correct });
+  if (["random", "ticket", "topic"].includes(state.mode)) {
+    void trackLeaderboardScore({
+      completionId: crypto.randomUUID(),
+      mode: state.mode,
+      total: state.currentTest.length,
+      correct
+    });
+  }
   stopExamTimer();
   clearCurrentTestProgress();
   if (state.mode === "topic" && state.topic) removeTopicTest(state.topic);
@@ -1254,6 +1390,7 @@ function renderWeeklyStatsChart() {
 }
 
 function init() {
+  renderLeaderboardRows([]);
   const sidebarToggle = $("#sidebar-toggle");
   const appShell = $(".app-shell");
   if (sidebarToggle && appShell) {
@@ -1382,6 +1519,10 @@ function init() {
   $("#rating-close").addEventListener("click", closeRatingPrompt);
   $("#rating-modal").addEventListener("click", (event) => { if (event.target.id === "rating-modal") closeRatingPrompt(); });
   $("#rating-confirm").addEventListener("click", confirmRating);
+  $("#profile-name-button").addEventListener("click", openNameModal);
+  $("#name-form").addEventListener("submit", saveProfileName);
+  $("#name-later-button").addEventListener("click", closeNameModal);
+  $("#name-modal").addEventListener("click", (event) => { if (event.target.id === "name-modal") closeNameModal(); });
   document.querySelectorAll(".rating-star").forEach((star) => {
     star.addEventListener("mouseenter", () => updateRatingStars(Number(star.dataset.rating)));
     star.addEventListener("mouseleave", () => updateRatingStars(pendingRating || 0));
@@ -1397,11 +1538,26 @@ function init() {
       closeSavedClearModal();
       return;
     }
+    if (!$("#name-modal").classList.contains("hidden")) {
+      closeNameModal();
+      return;
+    }
     closeReportModal();
     if (!$("#random-category-modal").classList.contains("hidden")) closeRandomCategoryPicker();
   });
   window.addEventListener("error", (event) => reportClientError(event.error || new Error(event.message)));
   window.addEventListener("unhandledrejection", (event) => reportClientError(event.reason || new Error("Unhandled promise rejection")));
+  loadLeaderboard().then((data) => {
+    if (!data.profile.name && localStorage.getItem("roadwise-name-prompt-dismissed") !== "1") {
+      window.setTimeout(() => {
+        if (!leaderboardProfileName && localStorage.getItem("roadwise-name-prompt-dismissed") !== "1") openNameModal();
+      }, 650);
+    }
+  }).catch((error) => {
+    $("#leaderboard-status").textContent = "Не вдалося завантажити рейтинг. Спробуй оновити сторінку.";
+    $("#leaderboard-status").classList.remove("hidden");
+    reportClientError(error);
+  });
   loadQuestions().then(() => { showRatingPrompt(); showResumeToast(); }).catch(handleInitialLoadError);
 }
 

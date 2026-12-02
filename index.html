@@ -24,7 +24,8 @@
   <meta property="og:image:alt" content="Roadwise — безкоштовні онлайн-тести ПДР України" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="Безкоштовні тести ПДР України онлайн | Roadwise" />
-  <meta name="twitter:description" content="Підготовка до іспиту водія за темами й білетами. Без реєстрації та реклами." />
+  <meta name="twitter:description"
+    content="Підготовка до іспиту водія за темами й білетами. Без реєстрації та реклами." />
   <meta name="twitter:image" content="https://roadwise.in.ua/images/roadwise-social.png" />
   <meta name="twitter:image:alt" content="Roadwise — безкоштовні онлайн-тести ПДР України" />
   <link rel="canonical" href="https://roadwise.in.ua/" />
@@ -61,9 +62,11 @@
         <img class="brand-logo brand-logo--wide" src="images/logo-wide.svg" width="223" height="64" alt="" />
         <img class="brand-logo brand-logo--compact" src="images/logo-compact.svg" width="122" height="113" alt="" />
       </a>
-      <button type="button" class="sidebar-toggle" id="sidebar-toggle" aria-label="Згорнути навігацію" aria-expanded="true">
+      <button type="button" class="sidebar-toggle" id="sidebar-toggle" aria-label="Згорнути навігацію"
+        aria-expanded="true">
         <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24">
-          <path fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.8" d="M4 6h16M4 12h16M4 18h16"/>
+          <path fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.8"
+            d="M4 6h16M4 12h16M4 18h16" />
         </svg>
       </button>
 
@@ -92,7 +95,10 @@
           </span>Мій тест</a>
         <a href="#tickets" data-view="tickets" class="nav-link"><span>
             <svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24">
-              <path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M19 19a2 2 0 0 0 2-2v-3a2 2 0 1 1 0-4V7a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v3a2 2 0 1 1 0 4v3a2 2 0 0 0 2 2zm-7-7.25v.5M12 8v.5m0 7v.5"></path></svg>
+              <path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
+                d="M19 19a2 2 0 0 0 2-2v-3a2 2 0 1 1 0-4V7a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v3a2 2 0 1 1 0 4v3a2 2 0 0 0 2 2zm-7-7.25v.5M12 8v.5m0 7v.5">
+              </path>
+            </svg>
           </span>Білети</a>
         <a href="#results" data-view="results" class="nav-link"><span>
             <svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24">
@@ -120,7 +126,9 @@
             </svg>
           </span>Помилки <span id="errors-nav-count" class="nav-badge hidden">0</span></a>
         <a href="#settings" data-view="settings" class="nav-link"><span>
-            <svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" fill="none"
+              stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"
+              aria-hidden="true">
               <path d="M4 7h9m4 0h3M4 17h3m4 0h9" />
               <circle cx="15" cy="7" r="2" />
               <circle cx="9" cy="17" r="2" />
@@ -154,15 +162,19 @@
       </div>
       <div class="visitor-thanks hidden" id="visitor-thanks" role="status">
         <span>Дякуємо, що знайшли помилку та повідомили про неї! Для нас це важливо 😌</span>
-        <div class="visitor-thanks-actions"><button type="button" data-thanks-action="please">Будь ласка</button><button type="button" data-thanks-action="close" aria-label="Закрити">Закрити</button></div>
+        <div class="visitor-thanks-actions"><button type="button" data-thanks-action="please">Будь ласка</button><button
+            type="button" data-thanks-action="close" aria-label="Закрити">Закрити</button></div>
       </div>
-      <!-- <header class="topbar">
-
+      <header class="topbar">
         <div class="topbar-spacer"></div>
         <div class="streak"><span class="streak-icon">✦</span><span><strong id="streak-count">0</strong> днів
             поспіль</span></div>
-        <button class="avatar" type="button" aria-label="Профіль">Ти</button>
-      </header> -->
+        <div class="points-total" aria-label="Твої бали рейтингу">
+          <span class="points-icon" aria-hidden="true">★</span>
+          <span><strong id="profile-points">0</strong> <span id="profile-points-label">балів</span></span>
+        </div>
+        <button class="profile-button" id="profile-name-button" type="button">Додати ім’я</button>
+      </header>
 
       <section id="home-view" class="view is-visible">
         <div class="hero-heading">
@@ -171,11 +183,11 @@
             <h1>Тести ПДР<br /><em>України онлайн.</em></h1>
             <p class="hero-description">Тренуйся за темами, проходь пробні іспити та закріплюй питання, у яких
               помилився.</p>
-              <button type="button" class="hero-button" data-mode="random">
-                Почати тренування
-                <span class="hero-button-arrow" aria-hidden="true">↗</span>
-              </button>
-              <p class="hero-description">20 запитань | Без реєстрації</p>
+            <button type="button" class="hero-button" data-mode="random">
+              Почати тренування
+              <span class="hero-button-arrow" aria-hidden="true">↗</span>
+            </button>
+            <p class="hero-description">20 запитань | Без реєстрації</p>
           </div>
           <div class="hero-road">
             <img src="/images/hero-road.jpg" alt="Hero Road" />
@@ -197,6 +209,34 @@
           </article>
         </div>
 
+        <section class="leaderboard-section" aria-labelledby="leaderboard-title">
+          <div class="section-heading compact">
+            <div>
+              <p class="eyebrow">Твій результат серед інших</p>
+              <h2 id="leaderboard-title">Рейтинг користувачів</h2>
+            </div>
+            <span class="section-index">ТОП 10</span>
+          </div>
+          <div class="leaderboard-card">
+            <div class="leaderboard-table-wrap">
+              <p class="leaderboard-own-status hidden" id="leaderboard-own-status" role="status">Ти поки не в топ-10 — ось твої бали:</p>
+              <table class="leaderboard-table" aria-label="Таблиця рейтингу користувачів">
+                <thead>
+                  <tr>
+                    <th scope="col">Місце</th>
+                    <th scope="col">Ім’я</th>
+                    <th scope="col">Бали</th>
+                  </tr>
+                </thead>
+                <tbody id="leaderboard-body"></tbody>
+              </table>
+            </div>
+            <p class="leaderboard-rules">Випадковий тест або білет: 100% — 7 балів, від 90% — 5, від 70% — 3.<br />Тест
+              за темою: від 70% — 1 бал.</p>
+            <p class="leaderboard-status hidden" id="leaderboard-status" role="status"></p>
+          </div>
+        </section>
+
         <div class="section-heading">
           <div>
             <p class="eyebrow">Почати тренування</p>
@@ -211,7 +251,8 @@
                 <path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                   d="M20 21h-4v-4m0 4l5-5M6.5 9.504l-3.5-2L5 4M3 7.504l6.83-1.87M4 16l4-1l1 4m-1-4l-3.5 6M21 5l-.5 4l-4-.5m4 .5L16 3.5" />
               </svg>
-            </span><span class="mode-title">Випадковий тест</span><span class="mode-description" id="random-test-description">20 питань для обраної категорії</span><span class="mode-arrow">↗</span>
+            </span><span class="mode-title">Випадковий тест</span><span class="mode-description"
+              id="random-test-description">20 питань для обраної категорії</span><span class="mode-arrow">↗</span>
           </button>
           <button class="mode-card" type="button" data-mode="topic">
             <span class="mode-number">02</span><span class="mode-icon">
@@ -249,7 +290,9 @@
         <section class="seo-content" aria-labelledby="seo-home-title">
           <p class="eyebrow">Roadwise — онлайн-тренажер ПДР</p>
           <h2 id="seo-home-title">Готуйся до теоретичного іспиту з ПДР України</h2>
-          <p>Проходь онлайн-тести ПДР для водіїв, тренуй окремі теми або перевіряй знання у форматі білетів. Roadwise безкоштовний, працює без реєстрації та без реклами. Результати й прогрес тестів зберігаються у твоєму браузері.</p>
+          <p>Проходь онлайн-тести ПДР для водіїв, тренуй окремі теми або перевіряй знання у форматі білетів. Roadwise
+            безкоштовний, працює без реєстрації та без реклами. Результати й прогрес тестів зберігаються у твоєму
+            браузері.</p>
           <div class="seo-feature-list">
             <p><strong>Безкоштовно:</strong> тренуйся без оплати й прихованих тарифів.</p>
             <p><strong>Без реєстрації:</strong> відкривай сайт і переходь до тестів одразу.</p>
@@ -264,7 +307,9 @@
             <a href="/znaky-zaboronni/">Тести на заборонні знаки</a>
             <a href="/huzhovyi-transport/">Правила для гужового транспорту</a>
           </nav>
-          <p>У каталозі є теми про дорожній рух і знаки, обов’язки водіїв та пішоходів, проїзд перехресть, швидкість, зупинку й стоянку, безпеку руху, першу допомогу, а також додаткові питання до категорій A, B, C, D, BE та T.</p>
+          <p>У каталозі є теми про дорожній рух і знаки, обов’язки водіїв та пішоходів, проїзд перехресть, швидкість,
+            зупинку й стоянку, безпеку руху, першу допомогу, а також додаткові питання до категорій A, B, C, D, BE та T.
+          </p>
         </section>
       </section>
 
@@ -273,11 +318,14 @@
           <div>
             <p class="eyebrow">Підготовка до іспиту</p>
             <h1>Тести за білетами.</h1>
-            <p class="tickets-description" id="tickets-description">Обери категорію посвідчення, щоб переглянути відповідні білети.</p>
+            <p class="tickets-description" id="tickets-description">Обери категорію посвідчення, щоб переглянути
+              відповідні білети.</p>
           </div>
-          <div class="tickets-summary"><strong id="tickets-count">6</strong><span id="tickets-summary-label">категорій</span></div>
+          <div class="tickets-summary"><strong id="tickets-count">6</strong><span
+              id="tickets-summary-label">категорій</span></div>
         </div>
-        <button class="tickets-category-back hidden" type="button" id="tickets-category-back">← Обрати іншу категорію</button>
+        <button class="tickets-category-back hidden" type="button" id="tickets-category-back">← Обрати іншу
+          категорію</button>
         <div id="tickets-status" class="tickets-status">Спочатку обери категорію посвідчення.</div>
         <div id="ticket-list" class="ticket-list"></div>
       </section>
@@ -327,8 +375,7 @@
                   d="M5 8.2c0-1.68 0-2.52.327-3.162a3 3 0 0 1 1.311-1.311C7.28 3.4 8.12 3.4 9.8 3.4h4.4c1.68 0 2.52 0 3.162.327a3 3 0 0 1 1.311 1.311C19 5.68 19 6.52 19 8.2V20l-7-3.938L5 20z" />
               </svg> <span id="save-button-label">Зберегти</span></button>
             <button class="report-button" type="button" id="report-button">
-              <svg aria-hidden="true" role="img" width="14"
-                height="14" viewBox="0 0 1113 1000"
+              <svg aria-hidden="true" role="img" width="14" height="14" viewBox="0 0 1113 1000"
                 style="color: rgb(255, 183, 51); opacity: 1; transform: rotate(0deg);">
                 <path fill="currentColor"
                   d="M1113 920q0 39-27.5 59.5T1018 1000H95q-40 0-67.5-21T0 920q0-30 18-61L479 55q33-55 78-55t76 55l462 805q18 32 18 60M626 409V263H487v146q0 14 2 26.5t5.5 28T500 490l26 162h59l27-162q2-10 6-26t6-28.5t2-26.5m0 387q0-29-20.5-49T556 727q-28 0-48.5 20T487 796t20.5 49.5T556 866q29 0 49.5-20.5T626 796">
@@ -337,14 +384,18 @@
           </div>
         </div>
         <div class="question-action-bar hidden" id="question-action-bar">
-          <button class="secondary-button question-previous-button" type="button" id="previous-button" disabled><span aria-hidden="true">←</span>Попереднє</button>
+          <button class="secondary-button question-previous-button" type="button" id="previous-button" disabled><span
+              aria-hidden="true">←</span>Попереднє</button>
           <div class="question-action-slot">
-            <button class="check-answer-button question-action-control" type="button" id="check-answer-button" disabled>Перевірити відповідь</button>
-          <button class="next-button question-next-button" type="button" id="next-button" disabled><span></span>Наступне питання
-            <svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 20 20" aria-hidden="true">
-              <path fill="currentColor" d="M18 9.804v1.392l-5.688 5.883l-1.436-1.39L14.93 11.5H1v-2h13.923l-4.047-4.165l1.434-1.394z" />
-            </svg>
-          </button>
+            <button class="check-answer-button question-action-control" type="button" id="check-answer-button"
+              disabled>Перевірити відповідь</button>
+            <button class="next-button question-next-button" type="button" id="next-button"
+              disabled><span></span>Наступне питання
+              <svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 20 20" aria-hidden="true">
+                <path fill="currentColor"
+                  d="M18 9.804v1.392l-5.688 5.883l-1.436-1.39L14.93 11.5H1v-2h13.923l-4.047-4.165l1.434-1.394z" />
+              </svg>
+            </button>
           </div>
         </div>
         <div class="test-result hidden" id="test-result">
@@ -354,20 +405,32 @@
             <p id="results-subtitle">Твій результат збережено локально.</p>
           </div>
           <div class="result-score" id="result-score">
-            <div class="score-ring"><strong id="result-percent">0%</strong><span id="result-percent-label">результат</span></div>
+            <div class="score-ring"><strong id="result-percent">0%</strong><span
+                id="result-percent-label">результат</span></div>
             <div class="result-breakdown" id="result-breakdown">
-              <div><span class="result-dot correct"></span><strong id="correct-count">0</strong><span>правильних</span></div>
+              <div><span class="result-dot correct"></span><strong id="correct-count">0</strong><span>правильних</span>
+              </div>
               <div><span class="result-dot wrong"></span><strong id="wrong-count">0</strong><span>помилок</span></div>
-              <div><span class="result-dot neutral"></span><strong id="result-total">20</strong><span>усього</span></div>
-              <div id="result-duration" class="hidden"><span>Час складання: </span><strong id="result-duration-value">00:00</strong></div>
+              <div><span class="result-dot neutral"></span><strong id="result-total">20</strong><span>усього</span>
+              </div>
+              <div id="result-duration" class="hidden"><span>Час складання: </span><strong
+                  id="result-duration-value">00:00</strong></div>
             </div>
           </div>
           <div class="results-actions" id="results-actions">
-            <button class="primary-button" type="button" id="retry-button"><span></span><span>Пройти ще раз</span><span></span></button>
-            <button class="secondary-button" type="button" id="result-back-button" data-view="home"><span></span>До меню<span></span></button>
+            <button class="primary-button" type="button" id="retry-button"><span></span><span>Пройти ще
+                раз</span><span></span></button>
+            <button class="secondary-button" type="button" id="result-back-button" data-view="home"><span></span>До
+              меню<span></span></button>
           </div>
           <button class="secondary-button share-result-button" type="button" id="share-result-button">
-            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><path d="m8.7 10.7 6.6-4.4M8.7 13.3l6.6 4.4"></path></svg>
+            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+              stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="18" cy="5" r="3"></circle>
+              <circle cx="6" cy="12" r="3"></circle>
+              <circle cx="18" cy="19" r="3"></circle>
+              <path d="m8.7 10.7 6.6-4.4M8.7 13.3l6.6 4.4"></path>
+            </svg>
             Поділитися результатом
           </button>
           <p class="share-result-status" id="share-result-status" role="status" aria-live="polite"></p>
@@ -376,7 +439,12 @@
       </section>
 
       <section id="results-view" class="view">
-        <div class="section-heading"><div><p class="eyebrow">Аналітика</p><h2>Твоя статистика</h2></div></div>
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">Аналітика</p>
+            <h2>Твоя статистика</h2>
+          </div>
+        </div>
         <div class="results-stats-list hidden" id="results-stats">
           <div><span>Всього тестів</span><strong id="stat-total-tests">0</strong></div>
           <div><span>Всього питань</span><strong id="stat-total-questions">0</strong></div>
@@ -386,13 +454,24 @@
           <div><span>Помилки на повторенні</span><strong id="stat-errors-review">0</strong></div>
         </div>
         <div class="weekly-stats hidden" id="weekly-stats">
-          <div class="weekly-stats-heading"><div><p class="eyebrow">Останні 7 днів</p><h3>Ритм підготовки</h3></div><span class="weekly-stats-note">кожен день окремою групою</span></div>
-          <div class="weekly-chart-legend"><span><i class="legend-topic"></i>За темами</span><span><i class="legend-ticket"></i>Білети</span><span><i class="legend-exams"></i>Іспити</span><span><i class="legend-total"></i>Усього</span><span><i class="legend-failed"></i>Не складено</span></div>
-          <div class="weekly-chart-scroll"><div class="weekly-chart" id="weekly-stats-chart" role="img" aria-label="Статистика тестів за останні 7 днів"></div></div>
+          <div class="weekly-stats-heading">
+            <div>
+              <p class="eyebrow">Останні 7 днів</p>
+              <h3>Ритм підготовки</h3>
+            </div><span class="weekly-stats-note">кожен день окремою групою</span>
+          </div>
+          <div class="weekly-chart-legend"><span><i class="legend-topic"></i>За темами</span><span><i
+                class="legend-ticket"></i>Білети</span><span><i class="legend-exams"></i>Іспити</span><span><i
+                class="legend-total"></i>Усього</span><span><i class="legend-failed"></i>Не складено</span></div>
+          <div class="weekly-chart-scroll">
+            <div class="weekly-chart" id="weekly-stats-chart" role="img"
+              aria-label="Статистика тестів за останні 7 днів"></div>
+          </div>
         </div>
         <div class="weekly-stats-empty" id="weekly-stats-empty" role="status">
           <p>Тут з’явиться графік, щойно ти почнеш свій шлях до водійського посвідчення.</p>
-          <img style="max-width: 100%; height: auto;" src="/images/design/stats-example.jpg" alt="Приклад графіка статистики">
+          <img style="max-width: 100%; height: auto;" src="/images/design/stats-example.jpg"
+            alt="Приклад графіка статистики">
         </div>
         <div class="empty-state hidden" id="results-empty-state">
           <p class="eyebrow">Ще немає завершених тестів</p>
@@ -421,13 +500,19 @@
                 d="M18 9.804v1.392l-5.688 5.883l-1.436-1.39L14.93 11.5H1v-2h13.923l-4.047-4.165l1.434-1.394z" />
             </svg></button>
           <button class="saved-clear-button" type="button" id="saved-clear-all">
-            <svg xmlns="http://www.w3.org/2000/svg" width="14px" height="14px" viewBox="0 0 16 16"><title>remove</title><path fill="currentColor" fill-rule="evenodd" d="M5.75 3V1.5h4.5V3zm-1.5 0V1a1 1 0 0 1 1-1h5.5a1 1 0 0 1 1 1v2h2.5a.75.75 0 0 1 0 1.5h-.365l-.743 9.653A2 2 0 0 1 11.148 16H4.852a2 2 0 0 1-1.994-1.847L2.115 4.5H1.75a.75.75 0 0 1 0-1.5zm-.63 1.5h8.76l-.734 9.538a.5.5 0 0 1-.498.462H4.852a.5.5 0 0 1-.498-.462z" clipRle="evenodd"/></svg>
+            <svg xmlns="http://www.w3.org/2000/svg" width="14px" height="14px" viewBox="0 0 16 16">
+              <title>remove</title>
+              <path fill="currentColor" fill-rule="evenodd"
+                d="M5.75 3V1.5h4.5V3zm-1.5 0V1a1 1 0 0 1 1-1h5.5a1 1 0 0 1 1 1v2h2.5a.75.75 0 0 1 0 1.5h-.365l-.743 9.653A2 2 0 0 1 11.148 16H4.852a2 2 0 0 1-1.994-1.847L2.115 4.5H1.75a.75.75 0 0 1 0-1.5zm-.63 1.5h8.76l-.734 9.538a.5.5 0 0 1-.498.462H4.852a.5.5 0 0 1-.498-.462z"
+                clipRle="evenodd" />
+            </svg>
           </button>
         </div>
         <div class="saved-list" id="saved-list"></div>
         <div class="empty-state" id="saved-empty-state">
           <p class="eyebrow">Ще немає збережених питань</p>
-          <h2 id="saved-empty-heading" tabindex="-1">Натисни «Зберегти» під час проходження тесту, щоб додати питання сюди</h2>
+          <h2 id="saved-empty-heading" tabindex="-1">Натисни «Зберегти» під час проходження тесту, щоб додати питання
+            сюди</h2>
         </div>
       </section>
 
@@ -464,15 +549,19 @@
         <div class="answer-mode-options" role="radiogroup" aria-label="Режим надання відповіді">
           <label class="answer-mode-option">
             <input type="radio" name="answer-mode" value="instant" />
-            <span class="answer-mode-copy"><strong>Одразу показувати результат</strong><span>Після вибору одразу видно, чи відповідь правильна. Далі переходиш кнопкою.</span></span>
+            <span class="answer-mode-copy"><strong>Одразу показувати результат</strong><span>Після вибору одразу видно,
+                чи відповідь правильна. Далі переходиш кнопкою.</span></span>
           </label>
           <label class="answer-mode-option">
             <input type="radio" name="answer-mode" value="check" />
-            <span class="answer-mode-copy"><strong>Спочатку перевірити</strong><span>Обери відповідь, натисни «Перевірити», а тоді переходь далі. Вибір можна змінити до перевірки.</span></span>
+            <span class="answer-mode-copy"><strong>Спочатку перевірити</strong><span>Обери відповідь, натисни
+                «Перевірити», а тоді переходь далі. Вибір можна змінити до перевірки.</span></span>
           </label>
           <label class="answer-mode-option">
             <input type="radio" name="answer-mode" value="auto-correct" />
-            <span class="answer-mode-copy"><strong>Автоперехід після правильної відповіді</strong><span>Правильна відповідь одразу веде далі. Якщо помилишся, зможеш перейти самостійно або подивитися правильну.</span></span>
+            <span class="answer-mode-copy"><strong>Автоперехід після правильної відповіді</strong><span>Правильна
+                відповідь одразу веде далі. Якщо помилишся, зможеш перейти самостійно або подивитися
+                правильну.</span></span>
           </label>
         </div>
         <label class="instructor-mode-option" for="instructor-mode-toggle">
@@ -530,15 +619,34 @@
       <button class="next-button" type="button" id="exam-failed-continue">Продовжити тест <span>→</span></button>
     </div>
   </div>
-  <div class="report-modal hidden" id="leave-test-modal" role="dialog" aria-modal="true" aria-labelledby="leave-test-title" aria-describedby="leave-test-description">
+  <div class="report-modal hidden" id="leave-test-modal" role="dialog" aria-modal="true"
+    aria-labelledby="leave-test-title" aria-describedby="leave-test-description">
     <div class="report-dialog restart-dialog">
       <p class="eyebrow">Незавершений тест</p>
       <h2 id="leave-test-title">Покинути тест?</h2>
-      <p class="report-question" id="leave-test-description">Результат і час тесту не збережуться. Допущені помилки залишаться для повторення.</p>
+      <p class="report-question" id="leave-test-description">Результат і час тесту не збережуться. Допущені помилки
+        залишаться для повторення.</p>
       <div class="restart-actions">
         <button class="next-button" type="button" id="leave-test-cancel">Продовжити тест</button>
         <button class="secondary-button" type="button" id="leave-test-confirm">Покинути тест</button>
       </div>
+    </div>
+  </div>
+  <div class="rating-modal hidden" id="name-modal" role="dialog" aria-modal="true" aria-labelledby="name-modal-title">
+    <div class="rating-dialog feature-dialog name-dialog">
+      <p class="eyebrow">Знайомство</p>
+      <h2 id="name-modal-title">Як до тебе звертатись?</h2>
+      <p>Вкажи ім’я або псевдонім, щоб з’явитися в рейтингу.</p>
+      <form id="name-form">
+        <label class="name-field" for="profile-name-input">Твоє ім’я
+          <input id="profile-name-input" name="name" type="text" maxlength="30" autocomplete="nickname" required />
+        </label>
+        <p class="name-form-status" id="name-form-status" role="status"></p>
+        <div class="feature-dialog-actions">
+          <button type="submit" class="rating-confirm" id="name-save-button">Зберегти ім’я</button>
+          <button type="button" class="feature-later-button" id="name-later-button">Пізніше</button>
+        </div>
+      </form>
     </div>
   </div>
   <div class="rating-modal hidden" id="rating-modal" role="dialog" aria-modal="true" aria-labelledby="rating-title">
@@ -565,7 +673,8 @@
       <button type="button" class="rating-confirm" id="rating-confirm" disabled>Підтвердити</button>
     </div>
   </div>
-  <div class="rating-modal hidden" id="bug-report-thanks-modal" role="dialog" aria-modal="true" aria-labelledby="bug-report-thanks-title" aria-describedby="bug-report-thanks-description">
+  <div class="rating-modal hidden" id="bug-report-thanks-modal" role="dialog" aria-modal="true"
+    aria-labelledby="bug-report-thanks-title" aria-describedby="bug-report-thanks-description">
     <div class="rating-dialog feature-dialog">
       <p class="eyebrow">Дякуємо за уважність</p>
       <h2 id="bug-report-thanks-title">Дякуємо, за твоє повідомлення про помилку!</h2>
@@ -575,18 +684,21 @@
       </div>
     </div>
   </div>
-  <div class="rating-modal hidden" id="targeted-feedback-modal" role="dialog" aria-modal="true" aria-labelledby="targeted-feedback-title">
+  <div class="rating-modal hidden" id="targeted-feedback-modal" role="dialog" aria-modal="true"
+    aria-labelledby="targeted-feedback-title">
     <div class="rating-dialog targeted-feedback-dialog">
       <button class="rating-close" type="button" id="targeted-feedback-close" aria-label="Закрити">×</button>
       <div id="targeted-feedback-content">
         <p class="eyebrow">Маєш хвилинку для Roadwise?</p>
         <h2 id="targeted-feedback-title">Бачимо, ти тут активно тренуєшся</h2>
-        <p>Схоже, тобі є що сказати. Можна поставити 5 коротких питань, щоб зробити досвід кращим? Бонусів не обіцяємо: тут і так усе безкоштовно.</p>
+        <p>Схоже, тобі є що сказати. Можна поставити 5 коротких питань, щоб зробити досвід кращим? Бонусів не обіцяємо:
+          тут і так усе безкоштовно.</p>
         <button type="button" class="rating-confirm" id="targeted-feedback-start">Так, питай</button>
       </div>
     </div>
   </div>
-  <div class="rating-modal hidden" id="random-category-modal" role="dialog" aria-modal="true" aria-labelledby="random-category-title">
+  <div class="rating-modal hidden" id="random-category-modal" role="dialog" aria-modal="true"
+    aria-labelledby="random-category-title">
     <div class="rating-dialog feature-dialog random-category-dialog">
       <p class="eyebrow">Підготовка до іспиту</p>
       <h2 id="random-category-title">Яку категорію складаєш?</h2>
@@ -600,7 +712,8 @@
         <span>Запам'ятати і більше не питати</span>
       </label>
       <div class="feature-dialog-actions">
-        <button type="button" class="rating-confirm" id="random-category-start" disabled>Почати тест <span aria-hidden="true">→</span></button>
+        <button type="button" class="rating-confirm" id="random-category-start" disabled>Почати тест <span
+            aria-hidden="true">→</span></button>
         <button type="button" class="feature-later-button" id="random-category-cancel">Скасувати</button>
       </div>
     </div>
@@ -621,23 +734,29 @@
       <p class="eyebrow">Незавершений тест</p>
       <h2 id="restart-title">Почати спочатку чи продовжити?</h2>
       <div class="restart-test-info" id="restart-test-info" aria-live="polite"></div>
-      <p class="report-question" id="restart-description">Якщо почати спочатку, поточний прогрес цього тесту буде втрачено.</p>
+      <p class="report-question" id="restart-description">Якщо почати спочатку, поточний прогрес цього тесту буде
+        втрачено.</p>
       <div class="restart-actions">
-        <button class="primary-button" type="button" id="restart-new"><span></span> Почати новий тест<span></span></button>
+        <button class="primary-button" type="button" id="restart-new"><span></span> Почати новий
+          тест<span></span></button>
         <button class="next-button" type="button" id="restart-continue"><span></span>Продовжити<span></span></button>
         <button class="secondary-button" type="button" id="restart-cancel"><span></span>Скасувати<span></span></button>
       </div>
     </div>
   </div>
-  <div class="report-modal hidden" id="saved-clear-modal" role="dialog" aria-modal="true" aria-labelledby="saved-clear-title" aria-describedby="saved-clear-description">
+  <div class="report-modal hidden" id="saved-clear-modal" role="dialog" aria-modal="true"
+    aria-labelledby="saved-clear-title" aria-describedby="saved-clear-description">
     <div class="report-dialog saved-clear-dialog">
       <button class="report-close" type="button" id="saved-clear-close" aria-label="Закрити">×</button>
       <p class="eyebrow">Підтвердження дії</p>
       <h2 id="saved-clear-title">Видалити всі збережені питання?</h2>
-      <p class="report-question" id="saved-clear-description">Усі збережені питання буде видалено без можливості відновлення.</p>
+      <p class="report-question" id="saved-clear-description">Усі збережені питання буде видалено без можливості
+        відновлення.</p>
       <div class="saved-clear-actions">
-        <button style="width: 50%; justify-content: center;" class="secondary-button" type="button" id="saved-clear-cancel">Скасувати</button>
-        <button style="width: 50%;" class="saved-clear-confirm" type="button" id="saved-clear-confirm">Так, видалити всі</button>
+        <button style="width: 50%; justify-content: center;" class="secondary-button" type="button"
+          id="saved-clear-cancel">Скасувати</button>
+        <button style="width: 50%;" class="saved-clear-confirm" type="button" id="saved-clear-confirm">Так, видалити
+          всі</button>
       </div>
     </div>
   </div>

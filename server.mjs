@@ -48,7 +48,7 @@ const excludedAnalyticsVisitors = new Set([
   "b23cfece3870fdc9affba62aad11d1af",
   "530821532936155f5aabe36598f3f105"
 ]);
-const mimeTypes = { ".css": "text/css; charset=utf-8", ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".mjs": "text/javascript; charset=utf-8", ".json": "application/json; charset=utf-8", ".txt": "text/plain; charset=utf-8", ".xml": "application/xml; charset=utf-8", ".jpg": "image/jpeg", ".png": "image/png" };
+const mimeTypes = { ".css": "text/css; charset=utf-8", ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".mjs": "text/javascript; charset=utf-8", ".json": "application/json; charset=utf-8", ".txt": "text/plain; charset=utf-8", ".xml": "application/xml; charset=utf-8", ".svg": "image/svg+xml", ".jpg": "image/jpeg", ".png": "image/png" };
 
 let analytics = loadAnalytics();
 let analyticsWrite = Promise.resolve();
@@ -60,6 +60,12 @@ const analyticsRateLimit = new Map();
 function loadAnalytics() {
   try {
     const saved = JSON.parse(fs.readFileSync(analyticsPath, "utf8"));
+    const visitors = saved.visitors || {};
+    for (const visitor of Object.values(visitors)) {
+      if (typeof visitor.name !== "string") visitor.name = "";
+      if (!Number.isSafeInteger(visitor.points) || visitor.points < 0) visitor.points = 0;
+      if (!Array.isArray(visitor.scoredTests)) visitor.scoredTests = [];
+    }
     return {
       totalPageViews: saved.totalPageViews || 0,
       totalUniqueVisitors: saved.totalUniqueVisitors || 0,
@@ -70,7 +76,7 @@ function loadAnalytics() {
       totalRatings: saved.totalRatings || 0,
       ratings: saved.ratings || { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 },
       daily: saved.daily || {},
-      visitors: saved.visitors || {}
+      visitors
     };
   } catch {
     return { totalPageViews: 0, totalUniqueVisitors: 0, totalReturningVisitors: 0, totalTestStarts: 0, totalTestsCompleted: 0, totalQuestionsAnswered: 0, totalRatings: 0, ratings: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 }, daily: {}, visitors: {} };
@@ -129,9 +135,113 @@ function analyticsDay(day = new Date().toISOString().slice(0, 10)) {
 
 function visitorRecord(visitorId, now) {
   const visitor = analytics.visitors[visitorId] || { firstSeen: now, lastSeen: now, visits: 0, testStarts: 0, testsCompleted: 0, questionsAnswered: 0 };
+  if (typeof visitor.name !== "string") visitor.name = "";
+  if (!Number.isSafeInteger(visitor.points) || visitor.points < 0) visitor.points = 0;
+  if (!Array.isArray(visitor.scoredTests)) visitor.scoredTests = [];
   visitor.activityByDay ||= {};
   visitor.feedbackSurvey ||= { status: "not_started", answers: [], version: targetedSurveyVersion };
   return visitor;
+}
+
+function publicLeaderboard(visitorId) {
+  const visitor = analytics.visitors[visitorId];
+  const rankedVisitors = Object.entries(analytics.visitors)
+    .filter(([, entry]) => typeof entry.name === "string" && entry.name.trim())
+    .map(([id, entry]) => ({ id, name: entry.name, points: Number.isSafeInteger(entry.points) ? entry.points : 0 }))
+    .sort((first, second) => second.points - first.points || first.name.localeCompare(second.name, "uk"))
+  const rank = rankedVisitors.findIndex((entry) => entry.id === visitorId);
+  return {
+    profile: {
+      name: visitor?.name || "",
+      points: Number.isSafeInteger(visitor?.points) ? visitor.points : 0,
+      rank: rank === -1 ? null : rank + 1
+    },
+    leaders: rankedVisitors.slice(0, 10).map(({ name, points }) => ({ name, points }))
+  };
+}
+
+function leaderboardScorePayload(payload) {
+  if (!payload || typeof payload !== "object") return null;
+  const validId = typeof payload.completionId === "string" &&
+    /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(payload.completionId);
+  const validMode = ["random", "ticket", "topic"].includes(payload.mode);
+  const validResult = Number.isInteger(payload.total) && payload.total > 0 && payload.total <= 1000 &&
+    Number.isInteger(payload.correct) && payload.correct >= 0 && payload.correct <= payload.total;
+  return validId && validMode && validResult
+    ? { completionId: payload.completionId, mode: payload.mode, total: payload.total, correct: payload.correct }
+    : null;
+}
+
+function leaderboardPoints({ mode, total, correct }) {
+  const percent = correct / total * 100;
+  if (mode === "topic") return percent >= 70 ? 1 : 0;
+  if (percent === 100) return 7;
+  if (percent >= 90) return 5;
+  if (percent >= 70) return 3;
+  return 0;
+}
+
+async function saveLeaderboardName(request, response) {
+  try {
+    const payload = JSON.parse(await readBody(request));
+    const name = typeof payload?.name === "string" ? payload.name.trim() : "";
+    if (!name || Array.from(name).length > 30 || /[\u0000-\u001f\u007f]/.test(name)) {
+      sendJson(response, 400, { error: "Вкажіть ім’я довжиною до 30 символів" });
+      return;
+    }
+    const visitorId = getVisitorId(request);
+    setVisitorCookie(response, visitorId);
+    const now = new Date().toISOString();
+    const visitor = visitorRecord(visitorId, now);
+    visitor.name = name;
+    visitor.lastSeen = now;
+    analytics.visitors[visitorId] = visitor;
+    try {
+      await saveAnalytics();
+    } catch (error) {
+      reportCriticalError(error, "leaderboard-name-write");
+      sendJson(response, 500, { error: "Не вдалося зберегти ім’я" });
+      return;
+    }
+    sendJson(response, 200, publicLeaderboard(visitorId));
+  } catch (error) {
+    const status = error.message === "Повідомлення завелике" ? 413 : error instanceof SyntaxError ? 400 : 500;
+    sendJson(response, status, { error: "Не вдалося зберегти ім’я" });
+  }
+}
+
+async function recordLeaderboardScore(request, response) {
+  try {
+    const payload = leaderboardScorePayload(JSON.parse(await readBody(request)));
+    if (!payload) {
+      sendJson(response, 400, { error: "Некоректний результат тесту" });
+      return;
+    }
+    const visitorId = getVisitorId(request);
+    setVisitorCookie(response, visitorId);
+    const now = new Date().toISOString();
+    const visitor = visitorRecord(visitorId, now);
+    if (visitor.scoredTests.some((test) => test.completionId === payload.completionId)) {
+      sendJson(response, 200, { awardedPoints: 0, points: visitor.points, duplicate: true });
+      return;
+    }
+    const awardedPoints = leaderboardPoints(payload);
+    visitor.points += awardedPoints;
+    visitor.scoredTests.push({ completionId: payload.completionId, mode: payload.mode, awardedPoints, completedAt: now });
+    visitor.lastSeen = now;
+    analytics.visitors[visitorId] = visitor;
+    try {
+      await saveAnalytics();
+    } catch (error) {
+      reportCriticalError(error, "leaderboard-score-write");
+      sendJson(response, 500, { error: "Не вдалося зберегти бали" });
+      return;
+    }
+    sendJson(response, 200, { awardedPoints, points: visitor.points, duplicate: false });
+  } catch (error) {
+    const status = error.message === "Повідомлення завелике" ? 413 : error instanceof SyntaxError ? 400 : 500;
+    sendJson(response, status, { error: "Не вдалося зберегти бали" });
+  }
 }
 
 function visitorActivityDay(visitor, date) {
@@ -1336,7 +1446,7 @@ const server = http.createServer((request, response) => {
     return;
   }
   if (handleSeoRequest(request, response, requestPath)) return;
-  if (request.method === "OPTIONS" && (requestPath === "/api/questions/by-ids" || requestPath === "/api/report-question" || requestPath === "/api/feedback" || requestPath === "/api/analytics/event" || requestPath === "/api/visitor-thanks" || requestPath === "/api/targeted-feedback" || requestPath === "/api/targeted-feedback-dismiss")) {
+  if (request.method === "OPTIONS" && (requestPath === "/api/questions/by-ids" || requestPath === "/api/report-question" || requestPath === "/api/feedback" || requestPath === "/api/analytics/event" || requestPath === "/api/visitor-thanks" || requestPath === "/api/targeted-feedback" || requestPath === "/api/targeted-feedback-dismiss" || requestPath === "/api/leaderboard/name" || requestPath === "/api/leaderboard/score")) {
     response.writeHead(204, response.corsHeaders);
     response.end();
     return;
@@ -1357,6 +1467,12 @@ const server = http.createServer((request, response) => {
     getTargetedFeedbackPrompt(request, response);
     return;
   }
+  if (request.method === "GET" && requestPath === "/api/leaderboard") {
+    const visitorId = getVisitorId(request);
+    setVisitorCookie(response, visitorId);
+    sendJson(response, 200, publicLeaderboard(visitorId));
+    return;
+  }
   if (request.method === "GET" && requestPath === "/api/analytics") {
     if (!analyticsKey || request.headers["x-analytics-key"] !== analyticsKey) {
       sendJson(response, 401, { error: "Unauthorized" });
@@ -1375,6 +1491,10 @@ const server = http.createServer((request, response) => {
     if (allowTargetedSurveyRequest(request, response)) submitTargetedFeedback(request, response);
   } else if (request.method === "POST" && requestPath === "/api/targeted-feedback-dismiss") {
     if (allowTargetedSurveyRequest(request, response)) dismissTargetedFeedback(request, response);
+  } else if (request.method === "POST" && requestPath === "/api/leaderboard/name") {
+    if (allowAnalyticsEvent(request, response)) saveLeaderboardName(request, response);
+  } else if (request.method === "POST" && requestPath === "/api/leaderboard/score") {
+    if (allowAnalyticsEvent(request, response)) recordLeaderboardScore(request, response);
   } else if (request.method === "POST" && requestPath === "/api/client-error") {
     reportClientError(request, response);
   } else if (request.method === "POST" && requestPath === "/api/visitor-thanks") {
