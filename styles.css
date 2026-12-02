@@ -676,20 +676,22 @@ button {
     object-fit: cover;
 }
 .stats-grid {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    /* display: grid; */
+    display: flex;
+    /* grid-template-columns: repeat(2, minmax(0, 1fr)); */
     gap: 12px;
     height: 75px;
     margin: 24px 0 32px;
 }
 .stat-card {
     background: var(--white);
-    height: 75px;
-    min-height: 75px;
-    max-height: 75px;
+    height: 95px;
+    min-height: 95px;
+    max-height: 95px;
     padding: 8px 12px;
     border: 1px solid var(--line);
     display: grid;
+    gap: 6px;
     grid-template-columns: 1fr auto;
     align-items: center;
     box-sizing: border-box;
@@ -702,6 +704,7 @@ button {
 .stat-foot {
     color: var(--muted);
     font-size: 12px;
+    text-wrap: wrap;
 }
 .stat-card-accent .stat-label {
     color: var(--mint-dark);
@@ -1499,14 +1502,14 @@ button {
         grid-template-columns: 1fr;
     }
     .stats-grid {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
+        /* grid-template-columns: repeat(2, minmax(0, 1fr)); */
         height: 75px;
         margin: 20px 0 28px;
     }
     .stat-card {
-        height: 75px;
-        min-height: 75px;
-        max-height: 75px;
+        height: 95px;
+        min-height: 95px;
+        max-height: 95px;
     }
     .mode-card {
         min-height: 175px;

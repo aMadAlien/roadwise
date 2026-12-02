@@ -26,12 +26,12 @@ export function StatisticsPage({ setView, history, requestMode, resultStats, err
         <>
           <p className="client-lead">Пройдено {history.length} тестів. Результати збережено на цьому пристрої.</p>
           <div className="client-results-stats">
-            <article><span>Всього тестів</span><strong>{history.length}</strong></article>
+            <article><span>Всього тестів пройдено</span><strong>{history.length}</strong></article>
             <article><span>Всього питань</span><strong>{resultStats.totalQuestions}</strong></article>
             <article><span>Правильних відповідей</span><strong>{resultStats.totalCorrect}</strong></article>
             <article><span>Іспитів складено / не складено</span><strong>{resultStats.passedExams} / {resultStats.failedExams}</strong></article>
-            <article><span>Помилок у тестах</span><strong>{resultStats.totalErrors}</strong></article>
-            <article><span>Питань для повторення</span><strong>{errors.length}</strong></article>
+            <article><span>Помилок у тестах за весь час</span><strong>{resultStats.totalErrors}</strong></article>
+            <article><span>Питань для повторення наразі</span><strong>{errors.length}</strong></article>
           </div>
           <section className="client-weekly-stats" aria-labelledby="weekly-stats-title">
             <p className="client-eyebrow">Останні 7 днів</p>

@@ -51,7 +51,7 @@ button {
   cursor: pointer;
   box-shadow:
     5px 5px 10px var(--button-shadow-color),
-    -8px -8px 16px #ffffff;
+    -8px -8px 16px #ffffff94;
   transition: box-shadow 0.2s ease;
 }
 
@@ -497,7 +497,7 @@ button {
   box-shadow:
     0 4px 12px rgba(255, 255, 255, 0.3) inset,
     /* 0 -3px 8px rgba(30, 70, 40, 0.08) inset, */ 0 -3px 18px rgba(36, 121, 155, 0.536) inset,
-    0 8px 15px rgba(30, 70, 40, 0.12),
+    0 8px 15px rgba(30, 70, 40, 0.42),
     0 20px 35px rgba(30, 70, 40, 0.1);
 
   z-index: -1;
@@ -637,7 +637,7 @@ button {
 
 .client-stats {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(3, 1fr);
   gap: 12px;
   margin: 24px 0 44px;
 }

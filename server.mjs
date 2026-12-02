@@ -326,6 +326,7 @@ function publicAnalytics() {
     const currentStreak = dates.length && (dates[dates.length - 1] === today || dates[dates.length - 1] === yesterday) ? streak : 0;
     return {
       id,
+      name: visitor.name || "",
       firstSeen: visitor.firstSeen,
       lastSeen: visitor.lastSeen,
       visits: visitor.visits || 0,

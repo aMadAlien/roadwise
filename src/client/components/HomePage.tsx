@@ -47,7 +47,7 @@ export function HomePage({
       </section>
 
       <section className="client-hero__start-block">
-        <img src="./images/design/notebook.png" alt="" />
+        <img src="/images/design/notebook.png" alt="" />
         {/* <div className="client-hero__start"></div> */}
         <div className="">
           <p className="rotate-[-3deg] -ml-1 my-3 text-[clamp(1.1rem,5.8cqw,1.5rem)] font-bold leading-[120%]">Обирай режим і починай тест!</p>
@@ -61,12 +61,12 @@ export function HomePage({
       <section className="client-hero__stats-block">
         <div className="client-hero__stats absolute"></div>
 
-        <div className="flex gap-2 items-center ml-2">
+        <div className="flex gap-2 items-center ml-2 rotate-[1deg]">
           <svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" role="img" width="20" height="20" viewBox="0 0 24 24" style={{ opacity: 1, transform: 'rotate(0deg)', color: 'rgb(42, 141, 67)' }}><path fill="currentColor" d="M21 21H3v-2h18zM8 10H4v7h4zm6-7h-4v14h4zm6 3h-4v11h4z"></path></svg>
           <p className="text-[clamp(0.7rem,3.4cqw,0.875rem)] font-semibold text-gray-300">Наша статистика</p>
         </div>
 
-        <div className="flex gap-2 items-center w-[80%] ml-6">
+        <div className="flex gap-2 items-center w-[80%] ml-6 rotate-[-1deg]">
 
           <div className="">
             <div className="text-[clamp(1.6rem,8.7cqw,2.25rem)] leading-[100%] text-white font-bold">208</div>
@@ -105,12 +105,12 @@ export function HomePage({
           <strong>{streakDays}</strong>
           <small>днів поспіль</small>
         </article>
-        <article>
+        {/* <article>
           <span>Прогрес тем</span>
           <strong>{topicProgressStats.passed}</strong>
           <small>тем із результатом 90%+</small>
           <small>{topicProgressStats.notStarted} ще не розпочато</small>
-        </article>
+        </article> */}
       </section>
 
       <section className="client-section">

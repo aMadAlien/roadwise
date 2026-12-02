@@ -48,3 +48,17 @@ test("summary shows active users and visitors with a current streak of at least 
   assert.match(html, /Активні за 7 днів<\/span><strong>1<\/strong>/);
   assert.match(html, /Поточний стрік від 2 днів<\/span><strong>1<\/strong>/);
 });
+
+test("monthly summary renders month totals across calendar month boundaries", () => {
+  context.renderMonthly({
+    daily: {
+      "2026-01-31": { uniqueVisitors: 3, testStarts: 4, testsCompleted: 2 },
+      "2026-02-02": { uniqueVisitors: 2, testStarts: 3, testsCompleted: 1 }
+    }
+  });
+  const html = elements.get("#monthly-table").innerHTML;
+  assert.match(html, /<td>Увесь період<\/td>\s*<td>2<\/td>\s*<td>7<\/td>\s*<td>3<\/td>/);
+  assert.match(html, /лютий 2026/);
+  assert.match(html, /<td>лютий 2026 р\.<\/td>\s*<td>1<\/td>\s*<td>3<\/td>\s*<td>1<\/td>/);
+  assert.match(html, /<td>січень 2026 р\.<\/td>\s*<td>3<\/td>\s*<td>4<\/td>\s*<td>2<\/td>/);
+});

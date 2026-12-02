@@ -98,7 +98,7 @@ function renderVisitors(data) {
   $("#visitors-table").innerHTML = filteredVisitors.length
     ? filteredVisitors.map((visitor) => `
       <tr>
-        <td class="visitor-id" title="${escapeHtml(visitor.id)}">${escapeHtml(visitor.id.slice(0, 12))}…</td>
+        <td class="visitor-id" title="${escapeHtml(visitor.id)}">${visitor.name ? escapeHtml(visitor.name) : escapeHtml(visitor.id.slice(0, 12))}</td >
         <td>${formatDate(visitor.lastSeen, true)}</td>
         <td>${formatNumber(visitor.visits)}</td>
         <td>${formatNumber(visitor.activeDays)}</td>
@@ -214,18 +214,20 @@ function renderMonthly(data) {
 
 function renderDays(data) {
   const days = Object.entries(data.daily || {}).sort(([first], [second]) => second.localeCompare(first));
+  console.log('run', days)
   $("#days-table").innerHTML = days.length
     ? days.map(([date, activity]) => `
       <tr>
         <td>${escapeHtml(dayLabel(date))}</td>
         <td>${formatNumber(activity.views)}</td>
         <td>${formatNumber(activity.uniqueVisitors)}</td>
+        <td>${formatNumber(activity.newVisitors)}</td>
         <td>${formatNumber(activity.testStarts)}</td>
         <td>${formatNumber(activity.testsCompleted)}</td>
         <td>${formatNumber(activity.questionsAnswered)}</td>
       </tr>
     `).join("")
-    : '<tr><td class="empty-row" colspan="6">Поки немає даних.</td></tr>';
+    : '<tr><td class="empty-row" colspan="7">Поки немає даних.</td></tr>';
 }
 
 function renderDashboard(data) {

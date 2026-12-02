@@ -49,8 +49,8 @@ export function AppHeader() {
   return (
     <aside className={`client-sidebar${collapsed ? " is-collapsed" : ""}`}>
       <button className="client-sidebar-brand" type="button" onClick={() => setView("home")} aria-label="Roadwise — головна">
-        <img className="client-sidebar-logo-wide" src="images/logo-wide.svg" alt="" />
-        <img className="client-sidebar-logo-compact" src="images/logo-compact.svg" alt="" />
+        <img className="client-sidebar-logo-wide" src="/images/logo-wide.svg" alt="" />
+        <img className="client-sidebar-logo-compact" src="/images/logo-compact.svg" alt="" />
       </button>
       <button
         className="client-sidebar-toggle"
