@@ -120,14 +120,33 @@ button {
   min-height: 100dvh;
 }
 
-.client-sidebar {
+.client-sidebar-slot {
   position: sticky;
   top: 0;
+  z-index: 9;
+  height: 100vh;
+  height: 100dvh;
+  flex: 0 0 64px;
+}
+
+.client-sidebar-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  border: 0;
+  background: transparent;
+  cursor: default;
+}
+
+.client-sidebar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 2;
   display: flex;
   width: 250px;
   height: 100vh;
   height: 100dvh;
-  flex: 0 0 250px;
   flex-direction: column;
   overflow-y: auto;
   overflow-x: hidden;
@@ -135,15 +154,30 @@ button {
   border-right: 1px solid #d8e5dc;
   background: #eff7fa;
   color: #708077;
-  transition:
-    width 180ms ease,
-    flex-basis 180ms ease;
+  box-shadow: 10px 0 32px rgb(23 35 31 / 14%);
+  transition: width 180ms ease, box-shadow 180ms ease;
 }
 
 .client-sidebar.is-collapsed {
   width: 64px;
-  flex-basis: 64px;
   align-items: center;
+  box-shadow: none;
+}
+
+@media (max-width: 800px) {
+  .client-sidebar {
+    width: 200px;
+  }
+
+  .client-sidebar-backdrop {
+    background: rgb(23 35 31 / 18%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .client-sidebar {
+    transition: none;
+  }
 }
 
 .client-sidebar-brand {

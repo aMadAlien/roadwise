@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useAppContext } from "../AppState";
 
 type IconName = "home" | "test" | "tickets" | "results" | "saved" | "errors" | "settings" | "feedback";
@@ -28,7 +28,16 @@ function SidebarIcon({ name }: { name: IconName }) {
 
 export function AppHeader() {
   const { view, setView, openTickets, openErrors, review: { savedQuestions, errors } } = useAppContext();
-  const [collapsed, setCollapsed] = useState(() => window.matchMedia("(max-width: 800px)").matches);
+  const [collapsed, setCollapsed] = useState(true);
+
+  useEffect(() => {
+    if (collapsed) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setCollapsed(true);
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [collapsed]);
 
   const navigation: {
     label: string;
@@ -47,49 +56,52 @@ export function AppHeader() {
     ];
 
   return (
-    <aside className={`client-sidebar${collapsed ? " is-collapsed" : ""}`}>
-      <button className="client-sidebar-brand" type="button" onClick={() => setView("home")} aria-label="Roadwise — головна">
-        <img className="client-sidebar-logo-wide" src="/images/logo-wide.svg" alt="" />
-        <img className="client-sidebar-logo-compact" src="/images/logo-compact.svg" alt="" />
-      </button>
-      <button
-        className="client-sidebar-toggle"
-        type="button"
-        onClick={() => setCollapsed((current) => !current)}
-        aria-label={collapsed ? "Розгорнути меню" : "Згорнути меню"}
-        aria-expanded={!collapsed}
-        title={collapsed ? "Розгорнути меню" : "Згорнути меню"}
-      >
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d={collapsed ? "m9 18 6-6-6-6" : "m15 18-6-6 6-6"} /></svg>
-      </button>
-      <nav className="client-sidebar-nav" aria-label="Основна навігація">
-        {navigation.map(({ label, icon, active, onClick, count }) => (
-          <button
-            className={`client-sidebar-link${active ? " is-active" : ""}`}
-            type="button"
-            key={label}
-            onClick={onClick}
-            aria-label={label}
-            title={collapsed ? label : undefined}
-          >
-            <SidebarIcon name={icon} />
-            <span className="client-sidebar-label">{label}</span>
-            {count !== undefined && count > 0 && <span className={`${label == "Помилки" ? "client-sidebar-badge--error " : ""}client-sidebar-badge`}>{count}</span>}
-          </button>
-        ))}
-      </nav>
-      <div className="client-sidebar-bottom">
-        <button
-          className={`client-sidebar-link${view === "feedback" ? " is-active" : ""}`}
-          type="button"
-          onClick={() => setView("feedback")}
-          aria-label="Зворотний зв’язок"
-          title={collapsed ? "Зворотний зв’язок" : undefined}
-        >
-          <SidebarIcon name="feedback" />
-          <span className="client-sidebar-label">Зворотний зв’язок</span>
+    <div className="client-sidebar-slot">
+      {!collapsed && <button className="client-sidebar-backdrop" type="button" aria-label="Згорнути меню" onClick={() => setCollapsed(true)} />}
+      <aside className={`client-sidebar${collapsed ? " is-collapsed" : ""}`}>
+        <button className="client-sidebar-brand" type="button" onClick={() => { setCollapsed(true); setView("home"); }} aria-label="Roadwise — головна">
+          <img className="client-sidebar-logo-wide" src="/images/logo-wide.svg" alt="" />
+          <img className="client-sidebar-logo-compact" src="/images/logo-compact.svg" alt="" />
         </button>
-      </div>
-    </aside >
+        <button
+          className="client-sidebar-toggle"
+          type="button"
+          onClick={() => setCollapsed((current) => !current)}
+          aria-label={collapsed ? "Розгорнути меню" : "Згорнути меню"}
+          aria-expanded={!collapsed}
+          title={collapsed ? "Розгорнути меню" : "Згорнути меню"}
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d={collapsed ? "m9 18 6-6-6-6" : "m15 18-6-6 6-6"} /></svg>
+        </button>
+        <nav className="client-sidebar-nav" aria-label="Основна навігація">
+          {navigation.map(({ label, icon, active, onClick, count }) => (
+            <button
+              className={`client-sidebar-link${active ? " is-active" : ""}`}
+              type="button"
+              key={label}
+              onClick={() => { setCollapsed(true); onClick(); }}
+              aria-label={label}
+              title={collapsed ? label : undefined}
+            >
+              <SidebarIcon name={icon} />
+              <span className="client-sidebar-label">{label}</span>
+              {count !== undefined && count > 0 && <span className={`${label == "Помилки" ? "client-sidebar-badge--error " : ""}client-sidebar-badge`}>{count}</span>}
+            </button>
+          ))}
+        </nav>
+        <div className="client-sidebar-bottom">
+          <button
+            className={`client-sidebar-link${view === "feedback" ? " is-active" : ""}`}
+            type="button"
+            onClick={() => { setCollapsed(true); setView("feedback"); }}
+            aria-label="Зворотний зв’язок"
+            title={collapsed ? "Зворотний зв’язок" : undefined}
+          >
+            <SidebarIcon name="feedback" />
+            <span className="client-sidebar-label">Зворотний зв’язок</span>
+          </button>
+        </div>
+      </aside>
+    </div>
   );
 }
