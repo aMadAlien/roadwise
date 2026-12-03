@@ -199,7 +199,7 @@
                 d="M362.113 206.66c0 29.917-24.253 54.17-54.17 54.17s-54.17-24.253-54.17-54.17s24.253-54.17 54.17-54.17s54.17 24.253 54.17 54.17m27.229-115.881c-19.044 0-34.482 15.438-34.482 34.482s15.438 34.482 34.482 34.482s34.482-15.438 34.482-34.482s-15.438-34.482-34.482-34.482">
               </path>
             </svg>
-            Експрес</button>
+          </button>
           <section class="express-panel" id="express-panel" role="dialog" aria-label="Експрес-тест" hidden>
             <button type="button" class="express-close" id="express-close" aria-label="Закрити">×</button>
             <div id="express-content"></div>
@@ -658,6 +658,18 @@
       <div class="restart-actions">
         <button class="next-button" type="button" id="leave-test-cancel">Продовжити тест</button>
         <button class="secondary-button" type="button" id="leave-test-confirm">Покинути тест</button>
+      </div>
+    </div>
+  </div>
+  <div class="rating-modal hidden" id="leaderboard-invite-modal" role="dialog" aria-modal="true"
+    aria-labelledby="leaderboard-invite-title" aria-describedby="leaderboard-invite-description">
+    <div class="rating-dialog feature-dialog">
+      <button class="rating-close" type="button" id="leaderboard-invite-close" aria-label="Закрити">×</button>
+      <p class="eyebrow">Рейтинг користувачів</p>
+      <h2 id="leaderboard-invite-title">Твої бали вже чекають!</h2>
+      <p id="leaderboard-invite-description">У тебе вже <strong id="leaderboard-invite-points"></strong>. Додай ім’я або псевдонім, щоб брати участь у рейтингу.</p>
+      <div class="feature-dialog-actions">
+        <button type="button" class="rating-confirm" id="leaderboard-invite-try">Спробувати <span>→</span></button>
       </div>
     </div>
   </div>

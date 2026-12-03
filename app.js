@@ -1,6 +1,7 @@
 import { AVAILABLE_TOPICS, INSTRUCTOR_MODE_CONFIG, RANDOM_TEST_CATEGORIES } from "./available-topics.js";
 import { migrateLegacyTopicTest, readTopicTests, removeTopicTest, saveCompletedTopicTest, saveTopicTest } from "./topic-test-storage.js";
 import { initExpressTest } from "./express-test.js";
+import { initLeaderboardInvite } from "./leaderboard-invite.js";
 
 migrateLegacyTopicTest();
 const state = { questions: [], topicCatalog: [], topicIds: {}, topicCache: new Map(), ticketCache: new Map(), ticketProgress: JSON.parse(localStorage.getItem("roadwise-ticket-progress") || "{}"), ticketCategory: null, ticketNumber: null, selectedCategory: null, instructorMode: localStorage.getItem("roadwise-instructor-mode") === "1", activeInstructorTest: false, currentTest: [], currentIndex: 0, selectedAnswer: null, mode: "random", topic: null, lastResult: null, examFailed: false, errors: JSON.parse(localStorage.getItem("roadwise-errors") || "[]"), history: JSON.parse(localStorage.getItem("roadwise-history") || "[]"), topicProgress: JSON.parse(localStorage.getItem("roadwise-topic-progress") || "{}"), timerInterval: null, timerStartedAt: null, savedQuestions: JSON.parse(localStorage.getItem("roadwise-saved") || "[]"), answerMode: (localStorage.getItem("roadwise-answer-mode") || "instant") };
@@ -11,6 +12,8 @@ let pendingTestStart = null;
 let pendingLeaveView = null;
 let resumeToastTest = null;
 let leaderboardProfileName = "";
+let leaderboardProfilePoints = 0;
+let leaderboardInvite = null;
 const $ = (selector) => document.querySelector(selector);
 const shuffle = (items) => [...items].sort(() => Math.random() - 0.5);
 const dataRequestVersion = Date.now().toString(36);
@@ -574,6 +577,7 @@ function renderLeaderboardRows(leaders, profile) {
 function renderLeaderboard(data) {
   leaderboardProfileName = data.profile.name || "";
   const points = Number.isSafeInteger(data.profile.points) ? data.profile.points : 0;
+  leaderboardProfilePoints = points;
   const profileButton = $("#profile-name-button");
   profileButton.textContent = leaderboardProfileName || "Додати ім’я";
   profileButton.setAttribute("aria-label", leaderboardProfileName ? `Змінити ім’я: ${leaderboardProfileName}` : "Додати ім’я");
@@ -581,6 +585,7 @@ function renderLeaderboard(data) {
   $("#profile-points-label").textContent = pluralizeUk(points, "бал", "бали", "балів");
   renderLeaderboardRows(data.leaders, data.profile);
   $("#leaderboard-status").classList.add("hidden");
+  leaderboardInvite?.update(data.profile);
 }
 
 async function loadLeaderboard() {
@@ -664,7 +669,7 @@ async function trackLeaderboardScore(result) {
 function showRatingPrompt() {
   if (!isReturningVisitor || state.history.length < 5 || localStorage.getItem("roadwise-rating")) return;
   window.setTimeout(() => {
-    if ($("#name-modal").classList.contains("hidden")) $("#rating-modal").classList.remove("hidden");
+    if ($("#name-modal").classList.contains("hidden") && $("#leaderboard-invite-modal").classList.contains("hidden")) $("#rating-modal").classList.remove("hidden");
   }, 650);
 }
 
@@ -1396,6 +1401,7 @@ function renderWeeklyStatsChart() {
 }
 
 function init() {
+  leaderboardInvite = initLeaderboardInvite({ openNameModal, pluralizeUk });
   initExpressTest({
     getTopics: () => {
       if (!state.topicCatalog.length) throw new Error("Зачекай, поки завантажаться теми, і спробуй ще раз.");
@@ -1578,9 +1584,9 @@ function init() {
   window.addEventListener("error", (event) => reportClientError(event.error || new Error(event.message)));
   window.addEventListener("unhandledrejection", (event) => reportClientError(event.reason || new Error("Unhandled promise rejection")));
   loadLeaderboard().then((data) => {
-    if (!data.profile.name && localStorage.getItem("roadwise-name-prompt-dismissed") !== "1") {
+    if (!data.profile.name && data.profile.points < 15 && localStorage.getItem("roadwise-name-prompt-dismissed") !== "1") {
       window.setTimeout(() => {
-        if (!leaderboardProfileName && localStorage.getItem("roadwise-name-prompt-dismissed") !== "1") openNameModal();
+        if (!leaderboardProfileName && leaderboardProfilePoints < 15 && localStorage.getItem("roadwise-name-prompt-dismissed") !== "1") openNameModal();
       }, 650);
     }
   }).catch((error) => {
