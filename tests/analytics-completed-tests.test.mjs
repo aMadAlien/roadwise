@@ -188,6 +188,18 @@ test("completed tests are recorded per visitor and leaderboard scores are saved 
       message.includes("⚠️ Помилка в питанні") &&
       message.includes(`Ім’я користувача: Перейменований\nID користувача: ${firstId}`)
     ));
+    const expressId = "00000000-0000-4000-8000-000000000010";
+    assert.equal((await score(firstId, expressId, "express", 5, 6)).status, 400);
+    const express = await score(firstId, expressId, "express", 5, 5);
+    assert.equal((await express.json()).awardedPoints, 2);
+    assert.equal((await (await score(firstId, expressId, "express", 5, 5)).json()).duplicate, true);
+    assert.equal((await score(firstId, "00000000-0000-4000-8000-000000000011", "express", 5, 5)).status, 429);
+    const oneMistake = await score(secondId, "00000000-0000-4000-8000-000000000012", "express", 4, 5);
+    assert.equal((await oneMistake.json()).awardedPoints, 1);
+    const twoMistakes = await score("22222222222222222222222222222222", "00000000-0000-4000-8000-000000000013", "express", 3, 5);
+    assert.equal((await twoMistakes.json()).awardedPoints, 1);
+    const threeMistakes = await score("33333333333333333333333333333333", "00000000-0000-4000-8000-000000000014", "express", 2, 5);
+    assert.equal((await threeMistakes.json()).awardedPoints, 0);
   } finally {
     if (server && server.exitCode === null) {
       server.kill();

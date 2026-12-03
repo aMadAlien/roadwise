@@ -1,5 +1,6 @@
 import { AVAILABLE_TOPICS, INSTRUCTOR_MODE_CONFIG, RANDOM_TEST_CATEGORIES } from "./available-topics.js";
 import { migrateLegacyTopicTest, readTopicTests, removeTopicTest, saveCompletedTopicTest, saveTopicTest } from "./topic-test-storage.js";
+import { initExpressTest } from "./express-test.js";
 
 migrateLegacyTopicTest();
 const state = { questions: [], topicCatalog: [], topicIds: {}, topicCache: new Map(), ticketCache: new Map(), ticketProgress: JSON.parse(localStorage.getItem("roadwise-ticket-progress") || "{}"), ticketCategory: null, ticketNumber: null, selectedCategory: null, instructorMode: localStorage.getItem("roadwise-instructor-mode") === "1", activeInstructorTest: false, currentTest: [], currentIndex: 0, selectedAnswer: null, mode: "random", topic: null, lastResult: null, examFailed: false, errors: JSON.parse(localStorage.getItem("roadwise-errors") || "[]"), history: JSON.parse(localStorage.getItem("roadwise-history") || "[]"), topicProgress: JSON.parse(localStorage.getItem("roadwise-topic-progress") || "{}"), timerInterval: null, timerStartedAt: null, savedQuestions: JSON.parse(localStorage.getItem("roadwise-saved") || "[]"), answerMode: (localStorage.getItem("roadwise-answer-mode") || "instant") };
@@ -1395,6 +1396,22 @@ function renderWeeklyStatsChart() {
 }
 
 function init() {
+  initExpressTest({
+    getTopics: () => {
+      if (!state.topicCatalog.length) throw new Error("Зачекай, поки завантажаться теми, і спробуй ще раз.");
+      return availableTopicCatalog().filter((topic) => {
+        const progress = state.topicProgress[topic.file.replace(/\.json$/, "")];
+        return progress?.status === "completed" && progress.percent >= 90;
+      });
+    },
+    getTicketProgress: () => state.ticketProgress,
+    loadTopicQuestions,
+    loadTicket,
+    loadLeaderboard,
+    trackAnalyticsEvent,
+    reportClientError,
+    showAppError
+  });
   renderLeaderboardRows([]);
   const sidebarToggle = $("#sidebar-toggle");
   const appShell = $(".app-shell");

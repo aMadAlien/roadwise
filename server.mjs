@@ -170,9 +170,10 @@ function leaderboardScorePayload(payload) {
   if (!payload || typeof payload !== "object") return null;
   const validId = typeof payload.completionId === "string" &&
     /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(payload.completionId);
-  const validMode = ["random", "ticket", "topic"].includes(payload.mode);
+  const validMode = ["random", "ticket", "topic", "express"].includes(payload.mode);
   const validResult = Number.isInteger(payload.total) && payload.total > 0 && payload.total <= 1000 &&
-    Number.isInteger(payload.correct) && payload.correct >= 0 && payload.correct <= payload.total;
+    Number.isInteger(payload.correct) && payload.correct >= 0 && payload.correct <= payload.total &&
+    (payload.mode !== "express" || payload.total === 5);
   return validId && validMode && validResult
     ? { completionId: payload.completionId, mode: payload.mode, total: payload.total, correct: payload.correct }
     : null;
@@ -180,6 +181,7 @@ function leaderboardScorePayload(payload) {
 
 function leaderboardPoints({ mode, total, correct }) {
   const percent = correct / total * 100;
+  if (mode === "express") return correct === 5 ? 2 : correct >= 3 ? 1 : 0;
   if (mode === "topic") return percent >= 70 ? 1 : 0;
   if (percent === 100) return 7;
   if (percent >= 90) return 5;
@@ -231,7 +233,20 @@ async function recordLeaderboardScore(request, response) {
     const now = new Date().toISOString();
     const visitor = visitorRecord(visitorId, now);
     if (visitor.scoredTests.some((test) => test.completionId === payload.completionId)) {
+      try {
+        await saveAnalytics();
+      } catch (error) {
+        reportCriticalError(error, "leaderboard-score-write");
+        sendJson(response, 500, { error: "Не вдалося зберегти бали" });
+        return;
+      }
       sendJson(response, 200, { awardedPoints: 0, points: visitor.points, duplicate: true });
+      return;
+    }
+    if (payload.mode === "express" && visitor.scoredTests.some((test) =>
+      test.mode === "express" && Date.parse(test.completedAt) > Date.now() - 24 * 60 * 60 * 1000
+    )) {
+      sendJson(response, 429, { error: "Наступна спроба експрес-тесту буде доступна через добу." });
       return;
     }
     const awardedPoints = leaderboardPoints(payload);

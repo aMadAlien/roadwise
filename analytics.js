@@ -122,7 +122,7 @@ function renderVisitorDetails() {
   }
   const dates = Object.entries(visitor.activityByDay || {}).sort(([first], [second]) => second.localeCompare(first));
   const completedTests = [...(visitor.completedTests || [])].sort((first, second) => second.completedAt.localeCompare(first.completedAt));
-  const testModes = { random: "Іспит", topic: "Тема", ticket: "Білет", mistakes: "Помилки", saved: "Збережені питання" };
+  const testModes = { random: "Іспит", topic: "Тема", ticket: "Білет", mistakes: "Помилки", saved: "Збережені питання", express: "Експрес-тест" };
   panel.classList.remove("hidden");
   panel.innerHTML = `
     <h3>Активність користувача</h3>
