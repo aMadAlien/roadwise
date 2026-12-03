@@ -105,10 +105,11 @@ function renderVisitors(data) {
         <td>${formatNumber(visitor.currentStreak)} / ${formatNumber(visitor.bestStreak)} дн.</td>
         <td>${formatNumber(visitor.testStarts)}</td>
         <td>${formatNumber(visitor.testsCompleted)}</td>
+        <td>${formatNumber(visitor.points)}</td>
         <td><button class="details-button" type="button" data-visitor-id="${escapeHtml(visitor.id)}">Деталі</button></td>
       </tr>
     `).join("")
-    : '<tr><td class="empty-row" colspan="8">Користувачів не знайдено.</td></tr>';
+    : '<tr><td class="empty-row" colspan="9">Користувачів не знайдено.</td></tr>';
   renderVisitorDetails();
 }
 
@@ -214,7 +215,6 @@ function renderMonthly(data) {
 
 function renderDays(data) {
   const days = Object.entries(data.daily || {}).sort(([first], [second]) => second.localeCompare(first));
-  console.log('run', days)
   $("#days-table").innerHTML = days.length
     ? days.map(([date, activity]) => `
       <tr>

@@ -349,6 +349,7 @@ function publicAnalytics() {
       testsCompleted: visitor.testsCompleted || 0,
       questionsAnswered: visitor.questionsAnswered || 0,
       activeDays: dates.length,
+      points: visitor.points || 0,
       currentStreak,
       bestStreak,
       activityByDay,
