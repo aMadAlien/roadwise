@@ -9,6 +9,7 @@ import { useAppBootstrap } from "./useAppBootstrap";
 import { useFeedbackActions } from "./useFeedbackActions";
 import { useModalKeyboard } from "./useModalKeyboard";
 import { useTestActions } from "./useTestActions";
+import { useLeaderboard } from "./useLeaderboard";
 import { isTopicAvailable } from "../quiz";
 import { INSTRUCTOR_MODE_KEY } from "../storage";
 import type { RandomCategory, View } from "../types";
@@ -39,6 +40,7 @@ export function useAppState() {
   }
 
   const bootstrap = useAppBootstrap({ showError, clearError });
+  const leaderboard = useLeaderboard(view, bootstrap.promptsReady);
   const review = useReviewQuestions();
   const tickets = useTickets();
   const topicTests = useTopicTests();
@@ -52,6 +54,7 @@ export function useAppState() {
     showError,
     clearError,
     checkTargetedSurvey: () => survey.checkTargetedSurvey(),
+    recordLeaderboardScore: leaderboard.recordScore,
   });
 
   useLayoutEffect(() => {
@@ -75,6 +78,7 @@ export function useAppState() {
     loading: bootstrap.loading,
     promptsReady: bootstrap.promptsReady,
     ratingOpen: bootstrap.ratingOpen,
+    otherPromptOpen: leaderboard.nameOpen || leaderboard.inviteOpen || leaderboard.welcomeOpen,
   });
   const feedback = useFeedbackActions({ quiz, setRatingOpen: bootstrap.setRatingOpen });
   const actions = useTestActions({
@@ -112,12 +116,19 @@ export function useAppState() {
     surveyOpen: survey.surveyOpen,
     surveySending: survey.surveySending,
     closeSurvey: survey.closeTargetedSurvey,
+    nameOpen: leaderboard.nameOpen,
+    closeName: leaderboard.closeName,
+    inviteOpen: leaderboard.inviteOpen,
+    closeInvite: () => leaderboard.dismissInvite(),
+    welcomeOpen: leaderboard.welcomeOpen,
+    closeWelcome: () => leaderboard.setWelcomeOpen(false),
   });
 
   return {
     view,
     setView,
     quiz,
+    leaderboard,
     review,
     topicTests,
     tickets: tickets.tickets,

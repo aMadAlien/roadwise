@@ -3,6 +3,7 @@ import type { useStatistics } from "../hooks/useStatistics";
 import type { HistoryEntry, Question, SavedTopicTest, View } from "../types";
 import { ResumeTestNotice } from "./Notices";
 import Button from "../elements/Button";
+import { Leaderboard } from "./Leaderboard";
 
 interface Props extends Pick<ReturnType<typeof useStatistics>, "homeAverages" | "streakDays" | "topicProgressStats"> {
   setView: Dispatch<SetStateAction<View>>;
@@ -112,6 +113,8 @@ export function HomePage({
           <small>{topicProgressStats.notStarted} ще не розпочато</small>
         </article> */}
       </section>
+
+      <Leaderboard />
 
       <section className="client-section">
         <div className="client-section-heading">

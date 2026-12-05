@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type Dispatch, type SetStateAction } from "react";
+import { useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { INSTRUCTOR_MODE_CONFIG } from "../../../available-topics.js";
 import { migrateLegacyTopicTest, readCompletedTopicTests, readTopicTests, removeCompletedTopicTest, removeTopicTest, saveCompletedTopicTest, saveTopicTest } from "../../../topic-test-storage.js";
 import { EXAM_PASS_PERCENT } from "../quiz";
@@ -18,12 +18,14 @@ interface QuizOptions {
   showError: (message: string) => void;
   clearError: () => void;
   checkTargetedSurvey: () => Promise<void>;
+  recordLeaderboardScore: (mode: "topic" | "random" | "ticket", total: number, correct: number) => void;
 }
 
 export function useQuiz({
-  view, setView, topics, review, topicTests, recordTicketProgress, showError, clearError, checkTargetedSurvey,
+  view, setView, topics, review, topicTests, recordTicketProgress, showError, clearError, checkTargetedSurvey, recordLeaderboardScore,
 }: QuizOptions) {
   const [history, setHistory] = useState<HistoryEntry[]>(() => readStorage(HISTORY_KEY, []));
+  const finishedRef = useRef(false);
   const [selectedTopic, setSelectedTopic] = useState<TopicEntry | null>(null);
   const [selectedTicket, setSelectedTicket] = useState<number | null>(null);
   const [selectedMode, setSelectedMode] = useState<TestMode>("topic");
@@ -79,6 +81,7 @@ export function useQuiz({
   }, [selectedInstructorMode, timer.now, timerStartedAt, view]);
 
   function beginTopicTest(topic: TopicEntry, shuffledQuestions: Question[]) {
+    finishedRef.current = false;
     setReviewingCompletedTopic(false);
     setSelectedTopic(topic);
     setSelectedTicket(null);
@@ -106,6 +109,7 @@ export function useQuiz({
     testQuestions: Question[],
     options: { topic?: TopicEntry; ticket?: number; category?: TicketCategory; instructorMode?: boolean; startedAt?: number | null } = {},
   ) {
+    finishedRef.current = false;
     setReviewingCompletedTopic(false);
     const sanitizedQuestions = testQuestions.map(
       ({ userAnswer: _answer, pendingAnswer: _pending, showCorrectAnswer: _shown, ...question }) => question,
@@ -158,6 +162,7 @@ export function useQuiz({
       showError("Не вдалося знайти тему для незавершеного тесту. Спробуй почати її заново.");
       return;
     }
+    finishedRef.current = false;
     setSelectedTopic(topic ?? null);
     setSelectedTicket(test.mode === "ticket" ? test.ticket ?? null : null);
     setSelectedMode(test.mode);
@@ -298,6 +303,8 @@ export function useQuiz({
   }
 
   function finishTest() {
+    if (finishedRef.current || !questions.length) return;
+    finishedRef.current = true;
     const correct = questions.filter((question) => question.userAnswer === question.correctAnswer).length;
     const wrongQuestions = questions.filter((question) => question.userAnswer !== question.correctAnswer);
     const percent = Math.round((correct / questions.length) * 100);
@@ -355,6 +362,9 @@ export function useQuiz({
       setSavedTopicTests(readTopicTests());
     }
     setInterruptedTest(readTopicTests().at(-1) ?? null);
+    if (selectedMode === "topic" || selectedMode === "random" || selectedMode === "ticket") {
+      recordLeaderboardScore(selectedMode, questions.length, correct);
+    }
     void fetch("/api/analytics/event", {
       method: "POST",
       headers: { "Content-Type": "application/json" },

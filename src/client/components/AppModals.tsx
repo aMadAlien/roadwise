@@ -4,6 +4,7 @@ import { BugReportThanksModal, RatingModal, ReportQuestionModal } from "./Feedba
 import { LoadingNotice } from "./Notices";
 import { ClearSavedModal } from "./ClearSavedModal";
 import { TargetedSurveyModal } from "./TargetedSurveyModal";
+import { LeaderboardModals } from "./Leaderboard";
 
 export function AppModals() {
   const {
@@ -78,6 +79,7 @@ export function AppModals() {
         />
       )}
       <TargetedSurveyModal survey={survey} />
+      <LeaderboardModals />
       {confirmClearSaved && (
         <ClearSavedModal count={savedQuestions.length} onClear={clearSavedQuestions} onCancel={() => setConfirmClearSaved(false)} />
       )}

@@ -13,10 +13,11 @@ const isSurveyPreview = ["localhost", "127.0.0.1"].includes(window.location.host
   new URLSearchParams(window.location.search).get("survey-test") === "1";
 const surveyPreviewSession = isSurveyPreview ? crypto.randomUUID() : null;
 
-export function useTargetedSurvey({ loading, promptsReady, ratingOpen }: {
+export function useTargetedSurvey({ loading, promptsReady, ratingOpen, otherPromptOpen }: {
   loading: boolean;
   promptsReady: boolean;
   ratingOpen: boolean;
+  otherPromptOpen: boolean;
 }) {
   const [surveyOpen, setSurveyOpen] = useState(false);
   const [surveyAvailable, setSurveyAvailable] = useState(false);
@@ -51,8 +52,8 @@ export function useTargetedSurvey({ loading, promptsReady, ratingOpen }: {
   }, [loading]);
 
   useEffect(() => {
-    if (promptsReady && surveyAvailable && !ratingOpen) setSurveyOpen(true);
-  }, [promptsReady, surveyAvailable, ratingOpen]);
+    if (promptsReady && surveyAvailable && !ratingOpen && !otherPromptOpen) setSurveyOpen(true);
+  }, [promptsReady, surveyAvailable, ratingOpen, otherPromptOpen]);
 
   function closeTargetedSurvey() {
     setSurveyOpen(false);
