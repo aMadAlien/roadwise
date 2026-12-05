@@ -617,6 +617,7 @@ async function saveProfileName(event) {
   event.preventDefault();
   const submitButton = $("#name-save-button");
   const status = $("#name-form-status");
+  if (submitButton.disabled) return;
   submitButton.disabled = true;
   status.textContent = "";
   try {

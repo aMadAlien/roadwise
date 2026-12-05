@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { leaderboardInviteDelay } from "../../../leaderboard-invite.js";
 import { reportClientError } from "../services/clientError";
 import type { View } from "../types";
@@ -38,6 +38,7 @@ export function useLeaderboard(view: View, promptsReady: boolean) {
   const [name, setName] = useState("");
   const [nameStatus, setNameStatus] = useState("");
   const [nameSending, setNameSending] = useState(false);
+  const nameSendingRef = useRef(false);
   const [scoreSending, setScoreSending] = useState(false);
   const [failedScores, setFailedScores] = useState<Score[]>([]);
 
@@ -105,6 +106,8 @@ export function useLeaderboard(view: View, promptsReady: boolean) {
 
   async function saveName(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (nameSendingRef.current) return;
+    nameSendingRef.current = true;
     setNameSending(true);
     setNameStatus("");
     try {
@@ -131,6 +134,7 @@ export function useLeaderboard(view: View, promptsReady: boolean) {
       reportClientError(error instanceof Error ? error : String(error));
       setNameStatus(error instanceof Error ? error.message : "Не вдалося зберегти ім’я.");
     } finally {
+      nameSendingRef.current = false;
       setNameSending(false);
     }
   }

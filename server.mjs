@@ -121,8 +121,10 @@ function parseCookies(request) {
 }
 
 function getVisitorId(request) {
+  if (request.visitorId) return request.visitorId;
   const existing = parseCookies(request)[visitorCookieName];
-  return existing && /^[a-f0-9]{32}$/.test(existing) ? existing : crypto.randomBytes(16).toString("hex");
+  request.visitorId = existing && /^[a-f0-9]{32}$/.test(existing) ? existing : crypto.randomBytes(16).toString("hex");
+  return request.visitorId;
 }
 
 function setVisitorCookie(response, visitorId) {
@@ -1491,6 +1493,9 @@ const server = http.createServer((request, response) => {
     reportCriticalError(error, "request-path");
     sendJson(response, 400, { error: "Некоректний запит" });
     return;
+  }
+  if (request.method !== "OPTIONS" && !parseCookies(request)[visitorCookieName]?.match(/^[a-f0-9]{32}$/)) {
+    setVisitorCookie(response, getVisitorId(request));
   }
   if (handleSeoRequest(request, response, requestPath)) return;
   if (request.method === "OPTIONS" && (requestPath === "/api/questions/by-ids" || requestPath === "/api/report-question" || requestPath === "/api/feedback" || requestPath === "/api/analytics/event" || requestPath === "/api/visitor-thanks" || requestPath === "/api/targeted-feedback" || requestPath === "/api/targeted-feedback-dismiss" || requestPath === "/api/leaderboard/name" || requestPath === "/api/leaderboard/score")) {
