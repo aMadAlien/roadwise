@@ -4,7 +4,7 @@ import tailwindcss from "@tailwindcss/vite";
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
-  base: "/react/",
+  base: "/v3/",
   server: {
     proxy: {
       "/api": "http://localhost:3000",
@@ -13,8 +13,9 @@ export default defineConfig({
     }
   },
   build: {
+    outDir: "dist/v3",
     rollupOptions: {
-      input: "react.html"
+      input: "v3.html"
     }
   }
 });

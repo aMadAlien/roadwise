@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "start": "node --env-file=.env server.mjs",
-    "dev": "vite --open /react.html",
+    "dev": "vite --open /v3.html",
     "build:client": "tsc --noEmit -p tsconfig.client.json && vite build",
     "parse:questions": "node parse-questions.mjs",
     "parse": "tsx src/parser.ts",

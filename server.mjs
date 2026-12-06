@@ -1441,7 +1441,9 @@ function serveStatic(request, response) {
     reportCriticalError(error, "static-path");
     response.writeHead(400); response.end("Bad request"); return;
   }
-  const relativePath = requestedPath === "/" ? "index.html" : requestedPath.replace(/^\//, "");
+  const relativePath = requestedPath.startsWith("/v3/")
+    ? path.join("dist", "v3", requestedPath.slice("/v3/".length) || "v3.html")
+    : requestedPath === "/" ? "index.html" : requestedPath.replace(/^\//, "");
   let filePath = path.resolve(root, relativePath);
   if (process.platform === "win32" ? filePath.toLowerCase() === analyticsPath.toLowerCase() : filePath === analyticsPath) {
     response.writeHead(404); response.end("Not found"); return;
@@ -1498,6 +1500,11 @@ const server = http.createServer((request, response) => {
     setVisitorCookie(response, getVisitorId(request));
   }
   if (handleSeoRequest(request, response, requestPath)) return;
+  if (request.method === "GET" && (requestPath === "/v3" || requestPath === "/v3.html")) {
+    response.writeHead(301, { Location: "/v3/" });
+    response.end();
+    return;
+  }
   if (request.method === "OPTIONS" && (requestPath === "/api/questions/by-ids" || requestPath === "/api/report-question" || requestPath === "/api/feedback" || requestPath === "/api/analytics/event" || requestPath === "/api/visitor-thanks" || requestPath === "/api/targeted-feedback" || requestPath === "/api/targeted-feedback-dismiss" || requestPath === "/api/leaderboard/name" || requestPath === "/api/leaderboard/score")) {
     response.writeHead(204, response.corsHeaders);
     response.end();

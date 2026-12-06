@@ -990,8 +990,11 @@ button.client-mode-card:hover {
 
 .client-back-link {
   display: inline-flex;
-  margin: 0 0 20px;
-  padding: 6px 0;
+  margin: 0 0 18px;
+  padding: 12px 0;
+
+  position: relative;
+  z-index: 5;
 }
 
 .client-topics-page h1 {
@@ -2271,6 +2274,49 @@ button.client-mode-card:hover {
   height: 20px;
   flex: 0 0 auto;
   accent-color: #315a3d;
+}
+
+.client-version-switcher {
+  margin-top: 24px;
+  padding: 18px;
+  border: 1px solid #e0e6e0;
+  border-radius: 14px;
+  background: #fff;
+}
+
+.client-version-switcher h2 {
+  margin: 0 0 6px;
+  color: #17231f;
+  font-size: 1rem;
+}
+
+.client-version-switcher p {
+  margin: 0 0 14px;
+  color: #68756e;
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+.client-version-switcher nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.client-version-switcher a {
+  padding: 9px 13px;
+  border: 1px solid #e0e6e0;
+  border-radius: 9px;
+  color: #17231f;
+  font-size: 0.875rem;
+  text-decoration: none;
+}
+
+.client-version-switcher a[aria-current="page"] {
+  border-color: #6b8d73;
+  background: #edf4ee;
+  color: #315a3d;
+  font-weight: 700;
 }
 
 .client-answer-modes small,

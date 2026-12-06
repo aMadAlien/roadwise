@@ -612,6 +612,41 @@ button {
     height: 20px;
     accent-color: var(--mint-dark);
 }
+.version-switcher {
+    max-width: 760px;
+    margin-top: 20px;
+    padding: 18px;
+    border: 1px solid var(--line);
+    background: var(--white);
+}
+.version-switcher h3 {
+    margin: 0 0 6px;
+    font-size: 15px;
+}
+.version-switcher p {
+    margin: 0 0 14px;
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.5;
+}
+.version-switcher nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+.version-switcher a {
+    padding: 9px 13px;
+    border: 1px solid var(--line);
+    color: var(--ink);
+    font-size: 13px;
+    text-decoration: none;
+}
+.version-switcher a[aria-current="page"] {
+    border-color: var(--mint-dark);
+    background: #f2faf4;
+    color: var(--mint-dark);
+    font-weight: 700;
+}
 .hero-heading {
     display: flex;
     justify-content: space-between;
@@ -1797,6 +1832,13 @@ button {
     padding: 20px;
     background: rgba(23, 35, 31, 0.38);
     animation: rating-fade-in 0.35s ease both;
+}
+body.version-announcement-open {
+    overflow: hidden;
+}
+.version-announcement-dialog > p:not(.eyebrow) {
+    position: relative;
+    z-index: 1;
 }
 .rating-modal.hidden {
     display: none;

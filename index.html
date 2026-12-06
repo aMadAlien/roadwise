@@ -9,6 +9,7 @@
     content="Безкоштовні тести ПДР України онлайн: підготовка до іспиту водія за темами й білетами. Без реєстрації та реклами." />
   <meta name="robots" content="index, follow, max-image-preview:large" />
   <meta name="theme-color" content="#17231f" />
+  <script src="/version-routing.js"></script>
   <meta property="og:locale" content="uk_UA" />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="Roadwise" />
@@ -600,6 +601,14 @@
           </span>
           <input id="instructor-mode-toggle" type="checkbox" />
         </label>
+        <section class="version-switcher" aria-labelledby="version-switcher-title">
+          <h3 id="version-switcher-title">Версія сайту</h3>
+          <p>Обери, якою версією Roadwise користуватися. Вибір збережеться на цьому пристрої.</p>
+          <nav aria-label="Версії сайту">
+            <a href="/" aria-current="page" data-site-version="legacy">Стара версія</a>
+            <a href="/v3/" data-site-version="updated">Оновлена версія</a>
+          </nav>
+        </section>
       </section>
 
       <section id="feedback-view" class="view">
@@ -812,7 +821,25 @@
       </div>
     </div>
   </div>
-  <script type="module" src="app.js?v=20261124-1"></script>
+  <div class="rating-modal hidden" id="version-announcement-modal" role="dialog" aria-modal="true"
+    aria-labelledby="version-announcement-title" aria-describedby="version-announcement-description">
+    <div class="rating-dialog feature-dialog version-announcement-dialog">
+      <p class="eyebrow">Roadwise проходить техогляд</p>
+      <h2 id="version-announcement-title">Ми трохи змінили маршрут</h2>
+      <p id="version-announcement-description">
+        Roadwise не стоїть на місці — він розвивається разом із вами. Ми переставили меблі, підкрутили гайки й
+        переїжджаємо в оновлений дизайн. Правила дорожнього руху не чіпали, обіцяємо!
+      </p>
+      <p>
+        Нова версія ще проходить тест-драйв, тож звична версія поки доступна. Якщо захочеш повернутися, перемикач
+        є в налаштуваннях оновленої версії.
+      </p>
+      <div class="feature-dialog-actions">
+        <button type="button" class="rating-confirm" id="version-announcement-try">Спробуймо! <span aria-hidden="true">→</span></button>
+      </div>
+    </div>
+  </div>
+  <script type="module" src="app.js?v=20261206-1"></script>
 </body>
 
 </html>

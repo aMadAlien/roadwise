@@ -598,6 +598,7 @@ async function loadLeaderboard() {
 }
 
 function openNameModal() {
+  if (!$("#version-announcement-modal").classList.contains("hidden")) return;
   $("#name-form-status").textContent = "";
   $("#profile-name-input").value = leaderboardProfileName;
   $("#name-modal").classList.remove("hidden");
@@ -668,6 +669,7 @@ async function trackLeaderboardScore(result) {
 }
 
 function showRatingPrompt() {
+  if (!$("#version-announcement-modal").classList.contains("hidden")) return;
   if (!isReturningVisitor || state.history.length < 5 || localStorage.getItem("roadwise-rating")) return;
   window.setTimeout(() => {
     if ($("#name-modal").classList.contains("hidden") && $("#leaderboard-invite-modal").classList.contains("hidden")) $("#rating-modal").classList.remove("hidden");
@@ -1402,6 +1404,27 @@ function renderWeeklyStatsChart() {
 }
 
 function init() {
+  if (state.history.length > 0 && localStorage.getItem("roadwise-version-announcement-seen") !== "1") {
+    const announcement = $("#version-announcement-modal");
+    const tryButton = $("#version-announcement-try");
+    announcement.classList.remove("hidden");
+    document.body.classList.add("version-announcement-open");
+    tryButton.focus();
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+      } else if (event.key === "Tab") {
+        event.preventDefault();
+        tryButton.focus();
+      }
+    });
+    tryButton.addEventListener("click", () => {
+      localStorage.setItem("roadwise-version-announcement-seen", "1");
+      localStorage.setItem("roadwise-version-preference", "updated");
+      window.location.assign("/v3/");
+    });
+  }
   leaderboardInvite = initLeaderboardInvite({ openNameModal, pluralizeUk });
   initExpressTest({
     getTopics: () => {
@@ -1475,6 +1498,11 @@ function init() {
   $("#leave-test-cancel").addEventListener("click", cancelLeaveTest);
   $("#leave-test-confirm").addEventListener("click", confirmLeaveTest);
   document.addEventListener("click", (event) => {
+    const versionLink = event.target.closest("[data-site-version]");
+    if (versionLink) {
+      localStorage.setItem("roadwise-version-preference", versionLink.dataset.siteVersion);
+      return;
+    }
     const backButton = event.target.closest(".back-button");
     if (backButton) {
       if (state.mode === "ticket") requestLeaveTest("tickets");

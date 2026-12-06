@@ -36,7 +36,7 @@ export function TicketsPage({
       {category ? (
         <>
           {!(category === "instructor" && instructorMode) && (
-            <button className="client-back-link " type="button" onClick={onChangeCategory}>← Обрати іншу категорію</button>
+            <button className="client-back-link" type="button" onClick={onChangeCategory}>← Обрати іншу категорію</button>
           )}
           <h2>{category === "instructor" ? "Усі теми · режим інструктора" : `Категорія ${RANDOM_TEST_CATEGORIES[category].label}`}</h2>
           {ticketPreview ? (
