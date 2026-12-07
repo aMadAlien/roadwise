@@ -78,7 +78,7 @@ export function useAppState() {
     loading: bootstrap.loading,
     promptsReady: bootstrap.promptsReady,
     ratingOpen: bootstrap.ratingOpen,
-    otherPromptOpen: leaderboard.nameOpen || leaderboard.inviteOpen || leaderboard.welcomeOpen,
+    otherPromptOpen: leaderboard.nameOpen || leaderboard.inviteOpen || leaderboard.welcomeOpen || leaderboard.dailyReward > 0,
   });
   const feedback = useFeedbackActions({ quiz, setRatingOpen: bootstrap.setRatingOpen });
   const actions = useTestActions({
@@ -122,6 +122,8 @@ export function useAppState() {
     closeInvite: () => leaderboard.dismissInvite(),
     welcomeOpen: leaderboard.welcomeOpen,
     closeWelcome: () => leaderboard.setWelcomeOpen(false),
+    dailyRewardOpen: leaderboard.dailyReward > 0,
+    closeDailyReward: leaderboard.dismissDailyReward,
   });
 
   return {

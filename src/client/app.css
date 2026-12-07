@@ -890,6 +890,11 @@ button {
   position: relative;
 }
 
+.client-daily-reward-modal {
+  width: min(100%, 400px);
+  padding: 24px;
+}
+
 .client-leaderboard-close {
   position: absolute;
   top: 12px;

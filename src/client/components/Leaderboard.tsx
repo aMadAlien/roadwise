@@ -37,9 +37,19 @@ export function Leaderboard() {
 
 export function LeaderboardModals() {
   const { leaderboard } = useAppContext();
-  const { data, nameOpen, inviteOpen, welcomeOpen, setWelcomeOpen, name, setName, nameStatus, nameSending, closeName, dismissInvite, saveName } = leaderboard;
+  const { data, nameOpen, inviteOpen, welcomeOpen, setWelcomeOpen, dailyReward, dismissDailyReward, name, setName, nameStatus, nameSending, closeName, dismissInvite, saveName } = leaderboard;
   return (
     <>
+      {dailyReward > 0 && (
+        <div className="client-modal-backdrop" onClick={(event) => { if (event.target === event.currentTarget) dismissDailyReward(); }}>
+          <section className="client-modal client-daily-reward-modal" role="dialog" aria-modal="true" aria-labelledby="client-daily-reward-title">
+            <p className="client-eyebrow">Щоденна нагорода</p>
+            <h2 id="client-daily-reward-title">Твій стрік триває!</h2>
+            <p>Ти отримав <strong>{dailyReward} {pointsLabel(dailyReward)}</strong> за підтримання стріку. Заходь завтра, щоб забрати ще.</p>
+            <div className="client-modal-actions"><button className="client-primary" type="button" onClick={dismissDailyReward}>Чудово!</button></div>
+          </section>
+        </div>
+      )}
       {nameOpen && (
         <div className="client-modal-backdrop" onClick={(event) => { if (event.target === event.currentTarget) closeName(); }}>
           <section className="client-modal" role="dialog" aria-modal="true" aria-labelledby="client-name-title">

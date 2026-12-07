@@ -25,6 +25,8 @@ interface Options {
   closeInvite: () => void;
   welcomeOpen: boolean;
   closeWelcome: () => void;
+  dailyRewardOpen: boolean;
+  closeDailyReward: () => void;
 }
 
 export function useModalKeyboard({
@@ -32,6 +34,7 @@ export function useModalKeyboard({
   showCategoryPicker, closeCategoryPicker, examFailedPrompt, closeExamFailedPrompt, leaveTestPrompt, closeLeaveTestPrompt,
   ratingOpen, closeRating, bugReportThanksOpen, closeBugReportThanks,
   surveyOpen, surveySending, closeSurvey, closeReport, nameOpen, closeName, inviteOpen, closeInvite, welcomeOpen, closeWelcome,
+  dailyRewardOpen, closeDailyReward,
 }: Options) {
   useEffect(() => {
     function handleEscape(event: KeyboardEvent) {
@@ -50,11 +53,12 @@ export function useModalKeyboard({
       if (nameOpen) closeName();
       if (inviteOpen) closeInvite();
       if (welcomeOpen) closeWelcome();
+      if (dailyRewardOpen) closeDailyReward();
     }
     window.addEventListener("keydown", handleEscape);
     return () => window.removeEventListener("keydown", handleEscape);
   }, [
     showReportModal, reportSending, confirmClearSaved, showCategoryPicker, examFailedPrompt, leaveTestPrompt, ratingOpen,
-    bugReportThanksOpen, surveyOpen, surveySending, nameOpen, closeName, inviteOpen, welcomeOpen,
+    bugReportThanksOpen, surveyOpen, surveySending, nameOpen, closeName, inviteOpen, welcomeOpen, dailyRewardOpen,
   ]);
 }

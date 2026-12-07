@@ -29,6 +29,11 @@ test("completed tests are recorded per visitor and leaderboard scores are saved 
     ].join("\n"));
     const firstId = "0123456789abcdef0123456789abcdef";
     const secondId = "11111111111111111111111111111111";
+    const dailyVisitorId = "33333333333333333333333333333333";
+    const streakId = "44444444444444444444444444444444";
+    const brokenStreakId = "55555555555555555555555555555555";
+    const yesterday = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
+    const twoDaysAgo = new Date(Date.now() - 2 * 86_400_000).toISOString().slice(0, 10);
     const retainedTime = new Date(Date.now() - 364 * 86_400_000).toISOString();
     const expiredTime = new Date(Date.now() - 366 * 86_400_000).toISOString();
     await writeFile(path.join(directory, "analytics.json"), JSON.stringify({
@@ -39,6 +44,14 @@ test("completed tests are recorded per visitor and leaderboard scores are saved 
           { completedAt: expiredTime, mode: "random", topic: null, category: "a", ticket: null },
           { completedAt: retainedTime, mode: "random", topic: null, category: "a", ticket: null }
         ]
+      }, [streakId]: {
+        firstSeen: "2020-01-01T00:00:00Z", lastSeen: "2020-01-01T00:00:00Z",
+        visits: 1, testStarts: 0, testsCompleted: 0, questionsAnswered: 0, points: 10,
+        lastDailyRewardDate: yesterday, dailyRewardStreak: 3
+      }, [brokenStreakId]: {
+        firstSeen: "2020-01-01T00:00:00Z", lastSeen: "2020-01-01T00:00:00Z",
+        visits: 1, testStarts: 0, testsCompleted: 0, questionsAnswered: 0, points: 4,
+        lastDailyRewardDate: twoDaysAgo, dailyRewardStreak: 8
       } }
     }));
     const listener = createServer();
@@ -68,6 +81,24 @@ test("completed tests are recorded per visitor and leaderboard scores are saved 
     assert.ok(ready, `Server failed to start: ${output}`);
     assert.equal((await fetch(`${base}/analytics.json`)).status, 404);
     assert.equal((await fetch(`${base}/api/analytics`)).status, 401);
+    const dailyLeaderboard = (id) => fetch(`${base}/api/leaderboard?dailyCheckIn=1`, { headers: { Cookie: `roadwise_visitor=${id}` } });
+    const legacyLeaderboard = await (await fetch(`${base}/api/leaderboard`, {
+      headers: { Cookie: `roadwise_visitor=${dailyVisitorId}` }
+    })).json();
+    assert.equal("dailyReward" in legacyLeaderboard, false);
+    assert.equal(legacyLeaderboard.profile.points, 0);
+    const firstDailyReward = await (await dailyLeaderboard(dailyVisitorId)).json();
+    assert.equal(firstDailyReward.dailyReward, 1);
+    assert.equal(firstDailyReward.profile.points, 1);
+    const repeatedDailyVisit = await (await dailyLeaderboard(dailyVisitorId)).json();
+    assert.equal(repeatedDailyVisit.dailyReward, 0);
+    assert.equal(repeatedDailyVisit.profile.points, 1);
+    const continuedStreak = await (await dailyLeaderboard(streakId)).json();
+    assert.equal(continuedStreak.dailyReward, 2);
+    assert.equal(continuedStreak.profile.points, 12);
+    const restartedStreak = await (await dailyLeaderboard(brokenStreakId)).json();
+    assert.equal(restartedStreak.dailyReward, 1);
+    assert.equal(restartedStreak.profile.points, 5);
     const post = (id, payload) => fetch(`${base}/api/analytics/event`, {
       method: "POST",
       headers: { "Content-Type": "application/json", Cookie: `roadwise_visitor=${id}` },
@@ -142,12 +173,13 @@ test("completed tests are recorded per visitor and leaderboard scores are saved 
       const id = (index + 3).toString(16).padStart(32, "0");
       assert.equal((await leaderboardPost(id, "name", { name: `Учасник ${index + 1}` })).status, 200);
     }
-    const leaderboardResponse = await fetch(`${base}/api/leaderboard`, { headers: { Cookie: `roadwise_visitor=${firstId}` } });
+    const leaderboardResponse = await dailyLeaderboard(firstId);
     const leaderboard = await leaderboardResponse.json();
-    assert.deepEqual(leaderboard.profile, { name: "Перейменований", points: 26, rank: 1 });
+    assert.deepEqual(leaderboard.profile, { name: "Перейменований", points: 27, rank: 1 });
+    assert.equal(leaderboard.dailyReward, 1);
     assert.equal(leaderboard.leaders.length, 10);
     assert.deepEqual(leaderboard.leaders.slice(0, 2), [
-      { name: "Перейменований", points: 26 },
+      { name: "Перейменований", points: 27 },
       { name: "Другий", points: 10 }
     ]);
     const outsiderId = (11).toString(16).padStart(32, "0");
@@ -169,8 +201,10 @@ test("completed tests are recorded per visitor and leaderboard scores are saved 
     assert.equal(saved.visitors[firstId].completedTests.length, 3);
     assert.equal(saved.visitors[secondId].completedTests.length, 2);
     assert.equal(saved.visitors[firstId].name, "Перейменований");
-    assert.equal(saved.visitors[firstId].points, 26);
+    assert.equal(saved.visitors[firstId].points, 27);
     assert.equal(saved.visitors[firstId].scoredTests.length, 7);
+    assert.equal(saved.visitors[streakId].dailyRewardStreak, 4);
+    assert.equal(saved.visitors[brokenStreakId].dailyRewardStreak, 1);
     const telegramMessages = [...output.matchAll(/^TELEGRAM_MOCK:(.+)$/gm)].map(([, message]) => JSON.parse(message));
     const firstNameNotifications = telegramMessages.filter((message) =>
       message.includes("Користувач додав ім’я до рейтингу Roadwise") && message.includes(`ID користувача: ${firstId}`)

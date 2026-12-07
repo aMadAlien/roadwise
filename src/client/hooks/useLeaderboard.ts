@@ -6,6 +6,7 @@ import type { View } from "../types";
 type Leader = { name: string; points: number };
 type Profile = Leader & { rank: number | null };
 export type LeaderboardData = { profile: Profile; leaders: Leader[] };
+type LeaderboardResponse = LeaderboardData & { dailyReward: number };
 type Score = { completionId: string; mode: "random" | "ticket" | "topic"; total: number; correct: number };
 
 const nameDismissedKey = "roadwise-name-prompt-dismissed";
@@ -28,6 +29,11 @@ function isLeaderboardData(value: unknown): value is LeaderboardData {
       "points" in leader && typeof leader.points === "number" && Number.isSafeInteger(leader.points) && leader.points >= 0);
 }
 
+function isLeaderboardResponse(value: unknown): value is LeaderboardResponse {
+  return isLeaderboardData(value) && "dailyReward" in value && typeof value.dailyReward === "number" &&
+    Number.isSafeInteger(value.dailyReward) && value.dailyReward >= 0;
+}
+
 export function useLeaderboard(view: View, promptsReady: boolean) {
   const [data, setData] = useState<LeaderboardData | null>(null);
   const [loading, setLoading] = useState(true);
@@ -35,6 +41,7 @@ export function useLeaderboard(view: View, promptsReady: boolean) {
   const [nameOpen, setNameOpen] = useState(false);
   const [inviteOpen, setInviteOpen] = useState(false);
   const [welcomeOpen, setWelcomeOpen] = useState(false);
+  const [dailyReward, setDailyReward] = useState(0);
   const [name, setName] = useState("");
   const [nameStatus, setNameStatus] = useState("");
   const [nameSending, setNameSending] = useState(false);
@@ -43,23 +50,27 @@ export function useLeaderboard(view: View, promptsReady: boolean) {
   const [failedScores, setFailedScores] = useState<Score[]>([]);
 
   async function loadLeaderboard() {
-    const response = await fetch("/api/leaderboard", { cache: "no-store" });
+    const response = await fetch("/api/leaderboard?dailyCheckIn=1", { cache: "no-store" });
     if (!response.ok) throw new Error(`Не вдалося завантажити рейтинг (${response.status}).`);
     const payload: unknown = await response.json();
-    if (!isLeaderboardData(payload)) throw new Error("Сервер повернув некоректні дані рейтингу.");
+    if (!isLeaderboardResponse(payload)) {
+      throw new Error("Сервер повернув некоректні дані рейтингу.");
+    }
     setData(payload);
     return payload;
   }
 
   useEffect(() => {
-    void loadLeaderboard().catch((error: unknown) => {
+    void loadLeaderboard().then((payload) => {
+      if (payload.dailyReward > 0) setDailyReward(payload.dailyReward);
+    }).catch((error: unknown) => {
       reportClientError(error instanceof Error ? error : String(error));
       setStatus("Не вдалося завантажити рейтинг. Спробуй оновити сторінку.");
     }).finally(() => setLoading(false));
   }, []);
 
   useEffect(() => {
-    if (!data || !promptsReady || view !== "home" || nameOpen || inviteOpen || welcomeOpen) return;
+    if (!data || !promptsReady || view !== "home" || nameOpen || inviteOpen || welcomeOpen || dailyReward > 0) return;
     const profile = data.profile;
     if (profile.name.trim()) return;
     const inviteDelay = leaderboardInviteDelay(profile, Number(localStorage.getItem(inviteDismissedKey)));
@@ -84,7 +95,7 @@ export function useLeaderboard(view: View, promptsReady: boolean) {
     };
     timer = window.setTimeout(showWhenReady, Math.max(showName ? 1000 : inviteDelay ?? 1000, 1000));
     return () => window.clearTimeout(timer);
-  }, [data, promptsReady, view, nameOpen, inviteOpen, welcomeOpen]);
+  }, [data, promptsReady, view, nameOpen, inviteOpen, welcomeOpen, dailyReward]);
 
   function openName() {
     setName(data?.profile.name ?? "");
@@ -102,6 +113,10 @@ export function useLeaderboard(view: View, promptsReady: boolean) {
     localStorage.setItem(inviteDismissedKey, String(Date.now()));
     setInviteOpen(false);
     if (openForm) openName();
+  }
+
+  function dismissDailyReward() {
+    setDailyReward(0);
   }
 
   async function saveName(event: FormEvent<HTMLFormElement>) {
@@ -179,7 +194,7 @@ export function useLeaderboard(view: View, promptsReady: boolean) {
   }
 
   return {
-    data, loading, status, nameOpen, inviteOpen, welcomeOpen, setWelcomeOpen, name, setName,
+    data, loading, status, nameOpen, inviteOpen, welcomeOpen, setWelcomeOpen, dailyReward, dismissDailyReward, name, setName,
     nameStatus, nameSending, scoreSending, failedScores, openName, closeName, dismissInvite, saveName,
     recordScore, retryScore: () => { if (failedScores[0]) void submitScore(failedScores[0]); },
   };

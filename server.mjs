@@ -270,6 +270,34 @@ async function recordLeaderboardScore(request, response) {
   }
 }
 
+async function getLeaderboard(request, response) {
+  const visitorId = getVisitorId(request);
+  setVisitorCookie(response, visitorId);
+  const now = new Date().toISOString();
+  const today = now.slice(0, 10);
+  const yesterday = new Date(Date.parse(`${today}T00:00:00.000Z`) - 86_400_000).toISOString().slice(0, 10);
+  const visitor = visitorRecord(visitorId, now);
+  const lastRewardDate = typeof visitor.lastDailyRewardDate === "string" ? visitor.lastDailyRewardDate : "";
+  const dailyReward = lastRewardDate === today ? 0 : lastRewardDate === yesterday ? 2 : 1;
+  if (dailyReward > 0) {
+    visitor.dailyRewardStreak = lastRewardDate === yesterday && Number.isSafeInteger(visitor.dailyRewardStreak)
+      ? visitor.dailyRewardStreak + 1
+      : 1;
+    visitor.lastDailyRewardDate = today;
+    visitor.points += dailyReward;
+    visitor.lastSeen = now;
+    analytics.visitors[visitorId] = visitor;
+    try {
+      await saveAnalytics();
+    } catch (error) {
+      reportCriticalError(error, "leaderboard-daily-reward-write");
+      sendJson(response, 500, { error: "Не вдалося зберегти щоденні бали" });
+      return;
+    }
+  }
+  sendJson(response, 200, { ...publicLeaderboard(visitorId), dailyReward });
+}
+
 function visitorActivityDay(visitor, date) {
   visitor.activityByDay[date] ||= { views: 0, testStarts: 0, testsCompleted: 0 };
   return visitor.activityByDay[date];
@@ -1527,9 +1555,14 @@ const server = http.createServer((request, response) => {
     return;
   }
   if (request.method === "GET" && requestPath === "/api/leaderboard") {
-    const visitorId = getVisitorId(request);
-    setVisitorCookie(response, visitorId);
-    sendJson(response, 200, publicLeaderboard(visitorId));
+    const dailyCheckIn = new URL(request.url, "http://localhost").searchParams.get("dailyCheckIn") === "1";
+    if (!dailyCheckIn) {
+      const visitorId = getVisitorId(request);
+      setVisitorCookie(response, visitorId);
+      sendJson(response, 200, publicLeaderboard(visitorId));
+      return;
+    }
+    void getLeaderboard(request, response);
     return;
   }
   if (request.method === "GET" && requestPath === "/api/analytics") {
