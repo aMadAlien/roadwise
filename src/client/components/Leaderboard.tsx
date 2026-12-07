@@ -43,10 +43,17 @@ export function LeaderboardModals() {
       {dailyReward > 0 && (
         <div className="client-modal-backdrop" onClick={(event) => { if (event.target === event.currentTarget) dismissDailyReward(); }}>
           <section className="client-modal client-daily-reward-modal" role="dialog" aria-modal="true" aria-labelledby="client-daily-reward-title">
-            <p className="client-eyebrow">Щоденна нагорода</p>
-            <h2 id="client-daily-reward-title">Твій стрік триває!</h2>
-            <p>Ти отримав <strong>{dailyReward} {pointsLabel(dailyReward)}</strong> за підтримання стріку. Заходь завтра, щоб забрати ще.</p>
-            <div className="client-modal-actions"><button className="client-primary" type="button" onClick={dismissDailyReward}>Чудово!</button></div>
+            <p className="client-eyebrow">Твоя щоденна нагорода</p>
+            <div className="client-daily-reward-badge">
+              <span aria-hidden="true">🔥</span>
+              <strong>+{dailyReward}</strong>
+              <span>{pointsLabel(dailyReward)}</span>
+            </div>
+            <h2 id="client-daily-reward-title">Стрік триває!</h2>
+            <p>Класно, що ти повернувся. Заходь завтра, щоб підтримати стрік і забрати ще бали.</p>
+            <div className="client-modal-actions">
+              <button className="client-primary client-daily-reward-cta" type="button" onClick={dismissDailyReward}>Продовжити</button>
+            </div>
           </section>
         </div>
       )}

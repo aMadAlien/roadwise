@@ -890,9 +890,80 @@ button {
   position: relative;
 }
 
-.client-daily-reward-modal {
+.client-modal.client-daily-reward-modal {
+  position: relative;
+  overflow: hidden;
   width: min(100%, 400px);
-  padding: 24px;
+  padding: 34px 28px 28px;
+  border-color: #f2d794;
+  background:
+    radial-gradient(ellipse at 50% 0, rgb(255 215 124 / 36%), transparent 58%),
+    #fffefa;
+  text-align: center;
+}
+
+.client-daily-reward-modal::before {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 6px;
+  background: linear-gradient(90deg, #ffc83d, #ff7043, #ffc83d);
+  content: "";
+}
+
+.client-daily-reward-modal .client-eyebrow {
+  color: #a45b11;
+}
+
+.client-daily-reward-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  margin: 4px 0 16px;
+  padding: 8px 17px 8px 12px;
+  border: 1px solid #f3d37e;
+  border-radius: 999px;
+  background: linear-gradient(120deg, #fff4c9, #ffe2b8);
+  box-shadow: 0 8px 22px rgb(195 119 26 / 14%);
+  color: #895411;
+}
+
+.client-daily-reward-badge span:first-child {
+  font-size: 1.65rem;
+  line-height: 1;
+}
+
+.client-daily-reward-badge strong {
+  font-size: 1.8rem;
+  line-height: 1;
+}
+
+.client-daily-reward-badge span:last-child {
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.client-daily-reward-modal h2 {
+  color: #263a2d;
+}
+
+.client-daily-reward-modal > p:not(.client-eyebrow) {
+  max-width: 310px;
+  margin: 12px auto 0;
+}
+
+.client-daily-reward-modal .client-modal-actions {
+  justify-content: center;
+}
+
+.client-primary.client-daily-reward-cta {
+  min-width: 160px;
+  border-color: #e8872c;
+  background: linear-gradient(110deg, #f8b832, #f07842);
+  box-shadow: 0 7px 18px rgb(218 125 43 / 24%);
+}
+
+.client-primary.client-daily-reward-cta:hover:not(:disabled) {
+  background: linear-gradient(110deg, #f2a91e, #e96334);
 }
 
 .client-leaderboard-close {

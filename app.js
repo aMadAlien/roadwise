@@ -1623,7 +1623,7 @@ function init() {
     $("#leaderboard-status").classList.remove("hidden");
     reportClientError(error);
   });
-  loadQuestions().then(() => { showRatingPrompt(); showResumeToast(); }).catch(handleInitialLoadError);
+  loadQuestions().then(() => { showResumeToast(); }).catch(handleInitialLoadError);
 }
 
 function handleInitialLoadError(error) {

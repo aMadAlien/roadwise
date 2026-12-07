@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { readTopicTests } from "../../../topic-test-storage.js";
 import { isSavedTopicTest } from "../quiz";
 import { reportClientError } from "../services/clientError";
-import { CURRENT_TEST_KEY, HISTORY_KEY, readStorage } from "../storage";
+import { CURRENT_TEST_KEY, readStorage } from "../storage";
 import type { SavedTopicTest, TopicEntry } from "../types";
 
 interface Options {
@@ -104,15 +104,8 @@ export function useAppBootstrap({ showError, clearError }: Options) {
 
   useEffect(() => {
     if (loading) return;
-    const returningVisitor = localStorage.getItem("roadwise_visited") === "1";
-    localStorage.setItem("roadwise_visited", "1");
-    const completedTests = readStorage<unknown[]>(HISTORY_KEY, []);
-    const ratingTimeout = window.setTimeout(() => {
-      if (returningVisitor && completedTests.length >= 5 && !localStorage.getItem("roadwise-rating")) setRatingOpen(true);
-    }, 650);
     const promptsReadyTimeout = window.setTimeout(() => setPromptsReady(true), 800);
     return () => {
-      window.clearTimeout(ratingTimeout);
       window.clearTimeout(promptsReadyTimeout);
     };
   }, [loading]);
