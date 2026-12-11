@@ -1451,14 +1451,45 @@ function handleSeoRequest(request, response, requestPath) {
       content = `<p class="seo-lead">Підготуйся до питань ПДР про гужовий транспорт (гужовий віз) і погоничів тварин. У цій темі розглядаються відповідні вимоги правил дорожнього руху; для тренування доступно ${entry.count} питань.</p><p>Гужовий транспорт є окремою темою серед вимог до учасників дорожнього руху. Також можна повторити <a href="/temy/">інші теми ПДР</a> та пройти <a href="/bilety/">тести за білетами</a>.</p>${seoTopicLink(entry)}`;
     }
 
-    response.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "public, max-age=3600" });
-    response.end(seoPageHtml(requestPath, title, description, content));
+    response.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store, no-cache, must-revalidate" });
+    response.end(versionHtmlAssetReferences(seoPageHtml(requestPath, title, description, content)));
   } catch (error) {
     reportCriticalError(error, "seo-page");
     response.writeHead(500, { "Content-Type": "text/plain; charset=utf-8" });
     response.end("Не вдалося сформувати SEO-сторінку");
   }
   return true;
+}
+
+function versionHtmlAssetReferences(html) {
+  const assetExtensions = new Set([".css", ".js", ".svg", ".png", ".jpg", ".jpeg", ".webp", ".woff", ".woff2"]);
+  return html.replace(/\b(src|href)=(["'])([^"']+)\2/gi, (match, attribute, quote, reference) => {
+    let assetUrl;
+    try {
+      assetUrl = new URL(reference, "http://roadwise.local");
+    } catch {
+      return match;
+    }
+    if (assetUrl.origin !== "http://roadwise.local" || !assetExtensions.has(path.extname(assetUrl.pathname).toLowerCase())) return match;
+
+    let relativePath;
+    try {
+      const pathname = decodeURIComponent(assetUrl.pathname);
+      relativePath = pathname.startsWith("/v3/")
+        ? path.join("dist", "v3", pathname.slice("/v3/".length))
+        : pathname.replace(/^\/+/, "");
+    } catch {
+      return match;
+    }
+    const assetPath = path.resolve(root, relativePath);
+    const pathFromRoot = path.relative(root, assetPath);
+    if (pathFromRoot === ".." || pathFromRoot.startsWith(`..${path.sep}`) || path.isAbsolute(pathFromRoot) ||
+        !fs.existsSync(assetPath) || fs.statSync(assetPath).isDirectory()) return match;
+
+    const version = crypto.createHash("sha256").update(fs.readFileSync(assetPath)).digest("hex").slice(0, 12);
+    assetUrl.searchParams.set("v", version);
+    return `${attribute}=${quote}${assetUrl.pathname}${assetUrl.search}${assetUrl.hash}${quote}`;
+  });
 }
 
 function serveStatic(request, response) {
@@ -1493,16 +1524,18 @@ function serveStatic(request, response) {
     Pragma: "no-cache",
     Expires: "0"
   });
-  if (path.basename(filePath) === "index.html") {
-    const html = fs.readFileSync(filePath, "utf8");
-    const hasThanksReaction = parseCookies(request)[visitorThanksReactionCookieName] === "1";
-    let personalizedHtml = visitorId === thankedVisitorId && !hasThanksReaction
-      ? html.replace('class="visitor-thanks hidden"', 'class="visitor-thanks"')
-      : html;
-    if (visitorId === bugReportThankedVisitorId) {
-      personalizedHtml = personalizedHtml.replace('id="bug-report-thanks-modal"', 'id="bug-report-thanks-modal" data-eligible="true"');
+  if (path.extname(filePath).toLowerCase() === ".html") {
+    let html = fs.readFileSync(filePath, "utf8");
+    if (path.basename(filePath) === "index.html") {
+      const hasThanksReaction = parseCookies(request)[visitorThanksReactionCookieName] === "1";
+      html = visitorId === thankedVisitorId && !hasThanksReaction
+        ? html.replace('class="visitor-thanks hidden"', 'class="visitor-thanks"')
+        : html;
+      if (visitorId === bugReportThankedVisitorId) {
+        html = html.replace('id="bug-report-thanks-modal"', 'id="bug-report-thanks-modal" data-eligible="true"');
+      }
     }
-    response.end(personalizedHtml);
+    response.end(versionHtmlAssetReferences(html));
     return;
   }
   const stream = fs.createReadStream(filePath);

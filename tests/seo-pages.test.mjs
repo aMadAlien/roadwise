@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { spawn } from "node:child_process";
 import { createServer } from "node:net";
+import { readFile } from "node:fs/promises";
 import { after, before, test } from "node:test";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -67,6 +69,24 @@ test("home page links to searchable SEO sections and states the service terms", 
   assert.match(html, /href="\/temy\/"/);
   assert.match(html, /href="\/bilety\/"/);
   assert.match(html, /href="\/kategorii\/"/);
+});
+
+test("HTML asset URLs use content versions and SEO pages are not cached", async () => {
+  const homeResponse = await fetch(baseUrl);
+  const homeHtml = await homeResponse.text();
+  const stylesheetVersion = homeHtml.match(/href="\/styles\.css\?v=([a-f0-9]{12})"/)?.[1];
+  const appVersion = homeHtml.match(/src="\/app\.js\?v=([a-f0-9]{12})"/)?.[1];
+  const stylesheet = await readFile(path.join(root, "styles.css"));
+  const app = await readFile(path.join(root, "app.js"));
+
+  assert.equal(stylesheetVersion, createHash("sha256").update(stylesheet).digest("hex").slice(0, 12));
+  assert.equal(appVersion, createHash("sha256").update(app).digest("hex").slice(0, 12));
+  assert.match(homeResponse.headers.get("cache-control"), /no-store/);
+
+  const seoResponse = await fetch(`${baseUrl}/pdr-test/`);
+  const seoHtml = await seoResponse.text();
+  assert.match(seoHtml, /href="\/seo\.css\?v=[a-f0-9]{12}"/);
+  assert.match(seoResponse.headers.get("cache-control"), /no-store/);
 });
 
 test("topic, ticket, license category, and special-topic routes render unique indexed pages", async () => {
