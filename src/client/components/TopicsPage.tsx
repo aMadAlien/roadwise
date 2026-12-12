@@ -44,7 +44,7 @@ export function TopicsPage({ setView, search, setSearch, loading, visibleTopics,
         </p>
 
       </div>
-        <div className="btn-standart btn-standart--green text-center cursor-default relative z-2">За кожну тему, складену правильно на 70% або більше, отримуй <em className="text-yellow-500 font-bold text-shadow-sm">+1 бал</em>.</div>
+        <div className="btn-standart btn-standart--green text-center cursor-default relative z-2">За кожну тему, складену правильно на 70% або більше, отримуй <em className="text-yellow-500 font-bold text-shadow-sm">+1 пряник</em>.</div>
       <label className="client-search">
         <span className="sr-only">Пошук тем</span>
         <input

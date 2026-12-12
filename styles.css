@@ -449,7 +449,31 @@ button {
     color: var(--ink);
 }
 .points-icon {
-    color: var(--yellow);
+    width: 20px;
+    height: 26px;
+    object-fit: contain;
+}
+
+.score-column-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+}
+.score-column-label img {
+    width: 15px;
+    height: 20px;
+    object-fit: contain;
+}
+.points-score-value {
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 5px;
+}
+.points-score-value img {
+    width: 16px;
+    height: 21px;
+    object-fit: contain;
 }
 .avatar {
     border: 0;

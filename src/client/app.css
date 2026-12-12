@@ -919,6 +919,40 @@ button {
   color: #70520c;
 }
 
+.client-gingerbread-icon {
+  width: 20px;
+  height: 26px;
+  margin-right: 4px;
+  object-fit: contain;
+  vertical-align: middle;
+}
+
+.client-score-column-label {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 5px;
+}
+
+.client-score-column-label img {
+  width: 15px;
+  height: 20px;
+  object-fit: contain;
+}
+
+.client-score-value {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 5px;
+}
+
+.client-score-value img {
+  width: 16px;
+  height: 21px;
+  object-fit: contain;
+}
+
 .client-leaderboard-profile .client-secondary {
   min-height: 38px;
   padding: 0 14px;
@@ -1096,9 +1130,10 @@ button {
   color: #895411;
 }
 
-.client-daily-reward-badge span:first-child {
-  font-size: 1.65rem;
-  line-height: 1;
+.client-daily-reward-badge img {
+  width: 30px;
+  height: 38px;
+  object-fit: contain;
 }
 
 .client-daily-reward-badge strong {

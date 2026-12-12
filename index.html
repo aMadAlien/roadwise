@@ -170,9 +170,9 @@
         <div class="topbar-spacer"></div>
         <div class="streak"><span class="streak-icon">✦</span><span><strong id="streak-count">0</strong> днів
             поспіль</span></div>
-        <div class="points-total" aria-label="Твої бали рейтингу">
-          <span class="points-icon" aria-hidden="true">★</span>
-          <span><strong id="profile-points">0</strong> <span id="profile-points-label">балів</span></span>
+        <div class="points-total" aria-label="Твої пряники в рейтингу">
+          <img class="points-icon" src="/images/design/gingerbread.png" alt="" aria-hidden="true" />
+          <span><strong id="profile-points">0</strong> <span id="profile-points-label">пряників</span></span>
         </div>
         <button class="profile-button" id="profile-name-button" type="button">Додати ім’я</button>
       </header>
@@ -249,20 +249,20 @@
           <div class="leaderboard-card">
             <div class="leaderboard-table-wrap">
               <p class="leaderboard-own-status hidden" id="leaderboard-own-status" role="status">Ти поки не в топ-10 —
-                ось твої бали:</p>
+                ось твої пряники:</p>
               <table class="leaderboard-table" aria-label="Таблиця рейтингу користувачів">
                 <thead>
                   <tr>
                     <th scope="col">Місце</th>
                     <th scope="col">Ім’я</th>
-                    <th scope="col">Бали</th>
+                    <th scope="col"><span class="score-column-label"><img src="/images/design/gingerbread.png" alt="" aria-hidden="true" />Пряники</span></th>
                   </tr>
                 </thead>
                 <tbody id="leaderboard-body"></tbody>
               </table>
             </div>
-            <p class="leaderboard-rules">Випадковий тест або білет: 100% — 7 балів, від 90% — 5, від 70% — 3.<br />Тест
-              за темою: від 70% — 1 бал.</p>
+            <p class="leaderboard-rules">Випадковий тест або білет: 100% — 7 пряників, від 90% — 5, від 70% — 3.<br />Тест
+              за темою: від 70% — 1 пряник.</p>
             <p class="leaderboard-status hidden" id="leaderboard-status" role="status"></p>
           </div>
         </section>
@@ -675,7 +675,7 @@
     <div class="rating-dialog feature-dialog">
       <button class="rating-close" type="button" id="leaderboard-invite-close" aria-label="Закрити">×</button>
       <p class="eyebrow">Рейтинг користувачів</p>
-      <h2 id="leaderboard-invite-title">Твої бали вже чекають!</h2>
+      <h2 id="leaderboard-invite-title">Твої пряники вже чекають!</h2>
       <p id="leaderboard-invite-description">У тебе вже <strong id="leaderboard-invite-points"></strong>. Додай ім’я або псевдонім, щоб брати участь у рейтингу.</p>
       <div class="feature-dialog-actions">
         <button type="button" class="rating-confirm" id="leaderboard-invite-try">Спробувати <span>→</span></button>
@@ -703,8 +703,8 @@
     aria-labelledby="leaderboard-welcome-title">
     <div class="rating-dialog feature-dialog">
       <p class="eyebrow">Старт у рейтингу</p>
-      <h2 id="leaderboard-welcome-title">Перші 5 балів — твої!</h2>
-      <p>Нарахували тобі 5 стартових балів. Складай іспити, заробляй більше та потрапляй у рейтинг користувачів.</p>
+      <h2 id="leaderboard-welcome-title">Перші 5 пряників — твої!</h2>
+      <p>Нарахували тобі 5 стартових пряників. Складай іспити, заробляй більше та потрапляй у рейтинг користувачів.</p>
       <div class="feature-dialog-actions">
         <button type="button" class="rating-confirm" id="leaderboard-welcome-close">Чудово!</button>
       </div>

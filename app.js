@@ -537,6 +537,17 @@ function renderHome() {
   if (streakCount) streakCount.textContent = calculateStreak();
 }
 
+function createScoreDisplay(points) {
+  const score = document.createElement("span");
+  score.className = "points-score-value";
+  const gingerbread = document.createElement("img");
+  gingerbread.src = "/images/design/gingerbread.png";
+  gingerbread.alt = "";
+  gingerbread.setAttribute("aria-hidden", "true");
+  score.append(gingerbread, document.createTextNode(String(points)));
+  return score;
+}
+
 function renderLeaderboardRows(leaders, profile) {
   const body = $("#leaderboard-body");
   const rows = Array.from({ length: 10 }, (_, index) => {
@@ -556,7 +567,7 @@ function renderLeaderboardRows(leaders, profile) {
       name.textContent = leader ? leader.name : index === 0 && !leaders.length ? "Поки що немає учасників" : "";
     }
     const points = document.createElement("td");
-    points.textContent = leader ? String(leader.points) : "";
+    if (leader) points.append(createScoreDisplay(leader.points));
     row.append(rank, name, points);
     return row;
   });
@@ -570,7 +581,7 @@ function renderLeaderboardRows(leaders, profile) {
     const name = document.createElement("td");
     name.textContent = profile.name;
     const points = document.createElement("td");
-    points.textContent = String(profile.points);
+    points.append(createScoreDisplay(profile.points));
     row.append(rank, name, points);
     rows.push(row);
   }
@@ -585,7 +596,7 @@ function renderLeaderboard(data) {
   profileButton.textContent = leaderboardProfileName || "Додати ім’я";
   profileButton.setAttribute("aria-label", leaderboardProfileName ? `Змінити ім’я: ${leaderboardProfileName}` : "Додати ім’я");
   $("#profile-points").textContent = String(points);
-  $("#profile-points-label").textContent = pluralizeUk(points, "бал", "бали", "балів");
+  $("#profile-points-label").textContent = pluralizeUk(points, "пряник", "пряники", "пряників");
   renderLeaderboardRows(data.leaders, data.profile);
   $("#leaderboard-status").classList.add("hidden");
   leaderboardInvite?.update(data.profile);
@@ -652,7 +663,7 @@ async function trackLeaderboardScore(result) {
       keepalive: true
     });
     const data = await response.json();
-    if (!response.ok) throw new Error(data.error || `Не вдалося зберегти бали: ${response.status}`);
+    if (!response.ok) throw new Error(data.error || `Не вдалося зарахувати пряники: ${response.status}`);
     let refreshed = true;
     try {
       await loadLeaderboard();
@@ -661,8 +672,8 @@ async function trackLeaderboardScore(result) {
       reportClientError(error);
     }
     $("#leaderboard-status").textContent = data.awardedPoints
-      ? `За цей тест додано ${data.awardedPoints} ${pluralizeUk(data.awardedPoints, "бал", "бали", "балів")}.${refreshed ? "" : " Рейтинг не оновився."}`
-      : `За цей результат бали не нараховано.${refreshed ? "" : " Рейтинг не оновився."}`;
+      ? `За цей тест додано ${data.awardedPoints} ${pluralizeUk(data.awardedPoints, "пряник", "пряники", "пряників")}.${refreshed ? "" : " Рейтинг не оновився."}`
+      : `За цей результат пряники не нараховано.${refreshed ? "" : " Рейтинг не оновився."}`;
     $("#leaderboard-status").classList.remove("hidden");
   } catch (error) {
     $("#leaderboard-status").textContent = "Не вдалося оновити рейтинг. Спробуй оновити сторінку.";

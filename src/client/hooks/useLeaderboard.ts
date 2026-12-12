@@ -19,7 +19,7 @@ const inviteDismissedKey = "roadwise-leaderboard-invite-dismissed-at";
 export function pointsLabel(points: number) {
   const lastTwo = points % 100;
   const last = points % 10;
-  return lastTwo >= 11 && lastTwo <= 14 ? "балів" : last === 1 ? "бал" : last >= 2 && last <= 4 ? "бали" : "балів";
+  return lastTwo >= 11 && lastTwo <= 14 ? "пряників" : last === 1 ? "пряник" : last >= 2 && last <= 4 ? "пряники" : "пряників";
 }
 
 function isLeaderboardData(value: unknown): value is LeaderboardData {
@@ -316,15 +316,15 @@ export function useLeaderboard(view: View, promptsReady: boolean) {
         keepalive: true,
       });
       const payload: unknown = await response.json();
-      if (!response.ok) throw new Error(`Не вдалося зберегти бали (${response.status}).`);
+      if (!response.ok) throw new Error(`Не вдалося зарахувати пряники (${response.status}).`);
       if (!payload || typeof payload !== "object" || !("awardedPoints" in payload) ||
           !Number.isSafeInteger(payload.awardedPoints) || !("duplicate" in payload) || typeof payload.duplicate !== "boolean") {
-        throw new Error("Сервер повернув некоректні дані про бали.");
+        throw new Error("Сервер повернув некоректні дані про винагороду.");
       }
       setFailedScores((scores) => scores.filter((item) => item.completionId !== score.completionId));
       const awarded = Number(payload.awardedPoints);
-      const message = payload.duplicate ? "Бали за цей тест уже враховано."
-        : awarded ? `За цей тест додано ${awarded} ${pointsLabel(awarded)}.` : "За цей результат бали не нараховано.";
+      const message = payload.duplicate ? "Пряники за цей тест уже нараховано."
+        : awarded ? `За цей тест додано ${awarded} ${pointsLabel(awarded)}.` : "За цей результат пряники не нараховано.";
       try {
         await loadLeaderboard();
         setStatus(message);
@@ -335,7 +335,7 @@ export function useLeaderboard(view: View, promptsReady: boolean) {
     } catch (error) {
       reportClientError(error instanceof Error ? error : String(error));
       setFailedScores((scores) => scores.some((item) => item.completionId === score.completionId) ? scores : [...scores, score]);
-      setStatus("Не вдалося зберегти бали за тест. Спробуй ще раз.");
+      setStatus("Не вдалося зарахувати пряники за тест. Спробуй ще раз.");
     } finally {
       setScoreSending(false);
     }

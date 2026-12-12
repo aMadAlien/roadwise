@@ -41,7 +41,7 @@ export function initLeaderboardInvite({ openNameModal, pluralizeUk }) {
       timer = window.setTimeout(showWhenReady, 1000);
       return;
     }
-    points.textContent = `${profile.points} ${pluralizeUk(profile.points, "бал", "бали", "балів")}`;
+    points.textContent = `${profile.points} ${pluralizeUk(profile.points, "пряник", "пряники", "пряників")}`;
     previousFocus = document.activeElement;
     modal.classList.remove("hidden");
     closeButton.focus();

@@ -282,7 +282,7 @@ async function recordLeaderboardScore(request, response) {
         await saveAnalytics();
       } catch (error) {
         reportCriticalError(error, "leaderboard-score-write");
-        sendJson(response, 500, { error: "Не вдалося зберегти бали" });
+        sendJson(response, 500, { error: "Не вдалося зарахувати пряники" });
         return;
       }
       sendJson(response, 200, { awardedPoints: 0, points: visitor.points, duplicate: true });
@@ -303,13 +303,13 @@ async function recordLeaderboardScore(request, response) {
       await saveAnalytics();
     } catch (error) {
       reportCriticalError(error, "leaderboard-score-write");
-      sendJson(response, 500, { error: "Не вдалося зберегти бали" });
+      sendJson(response, 500, { error: "Не вдалося зарахувати пряники" });
       return;
     }
     sendJson(response, 200, { awardedPoints, points: visitor.points, duplicate: false });
   } catch (error) {
     const status = error.message === "Повідомлення завелике" ? 413 : error instanceof SyntaxError ? 400 : 500;
-    sendJson(response, status, { error: "Не вдалося зберегти бали" });
+    sendJson(response, status, { error: "Не вдалося зарахувати пряники" });
   }
 }
 
@@ -334,7 +334,7 @@ async function getLeaderboard(request, response) {
       await saveAnalytics();
     } catch (error) {
       reportCriticalError(error, "leaderboard-daily-reward-write");
-      sendJson(response, 500, { error: "Не вдалося зберегти щоденні бали" });
+      sendJson(response, 500, { error: "Не вдалося зарахувати щоденні пряники" });
       return;
     }
   }

@@ -20,7 +20,7 @@ export function Leaderboard() {
       <div className="client-leaderboard-card">
         {profile && (
           <div className="client-leaderboard-profile">
-            <span>★ <strong>{profile.points}</strong> {pointsLabel(profile.points)}</span>
+            <span><img className="client-gingerbread-icon" src="/images/design/gingerbread.png" alt="" aria-hidden="true" /> <strong>{profile.points}</strong> {pointsLabel(profile.points)}</span>
             <div className="client-leaderboard-profile-actions">
               {telegramSession.authenticated
                 ? <>
@@ -35,7 +35,7 @@ export function Leaderboard() {
           </div>
         )}
         <LeaderboardTable data={data} loading={loading} />
-        <p className="client-leaderboard-rules">Випадковий тест або білет: 100% — 7 балів, від 90% — 5, від 70% — 3.<br />Тест за темою: від 70% — 1 бал.</p>
+        <p className="client-leaderboard-rules">Випадковий тест або білет: 100% — 7 пряників, від 90% — 5, від 70% — 3.<br />Тест за темою: від 70% — 1 пряник.</p>
         {loading && <p role="status">Завантажуємо рейтинг…</p>}
         {status && <p className="client-leaderboard-status" role="status">{status}</p>}
         {failedScores.length > 0 && <button className="client-text-button" type="button" disabled={scoreSending} onClick={retryScore}>Повторити нарахування ({failedScores.length})</button>}
@@ -103,12 +103,12 @@ export function LeaderboardModals() {
           <section className="client-modal client-daily-reward-modal" role="dialog" aria-modal="true" aria-labelledby="client-daily-reward-title">
             <p className="client-eyebrow">Твоя щоденна нагорода</p>
             <div className="client-daily-reward-badge">
-              <span aria-hidden="true">🔥</span>
+              <img src="/images/design/gingerbread.png" alt="" aria-hidden="true" />
               <strong>+{dailyReward}</strong>
               <span>{pointsLabel(dailyReward)}</span>
             </div>
             <h2 id="client-daily-reward-title">Стрік триває!</h2>
-            <p>Класно, що ти повернувся. Заходь завтра, щоб підтримати стрік і забрати ще бали.</p>
+            <p>Класно, що ти повернувся. Заходь завтра, щоб підтримати стрік і забрати ще пряники.</p>
             <div className="client-modal-actions">
               <button className="client-primary client-daily-reward-cta" type="button" onClick={dismissDailyReward}>Продовжити</button>
             </div>
@@ -138,7 +138,7 @@ export function LeaderboardModals() {
           <section className="client-modal client-leaderboard-invite" role="dialog" aria-modal="true" aria-labelledby="client-invite-title">
             <button className="client-leaderboard-close" type="button" aria-label="Закрити" onClick={() => dismissInvite()}>×</button>
             <p className="client-eyebrow">Рейтинг користувачів</p>
-            <h2 id="client-invite-title">Твої бали вже чекають!</h2>
+            <h2 id="client-invite-title">Твої пряники вже чекають!</h2>
             <p>У тебе вже <strong>{data.profile.points} {pointsLabel(data.profile.points)}</strong>. Додай ім’я або псевдонім, щоб брати участь у рейтингу.</p>
             <div className="client-modal-actions"><button className="client-primary" type="button" onClick={() => dismissInvite(true)}>Спробувати <span aria-hidden="true">→</span></button></div>
           </section>
@@ -148,8 +148,8 @@ export function LeaderboardModals() {
         <div className="client-modal-backdrop" onClick={(event) => { if (event.target === event.currentTarget) setWelcomeOpen(false); }}>
           <section className="client-modal" role="dialog" aria-modal="true" aria-labelledby="client-welcome-title">
             <p className="client-eyebrow">Старт у рейтингу</p>
-            <h2 id="client-welcome-title">Перші 5 балів — твої!</h2>
-            <p>Нарахували тобі 5 стартових балів. Складай іспити, заробляй більше та потрапляй у рейтинг користувачів.</p>
+            <h2 id="client-welcome-title">Перші 5 пряників — твої!</h2>
+            <p>Нарахували тобі 5 стартових пряників. Складай іспити, заробляй більше та потрапляй у рейтинг користувачів.</p>
             <div className="client-modal-actions"><button className="client-primary" type="button" onClick={() => setWelcomeOpen(false)}>Чудово!</button></div>
           </section>
         </div>

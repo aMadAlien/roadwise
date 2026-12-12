@@ -19,7 +19,9 @@ test("the leaderboard shows ten places and an additional named profile outside t
   const html = render({ leaders, profile: { name: "Олена", points: 12, rank: 11 } });
   assert.equal((html.match(/<tr/g) || []).length, 12);
   assert.match(html, /client-leaderboard-place-1/);
-  assert.match(html, /<td>11<\/td><td>Олена<\/td><td>12<\/td>/);
+  assert.match(html, /<td>11<\/td><td>Олена<\/td><td><span class="client-score-value"><img src="\/images\/design\/gingerbread\.png" alt="" aria-hidden="true"\/>12<\/span><\/td>/);
+  assert.match(html, /Пряники/);
+  assert.match(html, /\/images\/design\/gingerbread\.png/);
 });
 
 test("empty or unnamed profiles do not create an extra ranking row", () => {

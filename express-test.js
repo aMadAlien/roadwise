@@ -131,7 +131,7 @@ export function initExpressTest({ getTopics, getTicketProgress, loadTopicQuestio
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || `Помилка рейтингу (${response.status}).`);
       delete data.pending;
-      data.scoreStatus = result.duplicate ? "Результат уже збережено в рейтингу." : `Отримай обіцяні бали і постав підпись здєсь і підпись здєсь.`;
+      data.scoreStatus = result.duplicate ? "Результат уже збережено в рейтингу." : `Отримай обіцяні пряники і постав підпись здєсь і підпись здєсь.`;
       save();
       try {
         await loadLeaderboard();
@@ -141,7 +141,7 @@ export function initExpressTest({ getTopics, getTicketProgress, loadTopicQuestio
       }
     } catch (error) {
       reportClientError(error);
-      data.scoreStatus = error instanceof Error ? `Не вдалося зберегти бали: ${error.message}` : "Не вдалося зберегти бали. Спробуй ще раз.";
+      data.scoreStatus = error instanceof Error ? `Не вдалося зарахувати пряники: ${error.message}` : "Не вдалося зарахувати пряники. Спробуй ще раз.";
     } finally {
       busy = false;
       if (opened) render();
@@ -232,8 +232,8 @@ export function initExpressTest({ getTopics, getTicketProgress, loadTopicQuestio
       const message = data.result === COUNT
         ? "Ну ти очаровашка! Всі відповіді правильні!"
         : data.result >= 3
-          ? "Є помилочки, але ідеальних немає. Не поставимо ж тобі двійку! Бачимо твої старання, тому за старання додамо 1 бал."
-          : "Цього разу балів немає, але кожна спроба допомагає вчитися. Не здавайся!";
+          ? "Є помилочки, але ідеальних немає. Не поставимо ж тобі двійку! Бачимо твої старання, тому за старання додамо 1 пряник."
+          : "Цього разу пряників немає, але кожна спроба допомагає вчитися. Не здавайся!";
       content.append(element("p", message));
       content.append(element("p", data.scoreStatus || "", "express-meta"));
       if (data.pending) content.append(button(busy ? "Зберігаємо…" : "Повторити збереження", () => void sendScore()));
@@ -241,7 +241,7 @@ export function initExpressTest({ getTopics, getTicketProgress, loadTopicQuestio
     }
     content.append(element("p", "5 питань · 5 хвилин", "express-meta"));
     content.append(element("h2", data.declined ? "Може, передумаєш?" : "Спробуй експрес-тест!"));
-    content.append(element("p", "Маєш одну спробу: відповіси на всі питання правильно - отримаєш 2 бали!"));
+    content.append(element("p", "Маєш одну спробу: відповіси на всі питання правильно - отримаєш 2 пряники!"));
     if (data.error) content.append(element("p", data.error, "express-error"));
     content.append(button(busy ? "Завантажуємо…" : "Почати тест", () => { delete data.error; void start(); }));
     content.append(button("Не зараз", () => {
