@@ -33,6 +33,13 @@ function App() {
 
   return (
     <div className={`client-app${view === "quiz" ? " is-quiz-active" : ""}`}>
+      {/* {view === "quiz" && ( */}
+        <div className="client-snowfall" aria-hidden="true">
+          {Array.from({ length: 7 }, (_, index) => (
+            <img key={index} src="/images/design/snowflake.png" alt="" />
+          ))}
+        </div>
+      {/* )} */}
       {view !== "quiz" && <AppHeader />}
 
       <main className={"client-main " + (view === "quiz" ? "quiz-active" : "client-main--bg")}>

@@ -51,7 +51,7 @@ export function TelegramGift() {
 
   return (
     <button className="client-telegram-gift" type="button" aria-label="Дізнатися про подарунки та вхід через Telegram" onClick={() => void openTelegramLogin()}>
-      <img src="/images/design/christmas-gift.png" alt="" aria-hidden="true" />
+      <img src="/images/design/christmas-gift_2.png" alt="" aria-hidden="true" />
     </button>
   );
 }
@@ -66,9 +66,9 @@ export function LeaderboardModals() {
       {telegramLoginOpen && (
         <div className="client-modal-backdrop client-telegram-backdrop font-semibold" onClick={(event) => { if (event.target === event.currentTarget) closeTelegramLogin(); }}>
           <section className="client-modal client-telegram-modal" role="dialog" aria-modal="true" aria-labelledby="client-telegram-login-title" aria-describedby="client-telegram-login-description">
-            <div className="client-telegram-icon" aria-hidden="true">
-              <img src="/images/design/christmas-gift.png" alt="" aria-hidden="true" />
-            </div>
+            {/* <div className="client-telegram-icon" aria-hidden="true">
+              <img src="/images/design/christmas-gift_2.png" alt="" aria-hidden="true" />
+            </div> */}
             <p className="client-eyebrow">Тренуйся • змагайся • святкуй</p>
             <h2 id="client-telegram-login-title" className="font-bold">Підключити Telegram</h2>
             <p id="client-telegram-login-description" className="client-telegram-lead">Зберігай свої досягнення та змагайся за місце серед найкращих!</p>

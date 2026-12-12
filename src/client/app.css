@@ -353,6 +353,130 @@ button {
   background-attachment: fixed;
 }
 
+.client-app.is-quiz-active > .client-main {
+  position: relative;
+  z-index: 0;
+}
+
+.client-snowfall {
+  position: fixed;
+  z-index: 1;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.client-snowfall img {
+  position: absolute;
+  top: 0;
+  left: var(--flake-left);
+  width: var(--flake-size);
+  height: var(--flake-size);
+  opacity: 0;
+  animation: quiz-snowflake-fall var(--flake-duration) linear var(--flake-delay) infinite;
+  will-change: transform, opacity;
+}
+
+.client-snowfall img:nth-child(1) {
+  --flake-left: 7%;
+  --flake-size: 22px;
+  --flake-duration: 17s;
+  --flake-delay: 0s;
+  --flake-drift: 44px;
+  --flake-tilt-x: 35deg;
+  --flake-tilt-y: 210deg;
+  --flake-spin: 260deg;
+}
+
+.client-snowfall img:nth-child(2) {
+  --flake-left: 21%;
+  --flake-size: 31px;
+  --flake-duration: 21s;
+  --flake-delay: 3s;
+  --flake-drift: -58px;
+  --flake-tilt-x: 70deg;
+  --flake-tilt-y: 20deg;
+  --flake-spin: 330deg;
+}
+
+.client-snowfall img:nth-child(3) {
+  --flake-left: 38%;
+  --flake-size: 17px;
+  --flake-duration: 15s;
+  --flake-delay: 6s;
+  --flake-drift: 36px;
+  --flake-tilt-x: 15deg;
+  --flake-tilt-y: 130deg;
+  --flake-spin: 220deg;
+}
+
+.client-snowfall img:nth-child(4) {
+  --flake-left: 54%;
+  --flake-size: 27px;
+  --flake-duration: 19s;
+  --flake-delay: 2s;
+  --flake-drift: -42px;
+  --flake-tilt-x: 55deg;
+  --flake-tilt-y: 280deg;
+  --flake-spin: 310deg;
+}
+
+.client-snowfall img:nth-child(5) {
+  --flake-left: 69%;
+  --flake-size: 20px;
+  --flake-duration: 16s;
+  --flake-delay: 8s;
+  --flake-drift: 63px;
+  --flake-tilt-x: 85deg;
+  --flake-tilt-y: 90deg;
+  --flake-spin: 240deg;
+}
+
+.client-snowfall img:nth-child(6) {
+  --flake-left: 83%;
+  --flake-size: 34px;
+  --flake-duration: 23s;
+  --flake-delay: 5s;
+  --flake-drift: -34px;
+  --flake-tilt-x: 25deg;
+  --flake-tilt-y: 175deg;
+  --flake-spin: 350deg;
+}
+
+.client-snowfall img:nth-child(7) {
+  --flake-left: 94%;
+  --flake-size: 25px;
+  --flake-duration: 18s;
+  --flake-delay: 10s;
+  --flake-drift: 30px;
+  --flake-tilt-x: 65deg;
+  --flake-tilt-y: 310deg;
+  --flake-spin: 280deg;
+}
+
+@keyframes quiz-snowflake-fall {
+  0% {
+    transform: translate3d(0, -12vh, 0) rotateX(var(--flake-tilt-x)) rotateY(var(--flake-tilt-y)) rotateZ(0);
+    opacity: 0;
+  }
+
+  10%,
+  82% {
+    opacity: 0.72;
+  }
+
+  100% {
+    transform: translate3d(var(--flake-drift), 112vh, 0) rotateX(var(--flake-tilt-y)) rotateY(var(--flake-tilt-x)) rotateZ(var(--flake-spin));
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .client-snowfall {
+    display: none;
+  }
+}
+
 .client-app.is-quiz-active .client-sidebar {
   display: none;
 }
