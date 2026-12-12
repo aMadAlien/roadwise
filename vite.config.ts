@@ -28,9 +28,9 @@ export default defineConfig({
     }
   },
   build: {
-    outDir: "dist",
+    outDir: "dist/v3",
     rollupOptions: {
-      input: "index.html"
+      input: "v3.html"
     }
   }
 });

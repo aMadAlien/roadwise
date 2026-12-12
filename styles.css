@@ -982,7 +982,7 @@ button {
 .leaderboard-table td:first-child {
     width: 0px;
     text-align: center;
-    font-size: 13px !important;3
+    font-size: 13px !important;
 }
 .leaderboard-table th:last-child,
 .leaderboard-table td:last-child {
@@ -1541,7 +1541,7 @@ button {
 }
 @media (max-width: 800px) {
     .sidebar {
-        width: 64px; 64px;
+        width: 64px; 
         padding: 22px 12px;
         align-items: center;
     }
