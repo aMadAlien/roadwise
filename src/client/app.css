@@ -12,8 +12,10 @@
 
 body {
   min-width: 320px;
-  min-height: 100vh;
+  /* min-height: 100vh; */
   margin: 0;
+  height: 100dvh;
+  overflow: hidden;
 }
 
 button,
@@ -466,7 +468,8 @@ button {
   }
 
   100% {
-    transform: translate3d(var(--flake-drift), 112vh, 0) rotateX(var(--flake-tilt-y)) rotateY(var(--flake-tilt-x)) rotateZ(var(--flake-spin));
+    transform: translate3d(var(--flake-drift), 112vh, 0) rotateX(var(--flake-tilt-y)) rotateY(var(--flake-tilt-x))
+      rotateZ(var(--flake-spin));
     opacity: 0;
   }
 }
@@ -548,9 +551,9 @@ button {
 }
 
 .title__overlay:before {
-   /* Hide the overlay on christmas theme */
-  display: none; 
-  
+  /* Hide the overlay on christmas theme */
+  display: none;
+
   content: "";
   position: absolute;
   z-index: -1;
@@ -1698,14 +1701,15 @@ button.client-mode-card:hover {
 
 .client-saved-answers {
   display: grid;
-  gap: 8px;
+  gap: 6px;
   padding-left: 38px;
   color: #59665f;
-  line-height: 1.5;
+  line-height: 1.4;
+  font-size: 14px;
 }
 
 .client-saved-answers li {
-  padding: 9px 12px;
+  padding: 4px 12px;
   border-radius: 8px;
 }
 
@@ -2670,11 +2674,16 @@ button.client-mode-card:hover {
 
 .client-error-list {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  max-width: 100%;
   gap: 14px;
   margin-top: 24px;
 }
 
 .client-error-item {
+  min-width: 0;
+  max-width: 100%;
   padding: 22px;
   border: 1px solid #e0e6e0;
   border-radius: 14px;
@@ -2683,8 +2692,9 @@ button.client-mode-card:hover {
 
 .client-error-item h2 {
   margin: 0 0 16px;
-  font-size: 1.15rem;
-  line-height: 1.5;
+  font-size: 16px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
 }
 
 .client-error-item .client-question-image {

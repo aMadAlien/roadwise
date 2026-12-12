@@ -19,6 +19,8 @@ body {
     background: var(--paper);
     color: var(--ink);
     font-family: "DM Sans", sans-serif;
+    height: 100dvh;
+    overflow: hidden;
 }
 .express-widget {
     position: fixed;

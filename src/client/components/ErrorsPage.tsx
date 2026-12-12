@@ -18,9 +18,9 @@ export function ErrorsPage({ onHome, onStart, errorsCount, loading, questions }:
         <p className="client-eyebrow">Повторення</p>
         <h1>Мої помилки</h1>
         <p className="client-lead">Тут знаходяться {errorsCount} питань, в яких було допущено помилки. Вони звідси нікуди не дінуться поки ви їх не освоїте і кожен раз потраплятимуть знову</p>
-        {errorsCount > 0 && (
-          <Button onClick={onStart}>Повторити повторення</Button>
-        )}
+        {errorsCount > 20 ? (
+          <Button onClick={onStart}>Почати повторення</Button>
+        ) : <p>*Мало помилок для повторення</p>}
       </div>
       {loading ? (
         <p className="client-loading" role="status">Завантажуємо питання для повторення…</p>
