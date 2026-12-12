@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useAppContext } from "../AppState";
 import { pointsLabel } from "../hooks/useLeaderboard";
 import { LeaderboardTable } from "./LeaderboardTable";
@@ -5,6 +6,7 @@ import { TelegramLoginWidget } from "./TelegramLoginWidget";
 
 export function Leaderboard() {
   const { leaderboard } = useAppContext();
+  const [rulesOpen, setRulesOpen] = useState(false);
   const { data, loading, status, failedScores, scoreSending, retryScore, openName, telegramSession, openTelegramLogin, logoutTelegram, telegramLogoutSending } = leaderboard;
   const profile = data?.profile;
 
@@ -35,7 +37,38 @@ export function Leaderboard() {
           </div>
         )}
         <LeaderboardTable data={data} loading={loading} />
-        <p className="client-leaderboard-rules">Випадковий тест або білет: 100% — 7 пряників, від 90% — 5, від 70% — 3.<br />Тест за темою: від 70% — 1 пряник.</p>
+        <button
+          className="client-leaderboard-rules-trigger"
+          type="button"
+          aria-label="Правила рейтингу"
+          title="Правила рейтингу"
+          onClick={() => setRulesOpen(true)}
+        >
+          <span aria-hidden="true">i</span>
+        </button>
+        {rulesOpen && (
+          <div className="client-modal-backdrop" onClick={(event) => { if (event.target === event.currentTarget) setRulesOpen(false); }}>
+            <section className="client-modal client-leaderboard-rules-modal" role="dialog" aria-modal="true" aria-labelledby="client-leaderboard-rules-title">
+              <p className="client-eyebrow">Новорічний рейтинг Roadwise</p>
+              <h2 id="client-leaderboard-rules-title">Як заробити пряники?</h2>
+              <ul className="client-leaderboard-rules-list">
+                <li><strong>Випадковий тест</strong><span>100% — 7 пряників, від 90% — 5, від 70% — 3.</span></li>
+                <li><strong>Білет</strong><span>100% — 5 пряників, від 90% — 3, від 70% — 2.</span></li>
+                <li><strong>Тест за темою</strong><span>Від 70% — 1 пряник.</span></li>
+              </ul>
+              <div className="client-telegram-prize client-leaderboard-holiday-prize">
+                <img src="/images/design/christmas-gift_2.png" alt="" aria-hidden="true" />
+                <div>
+                  <strong>На переможців чекають новорічні подарунки!</strong>
+                  <p>Змагайся за місце в рейтингу та святкуй свої успіхи.</p>
+                </div>
+              </div>
+              <div className="client-modal-actions">
+                <button className="client-primary" type="button" onClick={() => setRulesOpen(false)}>Зрозуміло</button>
+              </div>
+            </section>
+          </div>
+        )}
         {loading && <p role="status">Завантажуємо рейтинг…</p>}
         {status && <p className="client-leaderboard-status" role="status">{status}</p>}
         {failedScores.length > 0 && <button className="client-text-button" type="button" disabled={scoreSending} onClick={retryScore}>Повторити нарахування ({failedScores.length})</button>}

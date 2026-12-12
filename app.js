@@ -663,7 +663,15 @@ async function trackLeaderboardScore(result) {
       keepalive: true
     });
     const data = await response.json();
-    if (!response.ok) throw new Error(data.error || `Не вдалося зарахувати пряники: ${response.status}`);
+    if (!response.ok) {
+      const message = data.error || `Не вдалося зарахувати пряники: ${response.status}`;
+      if (response.status === 429) {
+        $("#leaderboard-status").textContent = message;
+        $("#leaderboard-status").classList.remove("hidden");
+        return;
+      }
+      throw new Error(message);
+    }
     let refreshed = true;
     try {
       await loadLeaderboard();
@@ -671,6 +679,7 @@ async function trackLeaderboardScore(result) {
       refreshed = false;
       reportClientError(error);
     }
+    if (result.mode === "saved") return;
     $("#leaderboard-status").textContent = data.awardedPoints
       ? `За цей тест додано ${data.awardedPoints} ${pluralizeUk(data.awardedPoints, "пряник", "пряники", "пряників")}.${refreshed ? "" : " Рейтинг не оновився."}`
       : `За цей результат пряники не нараховано.${refreshed ? "" : " Рейтинг не оновився."}`;
@@ -880,6 +889,30 @@ async function startTest(mode = "random", topic = null, options = {}) {
     const savedTopic = readTopicTests().find((test) => test.topic === topic);
     if (savedTopic) {
       resumeSavedTest(savedTopic);
+      return;
+    }
+  }
+  if (mode === "topic" || mode === "ticket" || mode === "saved") {
+    const params = new URLSearchParams({ mode });
+    if (mode === "topic") params.set("topic", topic);
+    else if (mode === "ticket") {
+      params.set("category", options.category);
+      params.set("ticket", String(options.ticket));
+    } else params.set("total", String(state.savedQuestions.length));
+    try {
+      const response = await fetch(`api/test-eligibility?${params}`, { cache: "no-store" });
+      const eligibility = await response.json();
+      if (!response.ok) throw new Error(eligibility.error || `Не вдалося перевірити ліміт тесту (${response.status}).`);
+      if (!eligibility || typeof eligibility.allowed !== "boolean" || typeof eligibility.message !== "string") {
+        throw new Error("Сервер повернув некоректні дані про ліміт тесту.");
+      }
+      if (!eligibility.allowed) {
+        showAppError(eligibility.message);
+        return;
+      }
+    } catch (error) {
+      reportClientError(error);
+      showAppError(error instanceof Error ? error.message : "Не вдалося перевірити ліміт тесту.");
       return;
     }
   }
@@ -1307,13 +1340,16 @@ function finishTest() {
     setUserStorageItem("roadwise-ticket-progress", JSON.stringify(state.ticketProgress));
   }
   trackAnalyticsEvent("test_completed", { mode: state.mode, topic: state.topic || "all", category: state.activeInstructorTest ? "instructor" : state.selectedCategory, ticket: state.ticketNumber, total: state.currentTest.length, correct });
-  if (["random", "ticket", "topic"].includes(state.mode)) {
-    void trackLeaderboardScore({
+  if (["random", "ticket", "topic", "saved"].includes(state.mode)) {
+    const score = {
       completionId: crypto.randomUUID(),
       mode: state.mode,
       total: state.currentTest.length,
-      correct
-    });
+      correct,
+      ...(state.mode === "topic" ? { topic: state.topic } : {}),
+      ...(state.mode === "ticket" ? { category: state.selectedCategory, ticket: state.ticketNumber } : {})
+    };
+    void trackLeaderboardScore(score);
   }
   stopExamTimer();
   clearCurrentTestProgress();

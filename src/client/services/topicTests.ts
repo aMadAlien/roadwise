@@ -1,16 +1,4 @@
-import { DAILY_TOPIC_TEST_LIMIT, getLocalDateKey } from "../quiz";
-import type { HistoryEntry, Question, TopicEntry } from "../types";
-
-export function hasReachedTopicTestLimit(topic: TopicEntry, history: HistoryEntry[]): boolean {
-  const dateKey = getLocalDateKey(new Date());
-  const testsToday = history.filter(
-    (item) =>
-      item.mode === "topic" &&
-      item.topic === topic.topic &&
-      getLocalDateKey(new Date(item.date)) === dateKey,
-  ).length;
-  return testsToday >= DAILY_TOPIC_TEST_LIMIT;
-}
+import type { Question, TopicEntry } from "../types";
 
 export async function loadTopicQuestions(topic: TopicEntry): Promise<Question[]> {
   const response = await fetch(`/questions.by-topic/${encodeURIComponent(topic.file)}`, {

@@ -117,7 +117,6 @@
 .client-section-heading > span,
 .client-leaderboard-table th,
 .client-leaderboard-own-status,
-.client-leaderboard-rules,
 .client-topic-card-meta,
 .client-ticket-count,
 .client-ticket-status,
@@ -344,6 +343,68 @@
 
 .client-modal-backdrop {
   background: rgb(3 12 10 / 75%);
+}
+
+.client-leaderboard-rules-trigger {
+  border-color: #947a4e;
+  background: #203b30;
+  color: var(--holiday-gold);
+}
+
+.client-leaderboard-rules-trigger:hover {
+  background: #294638;
+}
+
+.client-modal.client-leaderboard-rules-modal {
+  position: relative;
+  overflow: hidden;
+  width: min(100%, 480px);
+  border-color: #947a4e;
+  background: radial-gradient(ellipse at 50% 0, #3c4933, #172a27 60%);
+  color: var(--holiday-text);
+}
+
+.client-modal.client-leaderboard-rules-modal::before {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 6px;
+  background: linear-gradient(90deg, #ffc83d, #ff7043, #ffc83d);
+  content: "";
+}
+
+.client-leaderboard-rules-modal .client-eyebrow,
+.client-leaderboard-rules-modal h2 {
+  color: var(--holiday-gold);
+}
+
+.client-leaderboard-rules-list li {
+  border-color: var(--holiday-border);
+}
+
+.client-leaderboard-rules-list strong {
+  color: var(--holiday-green);
+}
+
+.client-leaderboard-rules-list span {
+  color: var(--holiday-muted);
+  line-height: 1.5;
+}
+
+.client-leaderboard-holiday-prize {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.client-leaderboard-holiday-prize > img {
+  width: 52px;
+  height: 52px;
+  flex: 0 0 auto;
+  object-fit: contain;
+}
+
+.client-leaderboard-holiday-prize strong::after {
+  display: none;
 }
 
 .client-modal.client-telegram-modal,

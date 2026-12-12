@@ -4,13 +4,21 @@ import { getAccountDataSyncError, initializeAccountDataSync, syncAccountStorageS
 import { setUserStorageItem } from "../../../user-storage.js";
 import { reportClientError } from "../services/clientError";
 import type { TelegramLoginData } from "../components/TelegramLoginWidget";
-import type { View } from "../types";
+import type { TicketCategory, View } from "../types";
 
 type Leader = { name: string; points: number };
 type Profile = Leader & { rank: number | null };
 export type LeaderboardData = { profile: Profile; leaders: Leader[] };
 type LeaderboardResponse = LeaderboardData & { dailyReward: number };
-type Score = { completionId: string; mode: "random" | "ticket" | "topic"; total: number; correct: number };
+type Score = {
+  completionId: string;
+  mode: "random" | "ticket" | "topic" | "saved";
+  total: number;
+  correct: number;
+  topic: string | null;
+  category: TicketCategory | null;
+  ticket: number | null;
+};
 type TelegramSession = { enabled: boolean; authenticated: boolean; accountId: string | null; firstName: string | null; username: string | null };
 
 const nameDismissedKey = "roadwise-name-prompt-dismissed";
@@ -316,14 +324,24 @@ export function useLeaderboard(view: View, promptsReady: boolean) {
         keepalive: true,
       });
       const payload: unknown = await response.json();
-      if (!response.ok) throw new Error(`Не вдалося зарахувати пряники (${response.status}).`);
+      if (!response.ok) {
+        const message = payload && typeof payload === "object" && "error" in payload && typeof payload.error === "string"
+          ? payload.error
+          : `Не вдалося зарахувати пряники (${response.status}).`;
+        if (response.status === 429) {
+          setFailedScores((scores) => scores.filter((item) => item.completionId !== score.completionId));
+          setStatus(message);
+          return;
+        }
+        throw new Error(message);
+      }
       if (!payload || typeof payload !== "object" || !("awardedPoints" in payload) ||
           !Number.isSafeInteger(payload.awardedPoints) || !("duplicate" in payload) || typeof payload.duplicate !== "boolean") {
         throw new Error("Сервер повернув некоректні дані про винагороду.");
       }
       setFailedScores((scores) => scores.filter((item) => item.completionId !== score.completionId));
       const awarded = Number(payload.awardedPoints);
-      const message = payload.duplicate ? "Пряники за цей тест уже нараховано."
+      const message = score.mode === "saved" ? "" : payload.duplicate ? "Пряники за цей тест уже нараховано."
         : awarded ? `За цей тест додано ${awarded} ${pointsLabel(awarded)}.` : "За цей результат пряники не нараховано.";
       try {
         await loadLeaderboard();
@@ -341,8 +359,13 @@ export function useLeaderboard(view: View, promptsReady: boolean) {
     }
   }
 
-  function recordScore(mode: Score["mode"], total: number, correct: number) {
-    void submitScore({ completionId: crypto.randomUUID(), mode, total, correct });
+  function recordScore(
+    mode: Score["mode"],
+    total: number,
+    correct: number,
+    details: Pick<Score, "topic" | "category" | "ticket">,
+  ) {
+    void submitScore({ completionId: crypto.randomUUID(), mode, total, correct, ...details });
   }
 
   return {

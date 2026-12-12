@@ -1078,12 +1078,86 @@ button {
 }
 
 .client-leaderboard-own-status,
-.client-leaderboard-rules,
 .client-leaderboard-status {
   margin: 10px 0 0;
   color: #68756e;
   font-size: 0.8rem;
   line-height: 1.5;
+}
+
+.client-leaderboard-rules-trigger {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  margin: 10px 0 0 auto;
+  padding: 0;
+  border: 1px solid #d6e2d7;
+  border-radius: 50%;
+  background: #edf4ee;
+  color: #2b5740;
+  cursor: pointer;
+  place-items: center;
+  transition:
+    background 140ms ease,
+    transform 140ms ease;
+}
+
+.client-leaderboard-rules-trigger span {
+  font-family: Georgia, serif;
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.client-leaderboard-rules-trigger:hover {
+  transform: translateY(-1px);
+}
+
+.client-leaderboard-rules-trigger:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+}
+
+#client-leaderboard-rules-title {
+  position: relative;
+}
+#client-leaderboard-rules-title:after {
+  position: absolute;
+  bottom: -0px;
+  right: -5%;
+  width: 70px;
+  height: 70px;
+  background: url("/images/design/gingerbread.png") no-repeat center / contain;
+  content: "";
+  pointer-events: none;
+  transform: rotate(-15deg);
+}
+
+.client-leaderboard-rules-list {
+  display: grid;
+  gap: 12px;
+  margin: 20px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.client-leaderboard-rules-list li {
+  padding-bottom: 12px;
+  border-bottom: 1px solid #e1e6e1;
+}
+
+.client-leaderboard-rules-list li:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.client-leaderboard-rules-list strong,
+.client-leaderboard-rules-list span {
+  display: block;
+}
+
+.client-leaderboard-rules-list strong {
+  margin-bottom: 4px;
 }
 
 .client-leaderboard-own-status {
@@ -1158,7 +1232,7 @@ button {
   margin: 12px auto 0;
 }
 
-.client-daily-reward-modal .client-modal-actions {
+.client-modal-actions {
   justify-content: center;
 }
 

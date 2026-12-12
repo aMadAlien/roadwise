@@ -215,23 +215,109 @@ function leaderboardScorePayload(payload) {
   if (!payload || typeof payload !== "object") return null;
   const validId = typeof payload.completionId === "string" &&
     /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(payload.completionId);
-  const validMode = ["random", "ticket", "topic", "express"].includes(payload.mode);
-  const validResult = Number.isInteger(payload.total) && payload.total > 0 && payload.total <= 1000 &&
-    Number.isInteger(payload.correct) && payload.correct >= 0 && payload.correct <= payload.total &&
+  const validMode = ["random", "ticket", "topic", "saved", "express"].includes(payload.mode);
+  const maximumTotal = payload.mode === "saved" ? Number.MAX_SAFE_INTEGER : 1000;
+  const validResult = Number.isSafeInteger(payload.total) && payload.total > 0 && payload.total <= maximumTotal &&
+    Number.isSafeInteger(payload.correct) && payload.correct >= 0 && payload.correct <= payload.total &&
     (payload.mode !== "express" || payload.total === 5);
-  return validId && validMode && validResult
-    ? { completionId: payload.completionId, mode: payload.mode, total: payload.total, correct: payload.correct }
+  const validCategory = payload.category === undefined || payload.category === null ||
+    payload.category === "instructor" || Object.hasOwn(RANDOM_TEST_CATEGORIES, payload.category);
+  const validTicket = payload.ticket === undefined || payload.ticket === null ||
+    (Number.isInteger(payload.ticket) && payload.ticket > 0 && payload.ticket <= 10000);
+  const hasTicketIdentity = payload.mode !== "ticket" ||
+    (payload.category !== undefined && payload.category !== null && Number.isInteger(payload.ticket) && payload.ticket > 0);
+  const validTopic = payload.mode !== "topic" ||
+    (typeof payload.topic === "string" && payload.topic.trim().length > 0 && payload.topic.length <= 200);
+  return validId && validMode && validResult && validCategory && validTicket && hasTicketIdentity && validTopic
+    ? {
+      completionId: payload.completionId,
+      mode: payload.mode,
+      total: payload.total,
+      correct: payload.correct,
+      topic: payload.mode === "topic" ? payload.topic.trim() : null,
+      category: payload.mode === "ticket" ? payload.category : null,
+      ticket: payload.mode === "ticket" ? payload.ticket : null
+    }
     : null;
 }
 
 function leaderboardPoints({ mode, total, correct }) {
   const percent = correct / total * 100;
   if (mode === "express") return correct === 5 ? 2 : correct >= 3 ? 1 : 0;
+  if (mode === "saved") return 0;
   if (mode === "topic") return percent >= 70 ? 1 : 0;
+  if (mode === "ticket") return percent === 100 ? 5 : percent >= 90 ? 3 : percent >= 70 ? 2 : 0;
   if (percent === 100) return 7;
   if (percent >= 90) return 5;
   if (percent >= 70) return 3;
   return 0;
+}
+
+function testLimitRequest(request) {
+  const params = new URL(request.url, "http://localhost").searchParams;
+  const mode = params.get("mode");
+  if (mode === "topic") {
+    const topic = params.get("topic")?.trim() ?? "";
+    return topic && topic.length <= 200 ? { mode, topic } : null;
+  }
+  if (mode === "ticket") {
+    const category = params.get("category");
+    const ticket = Number(params.get("ticket"));
+    return (category === "instructor" || Object.hasOwn(RANDOM_TEST_CATEGORIES, category)) &&
+      Number.isInteger(ticket) && ticket > 0 && ticket <= 10000
+      ? { mode, category, ticket }
+      : null;
+  }
+  if (mode === "saved") {
+    const total = Number(params.get("total"));
+    return Number.isSafeInteger(total) && total > 0 ? { mode, total } : null;
+  }
+  return null;
+}
+
+function testAttemptLimit(visitor, request, now = Date.now()) {
+  const cutoff = now - 24 * 60 * 60 * 1000;
+  const recentAttempts = visitor.scoredTests.filter((test) => {
+    const completedAt = Date.parse(test.completedAt);
+    return Number.isFinite(completedAt) && completedAt > cutoff && completedAt <= now;
+  });
+  let attempts;
+  let limit;
+  let message;
+  if (request.mode === "topic") {
+    attempts = recentAttempts.filter((test) => test.mode === "topic" && test.topic === request.topic);
+    limit = 2;
+    message = "Цю тему вже проходили 2 рази за останні 24 години. Спробуй пізніше.";
+  } else if (request.mode === "ticket") {
+    attempts = recentAttempts.filter((test) =>
+      test.mode === "ticket" && test.category === request.category && test.ticket === request.ticket
+    );
+    limit = 3;
+    message = "Цей білет уже проходили 3 рази за останні 24 години. Спробуй пізніше.";
+  } else {
+    attempts = recentAttempts.filter((test) => test.mode === "saved");
+    limit = request.total > 100 ? null : request.total < 50 ? 2 : 5;
+    message = request.total > 100 ? "" : `Для ${request.total} збережених питань ліміт — ${limit} проходжень за 24 години. Спробуй пізніше.`;
+  }
+  const remaining = limit === null ? null : Math.max(0, limit - attempts.length);
+  return {
+    allowed: limit === null || attempts.length < limit,
+    limit,
+    remaining,
+    message: limit === null || attempts.length < limit ? "" : message
+  };
+}
+
+function getTestEligibility(request, response) {
+  const query = testLimitRequest(request);
+  if (!query) {
+    sendJson(response, 400, { error: "Некоректні дані для перевірки ліміту тесту" });
+    return;
+  }
+  const visitorId = getVisitorId(request);
+  setVisitorCookie(response, visitorId);
+  const visitor = visitorRecord(visitorId, new Date().toISOString());
+  sendJson(response, 200, testAttemptLimit(visitor, query));
 }
 
 async function saveLeaderboardName(request, response) {
@@ -294,9 +380,30 @@ async function recordLeaderboardScore(request, response) {
       sendJson(response, 429, { error: "Наступна спроба експрес-тесту буде доступна через добу." });
       return;
     }
+    if (["topic", "ticket", "saved"].includes(payload.mode)) {
+      const request = payload.mode === "topic"
+        ? { mode: payload.mode, topic: payload.topic }
+        : payload.mode === "ticket"
+          ? { mode: payload.mode, category: payload.category, ticket: payload.ticket }
+          : { mode: payload.mode, total: payload.total };
+      const eligibility = testAttemptLimit(visitor, request);
+      if (!eligibility.allowed) {
+        sendJson(response, 429, { error: eligibility.message });
+        return;
+      }
+    }
     const awardedPoints = leaderboardPoints(payload);
     visitor.points += awardedPoints;
-    visitor.scoredTests.push({ completionId: payload.completionId, mode: payload.mode, awardedPoints, completedAt: now });
+    visitor.scoredTests.push({
+      completionId: payload.completionId,
+      mode: payload.mode,
+      topic: payload.topic,
+      category: payload.category,
+      ticket: payload.ticket,
+      total: payload.total,
+      awardedPoints,
+      completedAt: now
+    });
     visitor.lastSeen = now;
     analytics.visitors[visitorId] = visitor;
     try {
@@ -1987,6 +2094,10 @@ const server = http.createServer(async (request, response) => {
   }
   if (request.method === "GET" && requestPath === "/api/questions/ticket") {
     handleTicketQuestions(request, response);
+    return;
+  }
+  if (request.method === "GET" && requestPath === "/api/test-eligibility") {
+    getTestEligibility(request, response);
     return;
   }
   if (request.method === "GET" && requestPath === "/api/targeted-feedback-prompt") {

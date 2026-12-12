@@ -147,7 +147,8 @@ test("completion persists answers, reopening is read-only, and reset preserves o
   function Hook({ resume }) {
     quiz = useQuiz({
       view: "quiz", setView: (view) => { destination = view; }, topics: [topicA, topicB, topicC],
-      review, topicTests, recordTicketProgress() {}, showError() {}, clearError() {}, checkTargetedSurvey: async () => {},
+      review, topicTests, recordTicketProgress() {}, recordLeaderboardScore() {},
+      showError() {}, clearError() {}, checkTargetedSurvey: async () => {},
     });
     actions = useTestActions({
       setView() {}, availableTopics: [topicA, topicB, topicC], quiz, review,

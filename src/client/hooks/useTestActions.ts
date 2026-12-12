@@ -1,6 +1,6 @@
 import { useState, type Dispatch, type SetStateAction } from "react";
 import { INSTRUCTOR_MODE_CONFIG, RANDOM_TEST_CATEGORIES } from "../../../available-topics.js";
-import { hasReachedTopicTestLimit } from "../services/topicTests";
+import { getTestEligibility } from "../services/testLimits";
 import { isTopicAvailable, shuffle } from "../quiz";
 import { reportClientError } from "../services/clientError";
 import { loadRandomQuestions } from "../services/randomQuestions";
@@ -36,7 +36,7 @@ export function useTestActions({
   const { prepareTickets, loadTicket } = tickets;
   const { prepareTopicTest } = topicTests;
   const {
-    history, interruptedTest, pendingTopic, setPendingTopic, pendingMode, setPendingMode,
+    interruptedTest, pendingTopic, setPendingTopic, pendingMode, setPendingMode,
     pendingTicket, setPendingTicket, pendingTicketCategory, setPendingTicketCategory, beginTopicTest, beginTest, savedTopicTests,
   } = quiz;
 
@@ -56,14 +56,14 @@ export function useTestActions({
       showError("Відповіді цього завершеного тесту не збереглися. Щоб пройти його знову, скинь прогрес теми.");
       return;
     }
-    if (hasReachedTopicTestLimit(topic, history)) {
-      showError("Цю тему вже пройдено тричі сьогодні. Спробуй знову завтра.");
-      return;
-    }
-
     setLoadingTopic(true);
     clearError();
     try {
+      const eligibility = await getTestEligibility({ mode: "topic", topic: topic.topic });
+      if (!eligibility.allowed) {
+        showError(eligibility.message);
+        return;
+      }
       const shuffledQuestions = await prepareTopicTest(topic);
       if (!shuffledQuestions.length) throw new Error("У цій темі поки немає питань.");
       beginTopicTest(topic, shuffledQuestions);
@@ -171,7 +171,7 @@ export function useTestActions({
     quiz.setInterruptedTest(null);
     if (nextTopic) void loadTopic(nextTopic);
     else if (nextTicket !== null && nextTicketCategory) void startTicket(nextTicketCategory, nextTicket);
-    else if (nextMode === "saved") beginTest("saved", shuffle(savedQuestions));
+    else if (nextMode === "saved") void startSavedTest();
     else if (nextMode === "random" || nextMode === "mistakes") void startMode(nextMode);
   }
 
@@ -220,6 +220,11 @@ export function useTestActions({
     setLoadingTopic(true);
     clearError();
     try {
+      const eligibility = await getTestEligibility({ mode: "ticket", category, ticket: ticketNumber });
+      if (!eligibility.allowed) {
+        showError(eligibility.message);
+        return;
+      }
       const ticketQuestions = await loadTicket(category, ticketNumber);
       if (!ticketQuestions?.length) throw new Error("Цей білет не знайдено.");
       beginTest("ticket", ticketQuestions, {
@@ -231,6 +236,28 @@ export function useTestActions({
     } catch (error) {
       reportClientError(error instanceof Error ? error : String(error));
       showError(error instanceof Error ? error.message : "Не вдалося завантажити білет.", () => void startTicket(category, ticketNumber));
+    } finally {
+      setLoadingTopic(false);
+    }
+  }
+
+  async function startSavedTest() {
+    if (!savedQuestions.length) {
+      setView("saved");
+      return;
+    }
+    setLoadingTopic(true);
+    clearError();
+    try {
+      const eligibility = await getTestEligibility({ mode: "saved", total: savedQuestions.length });
+      if (!eligibility.allowed) {
+        showError(eligibility.message);
+        return;
+      }
+      beginTest("saved", shuffle(savedQuestions));
+    } catch (error) {
+      reportClientError(error instanceof Error ? error : String(error));
+      showError(error instanceof Error ? error.message : "Не вдалося перевірити ліміт збереженого тесту.");
     } finally {
       setLoadingTopic(false);
     }
@@ -248,7 +275,7 @@ export function useTestActions({
       setPendingTicketCategory(null);
       return;
     }
-    beginTest("saved", shuffle(savedQuestions));
+    void startSavedTest();
   }
 
   return {

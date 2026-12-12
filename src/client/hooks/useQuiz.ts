@@ -18,7 +18,12 @@ interface QuizOptions {
   showError: (message: string) => void;
   clearError: () => void;
   checkTargetedSurvey: () => Promise<void>;
-  recordLeaderboardScore: (mode: "topic" | "random" | "ticket", total: number, correct: number) => void;
+  recordLeaderboardScore: (
+    mode: "topic" | "random" | "ticket" | "saved",
+    total: number,
+    correct: number,
+    details: { topic: string | null; category: TicketCategory | null; ticket: number | null },
+  ) => void;
 }
 
 export function useQuiz({
@@ -362,13 +367,25 @@ export function useQuiz({
       setSavedTopicTests(readTopicTests());
     }
     setInterruptedTest(readTopicTests().at(-1) ?? null);
-    if (selectedMode === "topic" || selectedMode === "random" || selectedMode === "ticket") {
-      recordLeaderboardScore(selectedMode, questions.length, correct);
+    if (selectedMode === "topic" || selectedMode === "random" || selectedMode === "ticket" || selectedMode === "saved") {
+      recordLeaderboardScore(selectedMode, questions.length, correct, {
+        topic: selectedTopic?.topic ?? null,
+        category: selectedCategory,
+        ticket: selectedTicket,
+      });
     }
     void fetch("/api/analytics/event", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ event: "test_completed", mode: selectedMode, topic: selectedTopic?.topic ?? "all", total: questions.length, correct }),
+      body: JSON.stringify({
+        event: "test_completed",
+        mode: selectedMode,
+        topic: selectedTopic?.topic ?? "all",
+        category: selectedCategory,
+        ticket: selectedTicket,
+        total: questions.length,
+        correct,
+      }),
       keepalive: true,
     })
       .then((response) => {

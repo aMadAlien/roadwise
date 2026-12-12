@@ -32,6 +32,7 @@ test("completed tests are recorded per visitor and leaderboard scores are saved 
     const dailyVisitorId = "33333333333333333333333333333333";
     const streakId = "44444444444444444444444444444444";
     const brokenStreakId = "55555555555555555555555555555555";
+    const staleLimitId = "66666666666666666666666666666666";
     const yesterday = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
     const twoDaysAgo = new Date(Date.now() - 2 * 86_400_000).toISOString().slice(0, 10);
     const retainedTime = new Date(Date.now() - 364 * 86_400_000).toISOString();
@@ -52,6 +53,13 @@ test("completed tests are recorded per visitor and leaderboard scores are saved 
         firstSeen: "2020-01-01T00:00:00Z", lastSeen: "2020-01-01T00:00:00Z",
         visits: 1, testStarts: 0, testsCompleted: 0, questionsAnswered: 0, points: 4,
         lastDailyRewardDate: twoDaysAgo, dailyRewardStreak: 8
+      }, [staleLimitId]: {
+        firstSeen: "2020-01-01T00:00:00Z", lastSeen: "2020-01-01T00:00:00Z",
+        visits: 1, testStarts: 0, testsCompleted: 0, questionsAnswered: 0,
+        scoredTests: [{
+          completionId: "00000000-0000-4000-8000-000000000099", mode: "ticket",
+          category: "b", ticket: 7, completedAt: new Date(Date.now() - 24 * 60 * 60 * 1000 - 1000).toISOString()
+        }]
       } }
     }));
     const listener = createServer();
@@ -109,6 +117,11 @@ test("completed tests are recorded per visitor and leaderboard scores are saved 
       headers: { "Content-Type": "application/json", Cookie: `roadwise_visitor=${id}` },
       body: JSON.stringify(payload)
     });
+    const eligibility = (id, params) => fetch(`${base}/api/test-eligibility?${new URLSearchParams(params)}`, {
+      headers: { Cookie: `roadwise_visitor=${id}` }
+    });
+    assert.equal((await eligibility(staleLimitId, { mode: "ticket", category: "b", ticket: "7" })).status, 200);
+    assert.equal((await (await eligibility(staleLimitId, { mode: "ticket", category: "b", ticket: "7" })).json()).allowed, true);
     const events = [
       [firstId, { event: "test_started", mode: "topic", topic: "Правила руху", total: 10 }],
       [firstId, { event: "test_completed", mode: "topic", topic: "Правила руху", total: 10, correct: 7 }],
@@ -149,37 +162,74 @@ test("completed tests are recorded per visitor and leaderboard scores are saved 
       })
     });
     assert.equal(questionReportResponse.status, 200);
-    const score = (id, completionId, mode, correct, total) => leaderboardPost(id, "score", { completionId, mode, correct, total });
-    const completionIds = Array.from({ length: 7 }, (_, index) => `00000000-0000-4000-8000-${String(index + 1).padStart(12, "0")}`);
+    const score = (id, completionId, mode, correct, total, details = {}) =>
+      leaderboardPost(id, "score", { completionId, mode, correct, total, ...details });
+    const completionIds = Array.from({ length: 40 }, (_, index) => `00000000-0000-4000-8000-${String(index + 1).padStart(12, "0")}`);
     const awardedScores = [
       [completionIds[0], "random", 20, 20, 7],
       [completionIds[1], "random", 18, 20, 5],
       [completionIds[2], "random", 14, 20, 3],
       [completionIds[3], "random", 13, 20, 0],
-      [completionIds[4], "topic", 7, 10, 1],
-      [completionIds[5], "topic", 6, 10, 0],
-      [completionIds[6], "ticket", 18, 20, 5]
+      [completionIds[4], "topic", 7, 10, 1, { topic: "Надання переваги" }],
+      [completionIds[5], "topic", 6, 10, 0, { topic: "Надання переваги" }],
+      [completionIds[6], "ticket", 18, 20, 3, { category: "b", ticket: 5 }]
     ];
-    for (const [completionId, mode, correct, total, expectedPoints] of awardedScores) {
-      const response = await score(firstId, completionId, mode, correct, total);
+    for (const [completionId, mode, correct, total, expectedPoints, details] of awardedScores) {
+      const response = await score(firstId, completionId, mode, correct, total, details);
       assert.equal(response.status, 200);
       assert.equal((await response.json()).awardedPoints, expectedPoints);
     }
     const duplicateScore = await score(firstId, completionIds[0], "random", 20, 20);
-    assert.deepEqual(await duplicateScore.json(), { awardedPoints: 0, points: 26, duplicate: true });
+    assert.deepEqual(await duplicateScore.json(), { awardedPoints: 0, points: 24, duplicate: true });
+    const topicLimit = await (await eligibility(firstId, { mode: "topic", topic: "Надання переваги" })).json();
+    assert.deepEqual(topicLimit, {
+      allowed: false,
+      limit: 2,
+      remaining: 0,
+      message: "Цю тему вже проходили 2 рази за останні 24 години. Спробуй пізніше."
+    });
+    assert.equal((await score(firstId, completionIds[7], "topic", 10, 10, { topic: "Надання переваги" })).status, 429);
     assert.equal((await score(firstId, "00000000-0000-4000-8000-000000000008", "mistakes", 20, 20)).status, 400);
     assert.equal((await score(secondId, "00000000-0000-4000-8000-000000000009", "random", 54, 60)).status, 200);
+
+    const ticketLimitId = "77777777777777777777777777777777";
+    for (const [index, correct, expectedPoints] of [[0, 20, 5], [1, 18, 3], [2, 14, 2]]) {
+      const response = await score(ticketLimitId, completionIds[10 + index], "ticket", correct, 20, { category: "b", ticket: 4 });
+      assert.equal(response.status, 200);
+      assert.equal((await response.json()).awardedPoints, expectedPoints);
+    }
+    const ticketLimit = await (await eligibility(ticketLimitId, { mode: "ticket", category: "b", ticket: "4" })).json();
+    assert.equal(ticketLimit.allowed, false);
+    assert.equal(ticketLimit.limit, 3);
+    assert.equal((await score(ticketLimitId, completionIds[13], "ticket", 20, 20, { category: "b", ticket: 4 })).status, 429);
+
+    for (const [index, total, expectedLimit] of [[0, 49, 2], [1, 50, 5], [2, 75, 5], [3, 76, 5], [4, 100, 5], [5, 101, null], [6, 100001, null]]) {
+      const id = (index + 8).toString(16).padStart(32, "0");
+      const savedEligibility = await (await eligibility(id, { mode: "saved", total: String(total) })).json();
+      assert.equal(savedEligibility.limit, expectedLimit);
+      assert.equal(savedEligibility.allowed, true);
+    }
+    const savedLimitId = "88888888888888888888888888888888";
+    for (let index = 0; index < 2; index += 1) {
+      const response = await score(savedLimitId, completionIds[20 + index], "saved", 49, 49);
+      assert.equal(response.status, 200);
+      assert.equal((await response.json()).awardedPoints, 0);
+    }
+    const savedLimit = await (await eligibility(savedLimitId, { mode: "saved", total: "49" })).json();
+    assert.equal(savedLimit.allowed, false);
+    assert.equal((await score(savedLimitId, completionIds[22], "saved", 49, 49)).status, 429);
+
     for (let index = 0; index < 9; index += 1) {
       const id = (index + 3).toString(16).padStart(32, "0");
       assert.equal((await leaderboardPost(id, "name", { name: `Учасник ${index + 1}` })).status, 200);
     }
     const leaderboardResponse = await dailyLeaderboard(firstId);
     const leaderboard = await leaderboardResponse.json();
-    assert.deepEqual(leaderboard.profile, { name: "Перейменований", points: 27, rank: 1 });
+    assert.deepEqual(leaderboard.profile, { name: "Перейменований", points: 25, rank: 1 });
     assert.equal(leaderboard.dailyReward, 1);
     assert.equal(leaderboard.leaders.length, 10);
     assert.deepEqual(leaderboard.leaders.slice(0, 2), [
-      { name: "Перейменований", points: 27 },
+      { name: "Перейменований", points: 25 },
       { name: "Другий", points: 10 }
     ]);
     const outsiderId = (11).toString(16).padStart(32, "0");
@@ -201,7 +251,7 @@ test("completed tests are recorded per visitor and leaderboard scores are saved 
     assert.equal(saved.visitors[firstId].completedTests.length, 3);
     assert.equal(saved.visitors[secondId].completedTests.length, 2);
     assert.equal(saved.visitors[firstId].name, "Перейменований");
-    assert.equal(saved.visitors[firstId].points, 27);
+    assert.equal(saved.visitors[firstId].points, 25);
     assert.equal(saved.visitors[firstId].scoredTests.length, 7);
     assert.equal(saved.visitors[streakId].dailyRewardStreak, 4);
     assert.equal(saved.visitors[brokenStreakId].dailyRewardStreak, 1);
