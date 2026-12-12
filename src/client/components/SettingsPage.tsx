@@ -1,4 +1,5 @@
 import type { Dispatch, SetStateAction } from "react";
+import { writeRawStorage } from "../storage";
 import type { AnswerMode, View } from "../types";
 
 interface Props {
@@ -16,7 +17,7 @@ export function SettingsPage({ setView, answerMode, changeAnswerMode, instructor
       <div className="title__overlay -z-1">
         <p className="client-eyebrow">Персоналізація</p>
         <h1>Режим відповіді</h1>
-        <p className="client-lead">Обери, як показувати результат після вибору відповіді. Налаштування збережеться на цьому пристрої.</p>
+        <p className="client-lead">Обери, як показувати результат після вибору відповіді. Після входу через Telegram налаштування синхронізуються між пристроями.</p>
       </div>
       <fieldset className="client-answer-modes">
         <legend className="sr-only">Режим відповіді</legend>
@@ -48,10 +49,10 @@ export function SettingsPage({ setView, answerMode, changeAnswerMode, instructor
         <h2 id="client-version-switcher-title">Версія сайту</h2>
         <p>Обери, якою версією Roadwise користуватися. Вибір збережеться на цьому пристрої.</p>
         <nav aria-label="Версії сайту">
-          <a href="/" data-site-version="legacy" onClick={() => localStorage.setItem("roadwise-version-preference", "legacy")}>
+          <a href="/" data-site-version="legacy" onClick={() => writeRawStorage("roadwise-version-preference", "legacy")}>
             Стара версія
           </a>
-          <a href="/v3/" aria-current="page" data-site-version="updated" onClick={() => localStorage.setItem("roadwise-version-preference", "updated")}>
+          <a href="/v3/" aria-current="page" data-site-version="updated" onClick={() => writeRawStorage("roadwise-version-preference", "updated")}>
             Оновлена версія
           </a>
         </nav>

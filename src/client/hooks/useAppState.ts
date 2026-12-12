@@ -11,7 +11,7 @@ import { useModalKeyboard } from "./useModalKeyboard";
 import { useTestActions } from "./useTestActions";
 import { useLeaderboard } from "./useLeaderboard";
 import { isTopicAvailable } from "../quiz";
-import { INSTRUCTOR_MODE_KEY } from "../storage";
+import { INSTRUCTOR_MODE_KEY, writeRawStorage } from "../storage";
 import type { RandomCategory, View } from "../types";
 
 export function useAppState() {
@@ -26,7 +26,7 @@ export function useAppState() {
 
   function changeInstructorMode(enabled: boolean) {
     setInstructorMode(enabled);
-    localStorage.setItem(INSTRUCTOR_MODE_KEY, enabled ? "1" : "0");
+    writeRawStorage(INSTRUCTOR_MODE_KEY, enabled ? "1" : "0");
   }
 
   function showError(message: string, retry?: () => void) {
@@ -78,7 +78,7 @@ export function useAppState() {
     loading: bootstrap.loading,
     promptsReady: bootstrap.promptsReady,
     ratingOpen: bootstrap.ratingOpen,
-    otherPromptOpen: leaderboard.nameOpen || leaderboard.inviteOpen || leaderboard.welcomeOpen || leaderboard.dailyReward > 0,
+    otherPromptOpen: leaderboard.nameOpen || leaderboard.inviteOpen || leaderboard.welcomeOpen || leaderboard.telegramLoginOpen || leaderboard.dailyReward > 0,
   });
   const feedback = useFeedbackActions({ quiz, setRatingOpen: bootstrap.setRatingOpen });
   const actions = useTestActions({
@@ -124,6 +124,9 @@ export function useAppState() {
     closeWelcome: () => leaderboard.setWelcomeOpen(false),
     dailyRewardOpen: leaderboard.dailyReward > 0,
     closeDailyReward: leaderboard.dismissDailyReward,
+    telegramLoginOpen: leaderboard.telegramLoginOpen,
+    telegramLoginLoading: leaderboard.telegramLoginLoading,
+    closeTelegramLogin: leaderboard.closeTelegramLogin,
   });
 
   return {

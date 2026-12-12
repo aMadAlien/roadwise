@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type Dispatch, type SetStateActio
 import { INSTRUCTOR_MODE_CONFIG } from "../../../available-topics.js";
 import { migrateLegacyTopicTest, readCompletedTopicTests, readTopicTests, removeCompletedTopicTest, removeTopicTest, saveCompletedTopicTest, saveTopicTest } from "../../../topic-test-storage.js";
 import { EXAM_PASS_PERCENT } from "../quiz";
-import { ANSWER_MODE_KEY, CURRENT_TEST_KEY, HISTORY_KEY, getAnswerMode, readStorage, writeStorage } from "../storage";
+import { ANSWER_MODE_KEY, CURRENT_TEST_KEY, HISTORY_KEY, getAnswerMode, readStorage, removeStorage, writeRawStorage, writeStorage } from "../storage";
 import type { AnswerMode, CompletedTopicTest, HistoryEntry, Question, SavedTopicTest, TestMode, TestResult, TopicEntry, TicketCategory, TicketProgress, View } from "../types";
 import { useQuizTimer } from "./useQuizTimer";
 import type { useReviewQuestions } from "./useReviewQuestions";
@@ -202,7 +202,7 @@ export function useQuiz({
     removeTopicTest(topic.topic);
     if (current && typeof current === "object" && "mode" in current && "topic" in current &&
         current.mode === "topic" && current.topic === topic.topic) {
-      localStorage.removeItem(CURRENT_TEST_KEY);
+      removeStorage(CURRENT_TEST_KEY);
     }
     const remaining = readTopicTests();
     removeCompletedTopicTest(topic.topic);
@@ -216,7 +216,7 @@ export function useQuiz({
 
   function changeAnswerMode(mode: AnswerMode) {
     setAnswerMode(mode);
-    localStorage.setItem(ANSWER_MODE_KEY, mode);
+    writeRawStorage(ANSWER_MODE_KEY, mode);
     setQuestions((current) =>
       current.map((question) => {
         const { pendingAnswer: _pendingAnswer, ...rest } = question;
@@ -356,7 +356,7 @@ export function useQuiz({
     review.persistErrors(nextErrors);
     writeStorage(HISTORY_KEY, nextHistory);
     topicTests.persistTopicProgress(nextProgress);
-    localStorage.removeItem(CURRENT_TEST_KEY);
+    removeStorage(CURRENT_TEST_KEY);
     if (selectedMode === "topic" && selectedTopic) {
       removeTopicTest(selectedTopic.topic);
       setSavedTopicTests(readTopicTests());
@@ -436,7 +436,7 @@ export function useQuiz({
     });
     review.setErrors(nextErrors);
     review.persistErrors(nextErrors);
-    localStorage.removeItem(CURRENT_TEST_KEY);
+    removeStorage(CURRENT_TEST_KEY);
     setInterruptedTest(readTopicTests().at(-1) ?? null);
     setTimerStartedAt(null);
     setQuestions([]);

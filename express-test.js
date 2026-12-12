@@ -1,4 +1,5 @@
 import { RANDOM_TEST_CATEGORIES } from "./available-topics.js";
+import { setUserStorageItem } from "./user-storage.js";
 
 const STORAGE_KEY = "roadwise-express-test";
 const DAY = 24 * 60 * 60 * 1000;
@@ -79,7 +80,7 @@ export function initExpressTest({ getTopics, getTicketProgress, loadTopicQuestio
   let busy = false;
 
   function save() {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    setUserStorageItem(STORAGE_KEY, JSON.stringify(data));
   }
 
   function setOpen(open) {

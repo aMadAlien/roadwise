@@ -12,6 +12,7 @@ import { TicketsPage } from "./components/TicketsPage";
 import { TopicsPage } from "./components/TopicsPage";
 import { SavedPage } from "./components/SavedPage";
 import { ErrorNotice, VisitorThanksNotice } from "./components/Notices";
+import { TelegramGift } from "./components/Leaderboard";
 
 function App() {
   const {
@@ -109,6 +110,7 @@ function App() {
           }} />
         )}
       </main>
+      <TelegramGift />
       <AppModals />
     </div>
   );

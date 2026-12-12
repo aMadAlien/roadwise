@@ -14,7 +14,7 @@ test("completed tests are recorded per visitor and leaderboard scores are saved 
   const directory = await mkdtemp(path.join(tmpdir(), "roadwise-completed-tests-"));
   let server;
   try {
-    await Promise.all(["server.mjs", "available-topics.js", "package.json"].map((file) => copyFile(path.join(root, file), path.join(directory, file))));
+    await Promise.all(["server.mjs", "available-topics.js", "user-data.mjs", "package.json"].map((file) => copyFile(path.join(root, file), path.join(directory, file))));
     const telegramMockPath = path.join(directory, "telegram-mock.mjs");
     await writeFile(telegramMockPath, [
       "const originalFetch = globalThis.fetch;",

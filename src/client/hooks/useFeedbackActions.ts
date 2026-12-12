@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { sendFeedback, sendQuestionReport } from "../services/feedback";
 import { shareResult } from "../services/shareResult";
+import { writeRawStorage } from "../storage";
 import type { useQuiz } from "./useQuiz";
 
 interface Options {
@@ -84,7 +85,7 @@ export function useFeedbackActions({ quiz, setRatingOpen }: Options) {
 
   async function confirmRating() {
     if (!rating) return;
-    localStorage.setItem("roadwise-rating", String(rating));
+    writeRawStorage("roadwise-rating", String(rating));
     setRatingStatus("Дякуємо за оцінку!");
     try {
       const response = await fetch("/api/analytics/event", {

@@ -4,10 +4,12 @@ import path from "path";
 import crypto from "crypto";
 import { fileURLToPath } from "url";
 import { AVAILABLE_TOPICS, INSTRUCTOR_MODE_CONFIG, RANDOM_TEST_CATEGORIES } from "./available-topics.js";
+import { isUserStorageKey, mergeUserStorage, validateUserStorageSnapshot } from "./user-data.mjs";
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 const port = Number(process.env.PORT || 3000);
 const maxBodySize = 20_000;
+const maxUserDataBodySize = 12_000_000;
 const analyticsPath = path.join(root, "analytics.json");
 const completedTestRetentionMs = 365 * 24 * 60 * 60 * 1000;
 const questionsDir = path.join(root, "questions.by-topic");
@@ -23,6 +25,10 @@ const targetedSurveyRateLimitEnabled = process.env.TARGETED_SURVEY_RATE_LIMIT_EN
 const analyticsRateLimitMax = Number(process.env.ANALYTICS_RATE_LIMIT_MAX || 120);
 const analyticsRateLimitWindowMs = Number(process.env.ANALYTICS_RATE_LIMIT_WINDOW_MS || 60 * 1000);
 const visitorCookieName = "roadwise_visitor";
+const telegramSessionCookieName = "roadwise_session";
+const telegramSessionDurationSeconds = 30 * 24 * 60 * 60;
+const telegramChallengeLifetimeMs = 5 * 60 * 1000;
+const maxTelegramLoginChallenges = 10_000;
 const visitorThanksReactionCookieName = "roadwise_thanks_reacted";
 const thankedVisitorId = "";
 const bugReportThankedVisitorId = "ecbde032cdad6b5f78f715ccc54b03ba";
@@ -56,6 +62,9 @@ let lastCriticalAlert = new Map();
 const reportRateLimit = new Map();
 const telegramRateLimit = new Map();
 const analyticsRateLimit = new Map();
+const telegramLoginRateLimit = new Map();
+const telegramLoginChallenges = new Map();
+let databasePool = null;
 
 function loadAnalytics() {
   try {
@@ -117,7 +126,17 @@ removeExpiredCompletedTests();
 setInterval(removeExpiredCompletedTests, 60 * 60 * 1000).unref();
 
 function parseCookies(request) {
-  return Object.fromEntries((request.headers.cookie || "").split(";").map((part) => part.trim().split("=")).filter(([key, value]) => key && value).map(([key, ...value]) => [key, decodeURIComponent(value.join("="))]));
+  const cookies = {};
+  for (const part of (request.headers.cookie || "").split(";")) {
+    const [key, ...value] = part.trim().split("=");
+    if (!key || !value.length) continue;
+    try {
+      cookies[key] = decodeURIComponent(value.join("="));
+    } catch (error) {
+      if (!(error instanceof URIError)) throw error;
+    }
+  }
+  return cookies;
 }
 
 function getVisitorId(request) {
@@ -128,7 +147,31 @@ function getVisitorId(request) {
 }
 
 function setVisitorCookie(response, visitorId) {
-  response.setHeader("Set-Cookie", `${visitorCookieName}=${visitorId}; Max-Age=31536000; Path=/; SameSite=Lax; HttpOnly`);
+  setCookie(response, visitorCookieName, visitorId, "Max-Age=31536000; Path=/; SameSite=Lax; HttpOnly");
+}
+
+function setCookie(response, name, value, attributes) {
+  const current = response.getHeader("Set-Cookie");
+  const cookies = current ? (Array.isArray(current) ? current : [current]) : [];
+  response.setHeader("Set-Cookie", [
+    ...cookies.filter((cookie) => !cookie.startsWith(`${name}=`)),
+    `${name}=${value}; ${attributes}`
+  ]);
+}
+
+function setTelegramSessionCookie(response, token) {
+  const secure = process.env.NODE_ENV === "production" ? "; Secure" : "";
+  setCookie(
+    response,
+    telegramSessionCookieName,
+    token,
+    `Max-Age=${telegramSessionDurationSeconds}; Path=/; SameSite=Lax; HttpOnly${secure}`
+  );
+}
+
+function clearTelegramSessionCookie(response) {
+  const secure = process.env.NODE_ENV === "production" ? "; Secure" : "";
+  setCookie(response, telegramSessionCookieName, "", `Max-Age=0; Path=/; SameSite=Lax; HttpOnly${secure}`);
 }
 
 function analyticsDay(day = new Date().toISOString().slice(0, 10)) {
@@ -404,7 +447,7 @@ function publicAnalytics() {
 function corsHeaders(request) {
   const origin = request.headers.origin;
   return origin && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)
-    ? { "Access-Control-Allow-Origin": origin, "Access-Control-Allow-Methods": "POST, OPTIONS", "Access-Control-Allow-Headers": "Content-Type", Vary: "Origin" }
+    ? { "Access-Control-Allow-Origin": origin, "Access-Control-Allow-Methods": "GET, POST, PUT, OPTIONS", "Access-Control-Allow-Headers": "Content-Type", Vary: "Origin" }
     : {};
 }
 
@@ -767,12 +810,12 @@ function allowTargetedSurveyTelegram(response = null) {
   return false;
 }
 
-function readBody(request) {
+function readBody(request, bodySizeLimit = maxBodySize) {
   return new Promise((resolve, reject) => {
     let body = "";
     request.on("data", (chunk) => {
       body += chunk;
-      if (body.length > maxBodySize) {
+      if (body.length > bodySizeLimit) {
         reject(new Error("Повідомлення завелике"));
         request.destroy();
       }
@@ -805,9 +848,327 @@ function feedbackText(payload) {
 }
 
 const TELEGRAM_BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN;
+const telegramLoginBotUsername = (process.env.TELEGRAM_LOGIN_BOT_USERNAME || "").replace(/^@/, "");
 const TELEGRAM_CHAT_ID = process.env.TELEGRAM_CHAT_ID;
 const telegramWebhookUrl = process.env.TELEGRAM_WEBHOOK_URL;
 const telegramWebhookSecret = process.env.TELEGRAM_WEBHOOK_SECRET;
+
+function telegramLoginEnabled() {
+  return Boolean(databasePool && TELEGRAM_BOT_TOKEN && /^[A-Za-z0-9_]{5,32}$/.test(telegramLoginBotUsername));
+}
+
+function telegramSessionPayload(request) {
+  return {
+    enabled: telegramLoginEnabled(),
+    authenticated: Boolean(request.telegramUser),
+    accountId: request.telegramUser?.telegramId || null,
+    firstName: request.telegramUser?.firstName || null,
+    username: request.telegramUser?.username || null
+  };
+}
+
+async function loadTelegramSession(request, response) {
+  const token = parseCookies(request)[telegramSessionCookieName];
+  if (!token) return;
+  if (!databasePool || !/^[a-f0-9]{64}$/.test(token)) {
+    clearTelegramSessionCookie(response);
+    return;
+  }
+
+  const tokenHash = crypto.createHash("sha256").update(token).digest("hex");
+  const result = await databasePool.query(`
+    SELECT u.telegram_id::text AS telegram_id, u.first_name, u.username, u.visitor_id
+    FROM auth_sessions s
+    JOIN users u ON u.telegram_id = s.telegram_id
+    WHERE s.token_hash = $1 AND s.expires_at > now()
+  `, [tokenHash]);
+  const user = result.rows[0];
+  if (!user) {
+    clearTelegramSessionCookie(response);
+    return;
+  }
+
+  request.telegramUser = {
+    telegramId: user.telegram_id,
+    firstName: user.first_name,
+    username: user.username
+  };
+  if (typeof user.visitor_id === "string" && /^[a-f0-9]{32}$/.test(user.visitor_id)) {
+    request.visitorId = user.visitor_id;
+  }
+}
+
+function allowTelegramLogin(request, response) {
+  pruneRateLimitStore(telegramLoginRateLimit, 10 * 60 * 1000);
+  const limit = consumeRateLimit(telegramLoginRateLimit, requestIp(request), 10, 10 * 60 * 1000);
+  if (limit.allowed) return true;
+  rejectRateLimitedRequest(response, limit.retryAfter);
+  return false;
+}
+
+function createTelegramLoginChallenge(visitorId) {
+  const now = Date.now();
+  for (const [hash, challenge] of telegramLoginChallenges) {
+    if (challenge.expiresAt <= now) telegramLoginChallenges.delete(hash);
+  }
+  if (telegramLoginChallenges.size >= maxTelegramLoginChallenges) return null;
+  const token = crypto.randomBytes(32).toString("hex");
+  const hash = crypto.createHash("sha256").update(token).digest("hex");
+  telegramLoginChallenges.set(hash, { visitorId, expiresAt: now + telegramChallengeLifetimeMs });
+  return token;
+}
+
+function consumeTelegramLoginChallenge(token, visitorId) {
+  if (typeof token !== "string" || !/^[a-f0-9]{64}$/.test(token)) return false;
+  const hash = crypto.createHash("sha256").update(token).digest("hex");
+  const challenge = telegramLoginChallenges.get(hash);
+  telegramLoginChallenges.delete(hash);
+  return Boolean(challenge && challenge.expiresAt > Date.now() && challenge.visitorId === visitorId);
+}
+
+function getTelegramLoginChallenge(request, response) {
+  if (!telegramLoginEnabled()) {
+    sendJson(response, 503, { error: "Вхід через Telegram ще не налаштований" });
+    return;
+  }
+  if (request.telegramUser) {
+    sendJson(response, 409, { error: "Ви вже увійшли через Telegram" });
+    return;
+  }
+  if (!allowTelegramLogin(request, response)) return;
+  const challenge = createTelegramLoginChallenge(getVisitorId(request));
+  if (!challenge) {
+    sendJson(response, 503, { error: "Зараз неможливо підготувати вхід. Спробуйте пізніше." });
+    return;
+  }
+  sendJson(response, 200, {
+    botUsername: telegramLoginBotUsername,
+    challenge
+  });
+}
+
+async function authenticateTelegram(request, response) {
+  if (!telegramLoginEnabled()) {
+    sendJson(response, 503, { error: "Вхід через Telegram ще не налаштований" });
+    return;
+  }
+  if (request.telegramUser) {
+    sendJson(response, 409, { error: "Спочатку вийдіть із поточного Telegram-профілю" });
+    return;
+  }
+  if (!allowTelegramLogin(request, response)) return;
+
+  let client;
+  let transactionStarted = false;
+  try {
+    const payload = JSON.parse(await readBody(request));
+    if (!payload || typeof payload !== "object" || Array.isArray(payload) ||
+        !consumeTelegramLoginChallenge(payload.challenge, getVisitorId(request))) {
+      sendJson(response, 400, { error: "Спробу входу завершено. Почніть ще раз." });
+      return;
+    }
+
+    const { verifyTelegramLogin } = await import("./telegram-login.mjs");
+    const telegramUser = verifyTelegramLogin(payload.auth, TELEGRAM_BOT_TOKEN);
+    if (!telegramUser) {
+      sendJson(response, 401, { error: "Не вдалося підтвердити обліковий запис Telegram" });
+      return;
+    }
+
+    client = await databasePool.connect();
+    await client.query("BEGIN");
+    transactionStarted = true;
+    const userResult = await client.query(`
+      INSERT INTO users (telegram_id, username, first_name, visitor_id)
+      VALUES ($1, $2, $3, $4)
+      ON CONFLICT (telegram_id) DO UPDATE SET
+        username = EXCLUDED.username,
+        first_name = EXCLUDED.first_name,
+        visitor_id = COALESCE(users.visitor_id, EXCLUDED.visitor_id),
+        updated_at = now()
+      RETURNING telegram_id::text AS telegram_id, first_name, username, visitor_id
+    `, [telegramUser.telegramId, telegramUser.username, telegramUser.firstName, getVisitorId(request)]);
+    const user = userResult.rows[0];
+    const sessionToken = crypto.randomBytes(32).toString("hex");
+    const sessionTokenHash = crypto.createHash("sha256").update(sessionToken).digest("hex");
+    await client.query("DELETE FROM auth_sessions WHERE expires_at <= now()");
+    await client.query(`
+      INSERT INTO auth_sessions (token_hash, telegram_id, expires_at)
+      VALUES ($1, $2, now() + ($3 * interval '1 second'))
+    `, [sessionTokenHash, user.telegram_id, telegramSessionDurationSeconds]);
+    await client.query("COMMIT");
+    transactionStarted = false;
+
+    setVisitorCookie(response, user.visitor_id);
+    setTelegramSessionCookie(response, sessionToken);
+    sendJson(response, 200, {
+      enabled: true,
+      authenticated: true,
+      accountId: user.telegram_id,
+      firstName: user.first_name,
+      username: user.username
+    });
+  } catch (error) {
+    if (transactionStarted && client) {
+      try {
+        await client.query("ROLLBACK");
+      } catch (rollbackError) {
+        reportCriticalError(rollbackError, "telegram-login-rollback");
+      }
+    }
+    if (error.code === "23505" && error.constraint === "users_visitor_id_unique") {
+      sendJson(response, 409, { error: "Цей профіль браузера вже прив’язаний до іншого акаунта Telegram. Спочатку вийдіть із нього." });
+      return;
+    }
+    if (error instanceof SyntaxError) {
+      sendJson(response, 400, { error: "Некоректні дані входу через Telegram" });
+      return;
+    }
+    if (error.message === "Повідомлення завелике") {
+      sendJson(response, 413, { error: error.message });
+      return;
+    }
+    reportCriticalError(error, "telegram-login");
+    sendJson(response, 500, { error: "Не вдалося увійти через Telegram" });
+  } finally {
+    if (client) client.release();
+  }
+}
+
+async function logoutTelegram(request, response) {
+  if (!request.telegramUser) {
+    sendJson(response, 401, { error: "Ви не увійшли через Telegram" });
+    return;
+  }
+  const token = parseCookies(request)[telegramSessionCookieName];
+  if (databasePool && /^[a-f0-9]{64}$/.test(token || "")) {
+    const tokenHash = crypto.createHash("sha256").update(token).digest("hex");
+    await databasePool.query("DELETE FROM auth_sessions WHERE token_hash = $1", [tokenHash]);
+  }
+  clearTelegramSessionCookie(response);
+  setVisitorCookie(response, crypto.randomBytes(16).toString("hex"));
+  sendJson(response, 200, { authenticated: false });
+}
+
+async function handleAccountData(request, response, action) {
+  if (!request.telegramUser) {
+    sendJson(response, 401, { error: "Увійдіть через Telegram, щоб синхронізувати дані." });
+    return;
+  }
+  if (!databasePool) {
+    sendJson(response, 503, { error: "Синхронізація даних тимчасово недоступна." });
+    return;
+  }
+
+  if (action === "read") {
+    try {
+      const result = await databasePool.query(
+        "SELECT storage_key, value FROM user_storage WHERE telegram_id = $1",
+        [request.telegramUser.telegramId]
+      );
+      sendJson(response, 200, { snapshot: Object.fromEntries(result.rows.map((row) => [row.storage_key, row.value])) });
+    } catch (error) {
+      reportCriticalError(error, "account-data-read");
+      sendJson(response, 500, { error: "Не вдалося завантажити дані акаунта." });
+    }
+    return;
+  }
+
+  let client;
+  let transactionStarted = false;
+  try {
+    const payload = JSON.parse(await readBody(request, maxUserDataBodySize));
+    client = await databasePool.connect();
+    await client.query("BEGIN");
+    transactionStarted = true;
+    await client.query(
+      "SELECT telegram_id FROM users WHERE telegram_id = $1 FOR UPDATE",
+      [request.telegramUser.telegramId]
+    );
+
+    if (action === "merge") {
+      const incoming = validateUserStorageSnapshot(payload?.snapshot);
+      const result = await client.query(
+        "SELECT storage_key, value FROM user_storage WHERE telegram_id = $1",
+        [request.telegramUser.telegramId]
+      );
+      const existing = Object.fromEntries(result.rows.map((row) => [row.storage_key, row.value]));
+      const merged = validateUserStorageSnapshot(mergeUserStorage(existing, incoming));
+      for (const [key, value] of Object.entries(merged)) {
+        await client.query(`
+          INSERT INTO user_storage (telegram_id, storage_key, value)
+          VALUES ($1, $2, $3)
+          ON CONFLICT (telegram_id, storage_key) DO UPDATE SET
+            value = EXCLUDED.value,
+            updated_at = now()
+        `, [request.telegramUser.telegramId, key, value]);
+      }
+      await client.query("COMMIT");
+      transactionStarted = false;
+      sendJson(response, 200, { snapshot: merged });
+      return;
+    }
+
+    if (!Array.isArray(payload?.changes) || payload.changes.length > 100) {
+      throw new TypeError("Некоректний перелік змін сховища.");
+    }
+    const changes = new Map();
+    let totalSize = 0;
+    for (const change of payload.changes) {
+      if (!change || typeof change !== "object" || !isUserStorageKey(change.key) ||
+          typeof change.deleted !== "boolean" ||
+          (!change.deleted && typeof change.value !== "string")) {
+        throw new TypeError("Некоректна зміна сховища користувача.");
+      }
+      totalSize += change.key.length + (typeof change.value === "string" ? change.value.length : 0);
+      if (totalSize > 5_000_000) throw new RangeError("Дані користувача завеликі.");
+      changes.set(change.key, change);
+    }
+    validateUserStorageSnapshot(Object.fromEntries(
+      [...changes.values()].filter((change) => !change.deleted).map((change) => [change.key, change.value])
+    ));
+
+    for (const change of changes.values()) {
+      if (change.deleted) {
+        await client.query(
+          "DELETE FROM user_storage WHERE telegram_id = $1 AND storage_key = $2",
+          [request.telegramUser.telegramId, change.key]
+        );
+      } else {
+        await client.query(`
+          INSERT INTO user_storage (telegram_id, storage_key, value)
+          VALUES ($1, $2, $3)
+          ON CONFLICT (telegram_id, storage_key) DO UPDATE SET
+            value = EXCLUDED.value,
+            updated_at = now()
+        `, [request.telegramUser.telegramId, change.key, change.value]);
+      }
+    }
+    await client.query("COMMIT");
+    transactionStarted = false;
+    sendJson(response, 200, { saved: changes.size });
+  } catch (error) {
+    if (transactionStarted && client) {
+      try {
+        await client.query("ROLLBACK");
+      } catch (rollbackError) {
+        reportCriticalError(rollbackError, "account-data-rollback");
+      }
+    }
+    if (error instanceof SyntaxError || error instanceof TypeError) {
+      sendJson(response, 400, { error: error.message || "Некоректні дані акаунта." });
+      return;
+    }
+    if (error instanceof RangeError || error.message === "Повідомлення завелике") {
+      sendJson(response, 413, { error: error.message });
+      return;
+    }
+    reportCriticalError(error, "account-data-write");
+    sendJson(response, 500, { error: "Не вдалося зберегти дані акаунта." });
+  } finally {
+    if (client) client.release();
+  }
+}
 
 function isValidTelegramWebhookSecret(request) {
   if (!telegramWebhookSecret) return false;
@@ -1547,7 +1908,7 @@ function serveStatic(request, response) {
   stream.pipe(response);
 }
 
-const server = http.createServer((request, response) => {
+const server = http.createServer(async (request, response) => {
   response.corsHeaders = corsHeaders(request);
   let requestPath;
   try {
@@ -1557,8 +1918,20 @@ const server = http.createServer((request, response) => {
     sendJson(response, 400, { error: "Некоректний запит" });
     return;
   }
-  if (request.method !== "OPTIONS" && !parseCookies(request)[visitorCookieName]?.match(/^[a-f0-9]{32}$/)) {
-    setVisitorCookie(response, getVisitorId(request));
+  const incomingVisitorId = parseCookies(request)[visitorCookieName];
+  const validIncomingVisitorId = typeof incomingVisitorId === "string" && /^[a-f0-9]{32}$/.test(incomingVisitorId);
+  request.visitorId = validIncomingVisitorId ? incomingVisitorId : crypto.randomBytes(16).toString("hex");
+  if (request.method !== "OPTIONS" && requestPath.startsWith("/api/")) {
+    try {
+      await loadTelegramSession(request, response);
+    } catch (error) {
+      reportCriticalError(error, "telegram-session-lookup");
+      sendJson(response, 503, { error: "Сесія тимчасово недоступна" });
+      return;
+    }
+  }
+  if (request.method !== "OPTIONS" && (!validIncomingVisitorId || request.visitorId !== incomingVisitorId)) {
+    setVisitorCookie(response, request.visitorId);
   }
   if (handleSeoRequest(request, response, requestPath)) return;
   if (request.method === "GET" && (requestPath === "/v3" || requestPath === "/v3.html")) {
@@ -1566,9 +1939,42 @@ const server = http.createServer((request, response) => {
     response.end();
     return;
   }
-  if (request.method === "OPTIONS" && (requestPath === "/api/questions/by-ids" || requestPath === "/api/report-question" || requestPath === "/api/feedback" || requestPath === "/api/analytics/event" || requestPath === "/api/visitor-thanks" || requestPath === "/api/targeted-feedback" || requestPath === "/api/targeted-feedback-dismiss" || requestPath === "/api/leaderboard/name" || requestPath === "/api/leaderboard/score")) {
+  if (request.method === "OPTIONS" && (requestPath === "/api/questions/by-ids" || requestPath === "/api/report-question" || requestPath === "/api/feedback" || requestPath === "/api/analytics/event" || requestPath === "/api/visitor-thanks" || requestPath === "/api/targeted-feedback" || requestPath === "/api/targeted-feedback-dismiss" || requestPath === "/api/leaderboard/name" || requestPath === "/api/leaderboard/score" || requestPath === "/api/auth/challenge" || requestPath === "/api/auth/telegram" || requestPath === "/api/auth/logout" || requestPath === "/api/account/data" || requestPath === "/api/account/data/sync")) {
     response.writeHead(204, response.corsHeaders);
     response.end();
+    return;
+  }
+  if (request.method === "GET" && requestPath === "/api/auth/session") {
+    sendJson(response, 200, telegramSessionPayload(request));
+    return;
+  }
+  if (request.method === "POST" && requestPath === "/api/auth/challenge") {
+    getTelegramLoginChallenge(request, response);
+    return;
+  }
+  if (request.method === "POST" && requestPath === "/api/auth/telegram") {
+    await authenticateTelegram(request, response);
+    return;
+  }
+  if (request.method === "POST" && requestPath === "/api/auth/logout") {
+    try {
+      await logoutTelegram(request, response);
+    } catch (error) {
+      reportCriticalError(error, "telegram-logout");
+      sendJson(response, 500, { error: "Не вдалося завершити сесію" });
+    }
+    return;
+  }
+  if (request.method === "GET" && requestPath === "/api/account/data") {
+    await handleAccountData(request, response, "read");
+    return;
+  }
+  if (request.method === "POST" && requestPath === "/api/account/data/sync") {
+    await handleAccountData(request, response, "merge");
+    return;
+  }
+  if (request.method === "PUT" && requestPath === "/api/account/data") {
+    await handleAccountData(request, response, "write");
     return;
   }
   if (request.method === "GET" && requestPath === "/api/questions/random") {
@@ -1654,7 +2060,29 @@ process.on("unhandledRejection", (error) => {
   reportCriticalError(error, "unhandled-rejection");
 });
 
-server.listen(port, () => {
-  console.log(`Roadwise server: http://localhost:${port}; analytics: ${analyticsPath}`);
-  configureTelegramWebhook();
+async function startServer() {
+  if (process.env.DATABASE_URL) {
+    const { pool } = await import("./db/database.mjs");
+    databasePool = pool;
+    try {
+      await databasePool.query("SELECT 1");
+      console.log("PostgreSQL: connected");
+    } catch (error) {
+      console.error("PostgreSQL connection failed:", error);
+      await databasePool.end();
+      databasePool = null;
+      process.exitCode = 1;
+      return;
+    }
+  }
+
+  server.listen(port, () => {
+    console.log(`Roadwise server: http://localhost:${port}; analytics: ${analyticsPath}`);
+    configureTelegramWebhook();
+  });
+}
+
+startServer().catch((error) => {
+  console.error("Roadwise server startup failed:", error);
+  process.exitCode = 1;
 });

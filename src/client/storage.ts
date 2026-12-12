@@ -1,4 +1,5 @@
 import type { AnswerMode } from "./types";
+import { removeUserStorageItem, setUserStorageItem } from "../../user-storage.js";
 
 export const HISTORY_KEY = "roadwise-history";
 export const ERRORS_KEY = "roadwise-errors";
@@ -20,7 +21,15 @@ export function readStorage<T>(key: string, fallback: T): T {
 }
 
 export function writeStorage<T>(key: string, value: T) {
-  localStorage.setItem(key, JSON.stringify(value));
+  setUserStorageItem(key, JSON.stringify(value));
+}
+
+export function writeRawStorage(key: string, value: string) {
+  setUserStorageItem(key, value);
+}
+
+export function removeStorage(key: string) {
+  removeUserStorageItem(key);
 }
 
 export function getAnswerMode(): AnswerMode {

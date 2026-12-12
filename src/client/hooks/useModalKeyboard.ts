@@ -27,6 +27,9 @@ interface Options {
   closeWelcome: () => void;
   dailyRewardOpen: boolean;
   closeDailyReward: () => void;
+  telegramLoginOpen: boolean;
+  telegramLoginLoading: boolean;
+  closeTelegramLogin: () => void;
 }
 
 export function useModalKeyboard({
@@ -34,7 +37,7 @@ export function useModalKeyboard({
   showCategoryPicker, closeCategoryPicker, examFailedPrompt, closeExamFailedPrompt, leaveTestPrompt, closeLeaveTestPrompt,
   ratingOpen, closeRating, bugReportThanksOpen, closeBugReportThanks,
   surveyOpen, surveySending, closeSurvey, closeReport, nameOpen, closeName, inviteOpen, closeInvite, welcomeOpen, closeWelcome,
-  dailyRewardOpen, closeDailyReward,
+  dailyRewardOpen, closeDailyReward, telegramLoginOpen, telegramLoginLoading, closeTelegramLogin,
 }: Options) {
   useEffect(() => {
     function handleEscape(event: KeyboardEvent) {
@@ -54,11 +57,13 @@ export function useModalKeyboard({
       if (inviteOpen) closeInvite();
       if (welcomeOpen) closeWelcome();
       if (dailyRewardOpen) closeDailyReward();
+      if (telegramLoginOpen && !telegramLoginLoading) closeTelegramLogin();
     }
     window.addEventListener("keydown", handleEscape);
     return () => window.removeEventListener("keydown", handleEscape);
   }, [
     showReportModal, reportSending, confirmClearSaved, showCategoryPicker, examFailedPrompt, leaveTestPrompt, ratingOpen,
     bugReportThanksOpen, surveyOpen, surveySending, nameOpen, closeName, inviteOpen, welcomeOpen, dailyRewardOpen,
+    telegramLoginOpen, telegramLoginLoading, closeTelegramLogin,
   ]);
 }

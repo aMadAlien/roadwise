@@ -1,3 +1,5 @@
+import { setUserStorageItem } from "./user-storage.js";
+
 const DISMISSED_KEY = "roadwise-leaderboard-invite-dismissed-at";
 const REMINDER_DELAY = 24 * 60 * 60 * 1000;
 
@@ -46,7 +48,7 @@ export function initLeaderboardInvite({ openNameModal, pluralizeUk }) {
   }
 
   function dismiss(restoreFocus = true) {
-    localStorage.setItem(DISMISSED_KEY, String(Date.now()));
+    setUserStorageItem(DISMISSED_KEY, String(Date.now()));
     modal.classList.add("hidden");
     if (restoreFocus && previousFocus instanceof HTMLElement) previousFocus.focus();
     schedule();

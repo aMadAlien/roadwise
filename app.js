@@ -2,11 +2,14 @@ import { AVAILABLE_TOPICS, INSTRUCTOR_MODE_CONFIG, RANDOM_TEST_CATEGORIES } from
 import { migrateLegacyTopicTest, readTopicTests, removeTopicTest, saveCompletedTopicTest, saveTopicTest } from "./topic-test-storage.js";
 import { initExpressTest } from "./express-test.js";
 import { initLeaderboardInvite } from "./leaderboard-invite.js";
+import { initializeAccountDataSync } from "./account-data-sync.js";
+import { removeUserStorageItem, setUserStorageItem } from "./user-storage.js";
 
+await initializeAccountDataSync();
 migrateLegacyTopicTest();
 const state = { questions: [], topicCatalog: [], topicIds: {}, topicCache: new Map(), ticketCache: new Map(), ticketProgress: JSON.parse(localStorage.getItem("roadwise-ticket-progress") || "{}"), ticketCategory: null, ticketNumber: null, selectedCategory: null, instructorMode: localStorage.getItem("roadwise-instructor-mode") === "1", activeInstructorTest: false, currentTest: [], currentIndex: 0, selectedAnswer: null, mode: "random", topic: null, lastResult: null, examFailed: false, errors: JSON.parse(localStorage.getItem("roadwise-errors") || "[]"), history: JSON.parse(localStorage.getItem("roadwise-history") || "[]"), topicProgress: JSON.parse(localStorage.getItem("roadwise-topic-progress") || "{}"), timerInterval: null, timerStartedAt: null, savedQuestions: JSON.parse(localStorage.getItem("roadwise-saved") || "[]"), answerMode: (localStorage.getItem("roadwise-answer-mode") || "instant") };
 const isReturningVisitor = localStorage.getItem("roadwise-visited") === "1";
-localStorage.setItem("roadwise-visited", "1");
+setUserStorageItem("roadwise-visited", "1");
 let pendingRating = null;
 let pendingTestStart = null;
 let pendingLeaveView = null;
@@ -263,10 +266,10 @@ async function renderTickets(category = state.ticketCategory) {
   }).join("");
 }
 function saveProgress() {
-  localStorage.setItem("roadwise-errors", JSON.stringify(state.errors));
-  localStorage.setItem("roadwise-history", JSON.stringify(state.history));
-  localStorage.setItem("roadwise-topic-progress", JSON.stringify(state.topicProgress));
-  localStorage.setItem("roadwise-saved", JSON.stringify(state.savedQuestions));
+  setUserStorageItem("roadwise-errors", JSON.stringify(state.errors));
+  setUserStorageItem("roadwise-history", JSON.stringify(state.history));
+  setUserStorageItem("roadwise-topic-progress", JSON.stringify(state.topicProgress));
+  setUserStorageItem("roadwise-saved", JSON.stringify(state.savedQuestions));
 }
 
 function saveCurrentTestProgress() {
@@ -287,11 +290,11 @@ function saveCurrentTestProgress() {
     questions: state.currentTest
   };
   if (state.mode === "topic") saveTopicTest(saved);
-  localStorage.setItem("roadwise-test-progress", JSON.stringify(saved));
+  setUserStorageItem("roadwise-test-progress", JSON.stringify(saved));
 }
 
 function clearCurrentTestProgress() {
-  localStorage.removeItem("roadwise-test-progress");
+  removeUserStorageItem("roadwise-test-progress");
 }
 
 function loadCurrentTestProgress(savedTest = null) {
@@ -607,7 +610,7 @@ function openNameModal() {
 
 function closeNameModal() {
   $("#name-modal").classList.add("hidden");
-  localStorage.setItem("roadwise-name-prompt-dismissed", "1");
+  setUserStorageItem("roadwise-name-prompt-dismissed", "1");
 }
 
 function closeLeaderboardWelcomeModal() {
@@ -696,7 +699,7 @@ function setRating(rating) {
 
 function confirmRating() {
   if (!pendingRating) return;
-  localStorage.setItem("roadwise-rating", String(pendingRating));
+  setUserStorageItem("roadwise-rating", String(pendingRating));
   trackAnalyticsEvent("site_rating", { rating: pendingRating });
   $("#rating-hint").textContent = "Дякуємо за оцінку!";
   $("#rating-hint").classList.add("is-success");
@@ -830,7 +833,7 @@ function toggleExamTimerVisibility() {
   const timerButton = $("#test-timer");
   const nowHidden = !timerButton.classList.contains("is-hidden");
   timerButton.classList.toggle("is-hidden", nowHidden);
-  localStorage.setItem("roadwise-timer-hidden", nowHidden ? "1" : "0");
+  setUserStorageItem("roadwise-timer-hidden", nowHidden ? "1" : "0");
 }
 
 async function startTest(mode = "random", topic = null, options = {}) {
@@ -951,7 +954,7 @@ function closeRandomCategoryPicker() {
 function startRandomCategoryTest() {
   const category = $("#random-category-select").value;
   if (!Object.hasOwn(RANDOM_TEST_CATEGORIES, category) || !pendingCategoryStart) return;
-  if ($("#random-category-remember").checked) localStorage.setItem("roadwise-random-category", category);
+  if ($("#random-category-remember").checked) setUserStorageItem("roadwise-random-category", category);
   const pendingStart = pendingCategoryStart;
   closeRandomCategoryPicker();
   startTest(pendingStart.mode, pendingStart.topic, { ...pendingStart.options, category, skipPrompt: true });
@@ -1290,7 +1293,7 @@ function finishTest() {
       ...categoryProgress,
       [state.ticketNumber]: { correct, mistakes: wrongQuestions.length, passed, completedAt }
     };
-    localStorage.setItem("roadwise-ticket-progress", JSON.stringify(state.ticketProgress));
+    setUserStorageItem("roadwise-ticket-progress", JSON.stringify(state.ticketProgress));
   }
   trackAnalyticsEvent("test_completed", { mode: state.mode, topic: state.topic || "all", category: state.activeInstructorTest ? "instructor" : state.selectedCategory, ticket: state.ticketNumber, total: state.currentTest.length, correct });
   if (["random", "ticket", "topic"].includes(state.mode)) {
@@ -1420,8 +1423,8 @@ function init() {
       }
     });
     tryButton.addEventListener("click", () => {
-      localStorage.setItem("roadwise-version-announcement-seen", "1");
-      localStorage.setItem("roadwise-version-preference", "updated");
+      setUserStorageItem("roadwise-version-announcement-seen", "1");
+      setUserStorageItem("roadwise-version-preference", "updated");
       window.location.assign("/v3/");
     });
   }
@@ -1477,7 +1480,7 @@ function init() {
   instructorModeToggle.checked = state.instructorMode;
   instructorModeToggle.addEventListener("change", (event) => {
     state.instructorMode = event.currentTarget.checked;
-    localStorage.setItem("roadwise-instructor-mode", state.instructorMode ? "1" : "0");
+    setUserStorageItem("roadwise-instructor-mode", state.instructorMode ? "1" : "0");
     renderHome();
     if ($("#tickets-view").classList.contains("is-visible")) {
       state.ticketCategory = null;
@@ -1500,7 +1503,7 @@ function init() {
   document.addEventListener("click", (event) => {
     const versionLink = event.target.closest("[data-site-version]");
     if (versionLink) {
-      localStorage.setItem("roadwise-version-preference", versionLink.dataset.siteVersion);
+      setUserStorageItem("roadwise-version-preference", versionLink.dataset.siteVersion);
       return;
     }
     const backButton = event.target.closest(".back-button");

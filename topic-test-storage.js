@@ -1,3 +1,5 @@
+import { setUserStorageItem } from "./user-storage.js";
+
 /** @typedef {import("./src/client/types").SavedTopicTest} SavedTopicTest */
 /** @typedef {import("./src/client/types").CompletedTopicTest} CompletedTopicTest */
 
@@ -22,12 +24,12 @@ export function readCompletedTopicTests() {
 export function saveCompletedTopicTest(test) {
   const tests = readCompletedTopicTests().filter((item) => item.topic !== test.topic);
   tests.push(test);
-  localStorage.setItem(COMPLETED_TOPIC_TESTS_KEY, JSON.stringify(tests));
+  setUserStorageItem(COMPLETED_TOPIC_TESTS_KEY, JSON.stringify(tests));
 }
 
 /** @param {string} topic */
 export function removeCompletedTopicTest(topic) {
-  localStorage.setItem(COMPLETED_TOPIC_TESTS_KEY, JSON.stringify(readCompletedTopicTests().filter((test) => test.topic !== topic)));
+  setUserStorageItem(COMPLETED_TOPIC_TESTS_KEY, JSON.stringify(readCompletedTopicTests().filter((test) => test.topic !== topic)));
 }
 
 /** @returns {SavedTopicTest[]} */
@@ -46,12 +48,12 @@ export function readTopicTests() {
 export function saveTopicTest(test) {
   const tests = readTopicTests().filter((item) => item.topic !== test.topic);
   tests.push({ mode: "topic", topic: test.topic, currentIndex: test.currentIndex, questions: test.questions });
-  localStorage.setItem(TOPIC_TESTS_KEY, JSON.stringify(tests));
+  setUserStorageItem(TOPIC_TESTS_KEY, JSON.stringify(tests));
 }
 
 /** @param {string} topic */
 export function removeTopicTest(topic) {
-  localStorage.setItem(TOPIC_TESTS_KEY, JSON.stringify(readTopicTests().filter((test) => test.topic !== topic)));
+  setUserStorageItem(TOPIC_TESTS_KEY, JSON.stringify(readTopicTests().filter((test) => test.topic !== topic)));
 }
 
 export function migrateLegacyTopicTest() {

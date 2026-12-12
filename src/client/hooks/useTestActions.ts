@@ -4,7 +4,7 @@ import { hasReachedTopicTestLimit } from "../services/topicTests";
 import { isTopicAvailable, shuffle } from "../quiz";
 import { reportClientError } from "../services/clientError";
 import { loadRandomQuestions } from "../services/randomQuestions";
-import { CURRENT_TEST_KEY } from "../storage";
+import { CURRENT_TEST_KEY, removeStorage, writeRawStorage } from "../storage";
 import type { Question, RandomCategory, TicketCategory, TopicEntry, View } from "../types";
 import type { useQuiz } from "./useQuiz";
 import type { useReviewQuestions } from "./useReviewQuestions";
@@ -141,7 +141,7 @@ export function useTestActions({
         startedAt,
       });
       if (mode === "random" && rememberCategory && category) {
-        localStorage.setItem("roadwise-random-category", category);
+        writeRawStorage("roadwise-random-category", category);
       }
     } catch (error) {
       reportClientError(error instanceof Error ? error : String(error));
@@ -167,7 +167,7 @@ export function useTestActions({
     const nextTicket = pendingTicket;
     const nextTicketCategory = pendingTicketCategory;
     const nextMode = pendingMode;
-    localStorage.removeItem(CURRENT_TEST_KEY);
+    removeStorage(CURRENT_TEST_KEY);
     quiz.setInterruptedTest(null);
     if (nextTopic) void loadTopic(nextTopic);
     else if (nextTicket !== null && nextTicketCategory) void startTicket(nextTicketCategory, nextTicket);

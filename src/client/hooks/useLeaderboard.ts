@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { leaderboardInviteDelay } from "../../../leaderboard-invite.js";
+import { getAccountDataSyncError, initializeAccountDataSync, syncAccountStorageSnapshot, stopAccountDataSync } from "../../../account-data-sync.js";
+import { setUserStorageItem } from "../../../user-storage.js";
 import { reportClientError } from "../services/clientError";
+import type { TelegramLoginData } from "../components/TelegramLoginWidget";
 import type { View } from "../types";
 
 type Leader = { name: string; points: number };
@@ -8,6 +11,7 @@ type Profile = Leader & { rank: number | null };
 export type LeaderboardData = { profile: Profile; leaders: Leader[] };
 type LeaderboardResponse = LeaderboardData & { dailyReward: number };
 type Score = { completionId: string; mode: "random" | "ticket" | "topic"; total: number; correct: number };
+type TelegramSession = { enabled: boolean; authenticated: boolean; accountId: string | null; firstName: string | null; username: string | null };
 
 const nameDismissedKey = "roadwise-name-prompt-dismissed";
 const inviteDismissedKey = "roadwise-leaderboard-invite-dismissed-at";
@@ -34,6 +38,14 @@ function isLeaderboardResponse(value: unknown): value is LeaderboardResponse {
     Number.isSafeInteger(value.dailyReward) && value.dailyReward >= 0;
 }
 
+function isTelegramSession(value: unknown): value is TelegramSession {
+  return Boolean(value && typeof value === "object" && "enabled" in value && typeof value.enabled === "boolean" &&
+    "authenticated" in value && typeof value.authenticated === "boolean" &&
+    "accountId" in value && (typeof value.accountId === "string" || value.accountId === null) &&
+    "firstName" in value && (typeof value.firstName === "string" || value.firstName === null) &&
+    "username" in value && (typeof value.username === "string" || value.username === null));
+}
+
 export function useLeaderboard(view: View, promptsReady: boolean) {
   const [data, setData] = useState<LeaderboardData | null>(null);
   const [loading, setLoading] = useState(true);
@@ -48,9 +60,21 @@ export function useLeaderboard(view: View, promptsReady: boolean) {
   const nameSendingRef = useRef(false);
   const [scoreSending, setScoreSending] = useState(false);
   const [failedScores, setFailedScores] = useState<Score[]>([]);
+  const [telegramSession, setTelegramSession] = useState<TelegramSession>({
+    enabled: false, authenticated: false, accountId: null, firstName: null, username: null
+  });
+  const [telegramLoginOpen, setTelegramLoginOpen] = useState(false);
+  const [telegramLoginLoading, setTelegramLoginLoading] = useState(false);
+  const [telegramLoginStatus, setTelegramLoginStatus] = useState("");
+  const [telegramBotUsername, setTelegramBotUsername] = useState("");
+  const [telegramChallenge, setTelegramChallenge] = useState("");
+  const telegramLoginSending = useRef(false);
+  const [telegramLogoutSending, setTelegramLogoutSending] = useState(false);
+  const telegramLogoutSendingRef = useRef(false);
 
-  async function loadLeaderboard() {
-    const response = await fetch("/api/leaderboard?dailyCheckIn=1", { cache: "no-store" });
+  async function loadLeaderboard(dailyCheckIn = true) {
+    const endpoint = dailyCheckIn ? "/api/leaderboard?dailyCheckIn=1" : "/api/leaderboard";
+    const response = await fetch(endpoint, { cache: "no-store" });
     if (!response.ok) throw new Error(`Не вдалося завантажити рейтинг (${response.status}).`);
     const payload: unknown = await response.json();
     if (!isLeaderboardResponse(payload)) {
@@ -59,6 +83,16 @@ export function useLeaderboard(view: View, promptsReady: boolean) {
     setData(payload);
     return payload;
   }
+
+  useEffect(() => {
+    const syncError = getAccountDataSyncError();
+    if (syncError) setStatus(syncError);
+    const handleSyncError = (event: Event) => {
+      if (event instanceof CustomEvent && typeof event.detail?.message === "string") setStatus(event.detail.message);
+    };
+    window.addEventListener("roadwise:account-sync-error", handleSyncError);
+    return () => window.removeEventListener("roadwise:account-sync-error", handleSyncError);
+  }, []);
 
   useEffect(() => {
     void loadLeaderboard().then((payload) => {
@@ -70,7 +104,18 @@ export function useLeaderboard(view: View, promptsReady: boolean) {
   }, []);
 
   useEffect(() => {
-    if (!data || !promptsReady || view !== "home" || nameOpen || inviteOpen || welcomeOpen || dailyReward > 0) return;
+    void fetch("/api/auth/session", { cache: "no-store" }).then(async (response) => {
+      if (!response.ok) throw new Error(`Не вдалося перевірити вхід (${response.status}).`);
+      const payload: unknown = await response.json();
+      if (!isTelegramSession(payload)) throw new Error("Сервер повернув некоректний стан входу.");
+      setTelegramSession(payload);
+    }).catch((error: unknown) => {
+      reportClientError(error instanceof Error ? error : String(error));
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!data || !promptsReady || view !== "home" || nameOpen || inviteOpen || welcomeOpen || telegramLoginOpen || dailyReward > 0) return;
     const profile = data.profile;
     if (profile.name.trim()) return;
     const inviteDelay = leaderboardInviteDelay(profile, Number(localStorage.getItem(inviteDismissedKey)));
@@ -95,7 +140,7 @@ export function useLeaderboard(view: View, promptsReady: boolean) {
     };
     timer = window.setTimeout(showWhenReady, Math.max(showName ? 1000 : inviteDelay ?? 1000, 1000));
     return () => window.clearTimeout(timer);
-  }, [data, promptsReady, view, nameOpen, inviteOpen, welcomeOpen, dailyReward]);
+  }, [data, promptsReady, view, nameOpen, inviteOpen, welcomeOpen, telegramLoginOpen, dailyReward]);
 
   function openName() {
     setName(data?.profile.name ?? "");
@@ -105,18 +150,125 @@ export function useLeaderboard(view: View, promptsReady: boolean) {
 
   function closeName() {
     if (nameSending) return;
-    localStorage.setItem(nameDismissedKey, "1");
+    setUserStorageItem(nameDismissedKey, "1");
     setNameOpen(false);
   }
 
   function dismissInvite(openForm = false) {
-    localStorage.setItem(inviteDismissedKey, String(Date.now()));
+    setUserStorageItem(inviteDismissedKey, String(Date.now()));
     setInviteOpen(false);
     if (openForm) openName();
   }
 
   function dismissDailyReward() {
     setDailyReward(0);
+  }
+
+  async function openTelegramLogin() {
+    setTelegramLoginOpen(true);
+    setTelegramLoginLoading(true);
+    setTelegramLoginStatus("");
+    setTelegramChallenge("");
+    try {
+      const response = await fetch("/api/auth/challenge", { method: "POST" });
+      const payload: unknown = await response.json();
+      if (!response.ok) {
+        const message = payload && typeof payload === "object" && "error" in payload && typeof payload.error === "string"
+          ? payload.error : "Не вдалося підготувати вхід через Telegram.";
+        throw new Error(message);
+      }
+      if (!payload || typeof payload !== "object" || !("challenge" in payload) ||
+          typeof payload.challenge !== "string" || !/^[a-f0-9]{64}$/.test(payload.challenge) ||
+          !("botUsername" in payload) || typeof payload.botUsername !== "string") {
+        throw new Error("Сервер повернув некоректні дані для входу.");
+      }
+      setTelegramChallenge(payload.challenge);
+      setTelegramBotUsername(payload.botUsername);
+    } catch (error) {
+      reportClientError(error instanceof Error ? error : String(error));
+      setTelegramLoginStatus(error instanceof Error ? error.message : "Не вдалося підготувати вхід через Telegram.");
+    } finally {
+      setTelegramLoginLoading(false);
+    }
+  }
+
+  function closeTelegramLogin() {
+    if (telegramLoginSending.current) return;
+    setTelegramLoginOpen(false);
+    setTelegramChallenge("");
+    setTelegramLoginStatus("");
+  }
+
+  function failTelegramWidget() {
+    setTelegramLoginStatus("Не вдалося завантажити віджет Telegram. Спробуй ще раз.");
+    setTelegramChallenge("");
+  }
+
+  async function completeTelegramLogin(auth: TelegramLoginData) {
+    if (telegramLoginSending.current || !telegramChallenge) return;
+    telegramLoginSending.current = true;
+    setTelegramLoginLoading(true);
+    setTelegramLoginStatus("");
+    try {
+      const response = await fetch("/api/auth/telegram", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ challenge: telegramChallenge, auth })
+      });
+      const payload: unknown = await response.json();
+      if (!response.ok) {
+        const message = payload && typeof payload === "object" && "error" in payload && typeof payload.error === "string"
+          ? payload.error : "Не вдалося увійти через Telegram.";
+        throw new Error(message);
+      }
+      if (!isTelegramSession(payload) || payload.authenticated !== true || !payload.accountId) {
+        throw new Error("Сервер повернув некоректний стан Telegram-входу.");
+      }
+      setTelegramSession(payload);
+      setTelegramLoginOpen(false);
+      setTelegramChallenge("");
+      try {
+        await syncAccountStorageSnapshot(payload.accountId);
+        window.location.reload();
+      } catch (error) {
+        reportClientError(error instanceof Error ? error : String(error));
+        setStatus("Telegram підключено, але дані ще не синхронізовано. Спробуй оновити сторінку.");
+        void initializeAccountDataSync().then((synced) => {
+          if (synced) window.location.reload();
+        });
+      }
+    } catch (error) {
+      reportClientError(error instanceof Error ? error : String(error));
+      setTelegramLoginStatus(error instanceof Error ? error.message : "Не вдалося увійти через Telegram.");
+      setTelegramChallenge("");
+    } finally {
+      telegramLoginSending.current = false;
+      setTelegramLoginLoading(false);
+    }
+  }
+
+  async function logoutTelegram() {
+    if (telegramLogoutSendingRef.current) return;
+    telegramLogoutSendingRef.current = true;
+    setTelegramLogoutSending(true);
+    try {
+      const response = await fetch("/api/auth/logout", { method: "POST" });
+      const payload: unknown = await response.json();
+      if (!response.ok || !payload || typeof payload !== "object" ||
+          !("authenticated" in payload) || payload.authenticated !== false) {
+        throw new Error("Не вдалося завершити сесію Telegram.");
+      }
+      setTelegramSession((current) => ({ ...current, authenticated: false, accountId: null, firstName: null, username: null }));
+      stopAccountDataSync();
+      await loadLeaderboard(false);
+      setStatus("Ви вийшли з Telegram-профілю.");
+    } catch (error) {
+      reportClientError(error instanceof Error ? error : String(error));
+      setStatus(error instanceof Error ? error.message : "Не вдалося завершити сесію Telegram.");
+    } finally {
+      telegramLogoutSendingRef.current = false;
+      setTelegramLogoutSending(false);
+    }
   }
 
   async function saveName(event: FormEvent<HTMLFormElement>) {
@@ -142,7 +294,7 @@ export function useLeaderboard(view: View, promptsReady: boolean) {
       }
       setData(payload);
       setStatus("");
-      localStorage.setItem(nameDismissedKey, "1");
+      setUserStorageItem(nameDismissedKey, "1");
       setNameOpen(false);
       if (Number(payload.welcomeBonus) > 0) setWelcomeOpen(true);
     } catch (error) {
@@ -196,6 +348,8 @@ export function useLeaderboard(view: View, promptsReady: boolean) {
   return {
     data, loading, status, nameOpen, inviteOpen, welcomeOpen, setWelcomeOpen, dailyReward, dismissDailyReward, name, setName,
     nameStatus, nameSending, scoreSending, failedScores, openName, closeName, dismissInvite, saveName,
+    telegramSession, telegramLoginOpen, telegramLoginLoading, telegramLoginStatus, telegramBotUsername,
+    telegramChallenge, openTelegramLogin, closeTelegramLogin, completeTelegramLogin, logoutTelegram, telegramLogoutSending, failTelegramWidget,
     recordScore, retryScore: () => { if (failedScores[0]) void submitScore(failedScores[0]); },
   };
 }

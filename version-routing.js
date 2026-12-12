@@ -1,3 +1,5 @@
+import { setUserStorageItem } from "./user-storage.js";
+
 (() => {
   const preferenceKey = "roadwise-version-preference";
   const preference = localStorage.getItem(preferenceKey);
@@ -7,12 +9,12 @@
 
   if (path === "/" || path === "/index.html") {
     if (preference === "updated" || (!preference && !hasVisited)) {
-      localStorage.setItem(preferenceKey, "updated");
+      setUserStorageItem(preferenceKey, "updated");
       window.location.replace("/v3/");
     } else if (!preference) {
-      localStorage.setItem(preferenceKey, "legacy");
+      setUserStorageItem(preferenceKey, "legacy");
     }
   } else if (path === "/v3/" || path === "/v3" || path === "/v3.html") {
-    localStorage.setItem(preferenceKey, "updated");
+    setUserStorageItem(preferenceKey, "updated");
   }
 })();

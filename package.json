@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "start": "node --env-file=.env server.mjs",
+    "db:migrate": "node --env-file=.env db/migrate.mjs",
     "dev": "vite --open /v3.html",
     "build:client": "tsc --noEmit -p tsconfig.client.json && vite build",
     "parse:questions": "node parse-questions.mjs",
@@ -14,15 +15,16 @@
   "dependencies": {
     "@napi-rs/canvas": "^0.1.68",
     "pdfjs-dist": "^5.4.149",
+    "pg": "^8.23.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "tesseract.js": "^7.0.0"
   },
   "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
     "@types/node": "^26.4.1",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
-    "@tailwindcss/vite": "^4.3.5",
     "@vitejs/plugin-react": "^6.3.0",
     "tailwindcss": "^4.3.5",
     "tsx": "^4.23.13",

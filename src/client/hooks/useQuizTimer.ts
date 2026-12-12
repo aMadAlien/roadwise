@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { writeRawStorage } from "../storage";
 
 export interface QuizTimerState {
   now: number;
@@ -20,7 +21,7 @@ export function useQuizTimer(startedAt: number | null, enabled: boolean): QuizTi
   function toggleVisibility() {
     const nextHidden = !hidden;
     setHidden(nextHidden);
-    localStorage.setItem("roadwise-timer-hidden", nextHidden ? "1" : "0");
+    writeRawStorage("roadwise-timer-hidden", nextHidden ? "1" : "0");
   }
 
   return { now, hidden, toggleVisibility };
