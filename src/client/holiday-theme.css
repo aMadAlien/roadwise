@@ -1,0 +1,401 @@
+:root {
+  color-scheme: dark;
+  --holiday-background: #0c1717;
+  --holiday-surface: #172a27;
+  --holiday-surface-raised: #203832;
+  --holiday-border: #39574b;
+  --holiday-text: #f7f1e4;
+  --holiday-muted: #c1d0c6;
+  --holiday-gold: #f2cf80;
+  --holiday-green: #9cdbb0;
+  --holiday-red: #ffa9a3;
+  color: var(--holiday-text);
+  background:
+    radial-gradient(ellipse at 85% 0, rgb(142 48 54 / 15%), transparent 35%),
+    radial-gradient(ellipse at 10% 45%, rgb(53 119 83 / 14%), transparent 40%),
+    var(--holiday-background);
+}
+
+.client-app {
+  color: var(--holiday-text);
+}
+
+.btn-standart {
+  --button-background-start: #355a4b;
+  --button-background-end: #233d33;
+  --button-active-start: #294638;
+  --button-active-end: #1d352b;
+  --button-shadow-color: #07130f;
+  color: var(--holiday-text);
+  box-shadow: 4px 5px 12px rgb(0 0 0 / 25%), inset 0 1px 0 rgb(255 255 255 / 12%);
+}
+
+.btn-standart--green {
+  --button-background-start: #397755;
+  --button-background-end: #245a3d;
+}
+
+.btn-standart--green-light,
+.btn-standart--gray {
+  --button-background-start: #416452;
+  --button-background-end: #2b493a;
+  color: var(--holiday-text);
+}
+
+.btn-standart--red {
+  --button-background-start: #b94a51;
+  --button-background-end: #87373c;
+}
+
+.btn-standart:hover {
+  box-shadow: 5px 6px 15px rgb(0 0 0 / 35%), inset 0 1px 0 rgb(255 255 255 / 15%);
+}
+
+.client-sidebar {
+  border-color: var(--holiday-border);
+  background: #10211e;
+  color: var(--holiday-muted);
+  box-shadow: 10px 0 32px rgb(0 0 0 / 24%);
+}
+
+.client-sidebar-toggle,
+.client-sidebar-link {
+  color: var(--holiday-muted);
+}
+
+.client-sidebar-toggle:hover,
+.client-sidebar-link:hover,
+.client-sidebar-link.is-active {
+  background: #294438;
+  color: var(--holiday-gold);
+}
+
+.client-main--bg-overlay span {
+  opacity: 0.32;
+}
+
+.title__overlay:before {
+  background: radial-gradient(ellipse, rgb(12 23 23 / 94%) 0%, rgb(12 23 23 / 75%) 45%, transparent 75%);
+}
+
+.client-hero__start-block::before {
+  border-color: #78643e;
+  background: #283a32;
+  box-shadow: 0 4px 16px rgb(242 207 128 / 12%) inset, 0 12px 30px rgb(0 0 0 / 32%);
+}
+
+.client-hero__stats::before {
+  border-color: #597669;
+  background: #1d3530;
+  box-shadow: 0 4px 16px rgb(156 219 176 / 12%) inset, 0 12px 30px rgb(0 0 0 / 32%);
+}
+
+.client-eyebrow,
+.client-hero h1 em,
+.client-topics-page h1 span {
+  color: var(--holiday-green);
+}
+
+.client-eyebrow--accent {
+  background: #294b39;
+  color: #d3f0d7;
+}
+
+.client-eyebrow--accent:before {
+  background: #b6e4aa;
+}
+
+.client-topics-page h1,
+.client-version-switcher h2,
+.client-results-stats strong {
+  color: var(--holiday-text);
+}
+
+.client-lead,
+.client-stats article > span,
+.client-stats small,
+.client-section-heading > span,
+.client-leaderboard-table th,
+.client-leaderboard-own-status,
+.client-leaderboard-rules,
+.client-topic-card-meta,
+.client-ticket-count,
+.client-ticket-status,
+.client-empty-state p,
+.client-saved-toggle small,
+.client-saved-answers,
+.client-result > p:not(.client-eyebrow),
+.client-chart-legend,
+.client-chart-day,
+.client-instructor-mode small,
+.client-version-switcher p,
+.client-answer-modes small,
+.client-feedback-form label span,
+.client-reported-question,
+.client-modal > p:not(.client-eyebrow),
+.client-category-label,
+.client-remember-category,
+.client-loading {
+  color: var(--holiday-muted);
+}
+
+.client-stats article,
+.client-leaderboard-card,
+.client-mode-card:not(.is-primary),
+.client-topic-card,
+.client-category-card,
+.client-ticket-card,
+.client-empty-state,
+.client-saved-item,
+.client-result,
+.client-result-review-item,
+.client-results-stats article,
+.client-weekly-stats,
+.client-answer-modes label,
+.client-instructor-mode,
+.client-version-switcher,
+.client-error-item,
+.client-modal,
+.client-question-image-fallback {
+  border-color: var(--holiday-border);
+  background: var(--holiday-surface);
+  color: var(--holiday-text);
+}
+
+.client-stats article,
+.client-leaderboard-card,
+.client-weekly-stats,
+.client-result,
+.client-modal {
+  box-shadow: 0 14px 35px rgb(0 0 0 / 20%);
+}
+
+.client-mode-card.is-primary {
+  border-color: #987b41;
+  background: linear-gradient(145deg, #274b36, #183328);
+}
+
+.client-mode-card.is-disabled {
+  color: #b3c2b9;
+}
+
+.client-primary,
+.client-quiz-next {
+  border-color: #b43948;
+  background: #a52e42;
+  color: #fff9f0;
+}
+
+.client-primary:hover:not(:disabled),
+.client-quiz-next:hover:not(:disabled) {
+  background: #c14350;
+}
+
+.client-secondary,
+.client-quiz-step-button,
+.client-save-question,
+.client-version-switcher a,
+.client-survey-options button {
+  border-color: #5a7668;
+  background: var(--holiday-surface-raised);
+  color: var(--holiday-text);
+}
+
+.client-text-button,
+.client-back-link,
+.client-topic-card-reset,
+.client-telegram-connected {
+  color: #b5ddc2;
+}
+
+.client-text-button:hover,
+.client-back-link:hover {
+  color: var(--holiday-gold);
+}
+
+.client-leaderboard-profile > span,
+.client-leaderboard-place-1 {
+  color: var(--holiday-gold);
+}
+
+.client-leaderboard-table th,
+.client-leaderboard-table td {
+  border-color: var(--holiday-border);
+}
+
+.client-leaderboard-place-1 { background: #4a3c22; }
+.client-leaderboard-place-2 { background: #33423f; color: #dce8e2; }
+.client-leaderboard-place-3 { background: #4a3028; color: #f2c4a4; }
+.client-leaderboard-current { background: #274c37; }
+.client-leaderboard-status,
+.client-form-status.is-error { color: var(--holiday-red); }
+.client-form-status.is-success { color: var(--holiday-green); }
+
+.client-topic-card-fill { background: #31596a; }
+.client-topic-card.is-passed .client-topic-card-fill { background: #315c42; }
+.client-topic-card.is-failed .client-topic-card-fill { background: #673b3d; }
+.client-topic-card.is-unavailable { color: #a6b3ab; }
+.client-topic-card-reset:hover:not(:disabled) { background: #31524a; }
+.client-ticket-card.is-passed { box-shadow: inset -8px -15px 23px -4px #284d35; }
+.client-ticket-card.is-attempted:not(.is-passed) { box-shadow: inset -8px -15px 23px -4px #593333; }
+.client-ticket-summary { color: var(--holiday-muted); box-shadow: 8px 8px 16px rgb(0 0 0 / 30%) !important; }
+.client-ticket-summary-number { color: var(--holiday-text); }
+.client-ticket-number { color: #27394b; }
+
+.client-search input,
+.client-feedback-form textarea,
+.client-feedback-form input,
+.client-survey-form textarea,
+.client-category-select {
+  border-color: #5a7668;
+  background: #10221e;
+  color: var(--holiday-text);
+}
+
+.client-search input::placeholder,
+.client-feedback-form textarea::placeholder,
+.client-feedback-form input::placeholder {
+  color: #b4c6ba;
+}
+
+.client-answer-modes label.is-selected,
+.client-version-switcher a[aria-current="page"],
+.client-survey-options button.is-selected,
+.client-save-question:hover,
+.client-save-question.is-saved,
+.client-saved-answers li.is-correct {
+  border-color: #78ba8d;
+  background: #294c37;
+  color: #ddf5df;
+}
+
+.client-app.is-quiz-active {
+  background-color: var(--holiday-background);
+  background-image: linear-gradient(rgb(10 25 22 / 84%), rgb(10 25 22 / 90%)), url("/images/design/test_bg_2.jpg");
+}
+
+.client-quiz-question-count,
+.client-quiz-list-button,
+.client-question-label,
+.client-report-question {
+  color: var(--holiday-text);
+}
+
+.client-question-label span:first-child {
+  background: #315b42;
+  color: #dcf4df;
+}
+
+.client-correct-answer {
+  border-color: #668879;
+  background: #294438;
+  color: #e2f5e5;
+}
+
+.client-question-card__question,
+.client-answer {
+  border-color: #39574b;
+  background: #172a27;
+  color: var(--holiday-text);
+}
+
+.client-answer:not(:disabled):hover,
+.client-answer.is-selected {
+  border-color: #e8c77c;
+  background: #394333;
+}
+
+.client-answer > span:first-child {
+  background: #355447;
+  color: #ecf8e9;
+}
+
+.client-answer.is-correct {
+  border-color: #6cc88b;
+  background: #224b34;
+}
+
+.client-answer.is-correct span:first-child {
+  background: #3a7751;
+  color: #fff;
+}
+
+.client-answer.is-wrong {
+  border-color: #f0928d;
+  background: #613438;
+}
+
+.client-answer.is-wrong span:first-child {
+  background: #a1494b;
+  color: #fff;
+}
+
+.client-result h1,
+.client-result-review-answer.is-correct,
+.client-completed-answers .is-correct,
+.client-survey-slider strong {
+  color: var(--holiday-green);
+}
+
+.client-result-review-answer.is-wrong,
+.client-completed-answers .is-wrong {
+  color: var(--holiday-red);
+}
+
+.client-modal-backdrop {
+  background: rgb(3 12 10 / 75%);
+}
+
+.client-modal.client-telegram-modal,
+.client-modal.client-daily-reward-modal {
+  border-color: #947a4e;
+  background: radial-gradient(ellipse at 50% 0, #3c4933, #172a27 60%);
+  color: var(--holiday-text);
+}
+
+.client-telegram-modal .client-eyebrow,
+.client-daily-reward-modal .client-eyebrow,
+.client-telegram-modal h2,
+.client-daily-reward-modal h2 {
+  color: var(--holiday-gold);
+}
+
+.client-telegram-modal > .client-telegram-lead,
+.client-telegram-modal > .client-telegram-note {
+  color: var(--holiday-muted);
+}
+
+.client-telegram-benefits {
+  border-color: #527362;
+  background: #203b30;
+  color: var(--holiday-text);
+}
+
+.client-telegram-prize {
+  border-color: #8e7344;
+  background: linear-gradient(120deg, #493927, #3c2927);
+  color: #f7e7c9;
+}
+
+.client-telegram-prize strong {
+  color: #ffda8b;
+}
+
+.client-alert {
+  border-color: #a85f5c;
+  background: #582e31;
+  color: #ffdbd6;
+}
+
+.client-visitor-thanks,
+.client-resume-banner {
+  border-color: #527362;
+  background: #203b30;
+  color: #dcf4df;
+}
+
+.client-visitor-thanks button {
+  border-color: #729984;
+  background: #294438;
+  color: #dcf4df;
+}

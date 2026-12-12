@@ -27,7 +27,7 @@ export function Leaderboard() {
                   <span className="client-telegram-connected">Telegram: {telegramSession.firstName}</span>
                   <button type="button" className="client-text-button" disabled={telegramLogoutSending} onClick={() => void logoutTelegram()}>{telegramLogoutSending ? "Завершення…" : "Вийти"}</button>
                 </>
-                : telegramSession.enabled && <button type="button" className="client-telegram-login-button" onClick={() => void openTelegramLogin()}><svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" role="img" width="28" height="28" viewBox="0 0 512 512" style={{ color: "rgb(74, 85, 101)", opacity: 1, transform: "rotate(0deg)" }}><linearGradient id="iconifyReact105" x1="256" x2="256" y1="512" gradientUnits="userSpaceOnUse"><stop offset="0" stopColor="#1d93d2"></stop><stop offset="1" stop-color="#38b0e3"></stop></linearGradient><circle cx="256" cy="256" r="256" fill="url(#iconifyReact105)"></circle><path fill="#c8daea" d="m173.3 274.7l30.4 84.1s3.8 7.9 7.9 7.9s64.5-62.9 64.5-62.9l67.3-129.9l-169 79.1z"></path><path fill="#a9c6d8" d="m213.6 296.3l-5.8 62s-2.4 19 16.5 0c19-19 37.2-33.6 37.2-33.6"></path><path fill="#fff" d="m173.8 277.7l-62.5-20.4s-7.5-3-5.1-9.9c.5-1.4 1.5-2.6 4.5-4.7C124.6 233.1 367 146 367 146s6.8-2.3 10.9-.8c2 .6 3.6 2.3 4 4.4c.4 1.8.6 3.7.5 5.5c0 1.6-.2 3.1-.4 5.4c-1.5 23.8-45.7 201.6-45.7 201.6s-2.6 10.4-12.1 10.8c-4.7.2-9.3-1.6-12.6-4.9c-18.6-16-82.8-59.2-97-68.6c-.6-.4-1.1-1.1-1.2-1.9c-.2-1 .9-2.2.9-2.2s111.8-99.4 114.8-109.8c.2-.8-.6-1.2-1.8-.9c-7.4 2.7-136.2 84.1-150.4 93c-.9.2-2 .3-3.1.1"></path></svg></button>}
+                : telegramSession.enabled && <button type="button" className="client-telegram-login-button" onClick={() => void openTelegramLogin()}><svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" role="img" width="28" height="28" viewBox="0 0 512 512" style={{ color: "rgb(74, 85, 101)", opacity: 1, transform: "rotate(0deg)" }}><linearGradient id="iconifyReact105" x1="256" x2="256" y1="512" gradientUnits="userSpaceOnUse"><stop offset="0" stopColor="#1d93d2"></stop><stop offset="1" stopColor="#38b0e3"></stop></linearGradient><circle cx="256" cy="256" r="256" fill="url(#iconifyReact105)"></circle><path fill="#c8daea" d="m173.3 274.7l30.4 84.1s3.8 7.9 7.9 7.9s64.5-62.9 64.5-62.9l67.3-129.9l-169 79.1z"></path><path fill="#a9c6d8" d="m213.6 296.3l-5.8 62s-2.4 19 16.5 0c19-19 37.2-33.6 37.2-33.6"></path><path fill="#fff" d="m173.8 277.7l-62.5-20.4s-7.5-3-5.1-9.9c.5-1.4 1.5-2.6 4.5-4.7C124.6 233.1 367 146 367 146s6.8-2.3 10.9-.8c2 .6 3.6 2.3 4 4.4c.4 1.8.6 3.7.5 5.5c0 1.6-.2 3.1-.4 5.4c-1.5 23.8-45.7 201.6-45.7 201.6s-2.6 10.4-12.1 10.8c-4.7.2-9.3-1.6-12.6-4.9c-18.6-16-82.8-59.2-97-68.6c-.6-.4-1.1-1.1-1.2-1.9c-.2-1 .9-2.2.9-2.2s111.8-99.4 114.8-109.8c.2-.8-.6-1.2-1.8-.9c-7.4 2.7-136.2 84.1-150.4 93c-.9.2-2 .3-3.1.1"></path></svg></button>}
               <button type="button" className="client-secondary" aria-label={profile.name ? `Змінити ім’я: ${profile.name}` : "Додати ім’я"} onClick={openName}>
                 {profile.name || "Додати ім’я"}
               </button>
@@ -51,8 +51,7 @@ export function TelegramGift() {
 
   return (
     <button className="client-telegram-gift" type="button" aria-label="Дізнатися про подарунки та вхід через Telegram" onClick={() => void openTelegramLogin()}>
-      <span className="client-telegram-gift-icon" aria-hidden="true"><span>🎁</span></span>
-      <span className="client-telegram-gift-sparkle" aria-hidden="true">✦</span>
+      <img src="/images/design/christmas-gift.png" alt="" aria-hidden="true" />
     </button>
   );
 }
@@ -65,12 +64,15 @@ export function LeaderboardModals() {
   return (
     <>
       {telegramLoginOpen && (
-        <div className="client-modal-backdrop client-telegram-backdrop" onClick={(event) => { if (event.target === event.currentTarget) closeTelegramLogin(); }}>
+        <div className="client-modal-backdrop client-telegram-backdrop font-semibold" onClick={(event) => { if (event.target === event.currentTarget) closeTelegramLogin(); }}>
           <section className="client-modal client-telegram-modal" role="dialog" aria-modal="true" aria-labelledby="client-telegram-login-title" aria-describedby="client-telegram-login-description">
-            <div className="client-telegram-icon" aria-hidden="true">🎁</div>
+            <div className="client-telegram-icon" aria-hidden="true">
+              <img src="/images/design/christmas-gift.png" alt="" aria-hidden="true" />
+            </div>
             <p className="client-eyebrow">Тренуйся • змагайся • святкуй</p>
-            <h2 id="client-telegram-login-title">Підключити Telegram</h2>
+            <h2 id="client-telegram-login-title" className="font-bold">Підключити Telegram</h2>
             <p id="client-telegram-login-description" className="client-telegram-lead">Зберігай свої досягнення та змагайся за місце серед найкращих!</p>
+            <div className="client-telegram-widget--christmas-hat">
             {telegramLoginLoading && <p role="status">Готуємо захищений вхід…</p>}
             {!telegramLoginLoading && telegramChallenge && telegramBotUsername && (
               <TelegramLoginWidget botUsername={telegramBotUsername} onAuth={(auth) => void completeTelegramLogin(auth)} onError={failTelegramWidget} />
@@ -79,13 +81,14 @@ export function LeaderboardModals() {
             {!telegramLoginLoading && !telegramChallenge && (
               <button className="client-secondary" type="button" onClick={() => void openTelegramLogin()}>Спробувати ще</button>
             )}
+            </div>
             <ul className="client-telegram-benefits">
-              <li><span aria-hidden="true">✓</span> Зберігай прогрес і результати тестів</li>
-              <li><span aria-hidden="true">✓</span> Повертайся до збережених питань і незавершених тестів</li>
-              <li><span aria-hidden="true">✓</span> Продовжуй навчання на інших пристроях</li>
+              <li><span aria-hidden="true"></span> Зберігай прогрес і результати тестів</li>
+              <li><span aria-hidden="true"></span> Повертайся до збережених питань і незавершених тестів</li>
+              <li><span aria-hidden="true"></span> Продовжуй навчання на інших пристроях</li>
             </ul>
             <div className="client-telegram-prize">
-              <strong>✨ Топ-3 з подарунками</strong>
+              <strong>Топ-3 з подарунками</strong>
               <p>Плануємо розігрувати подарунки серед учасників топ-3, які залишать контакти для нагородження. Які саме подарунки — оголосимо пізніше!</p>
             </div>
             <p className="client-telegram-note">Після входу об’єднаємо дані цього браузера з твоїм акаунтом.</p>
