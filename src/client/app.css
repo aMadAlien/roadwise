@@ -532,7 +532,8 @@ a {
   position: absolute;
   top: -13%;
   left: 0;
-  width: min(100%, 89.6368dvh);
+  /* width: min(100%, 89.6368dvh); */
+  width: 100%;
   aspect-ratio: 1012 / 1129;
   background-image: url("/images/design/bg_main-christmas.webp");
   background-repeat: no-repeat;

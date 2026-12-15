@@ -19,7 +19,7 @@ export default defineConfig({
       }
     }
   ],
-  base: "/test/",
+  base: "/v3/",
   server: {
     proxy: {
       "/api": "http://localhost:3000",
