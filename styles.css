@@ -21,6 +21,7 @@ body {
     font-family: "DM Sans", sans-serif;
     height: 100dvh;
     overflow: hidden;
+    scroll-behavior: smooth;
 }
 .express-widget {
     position: fixed;

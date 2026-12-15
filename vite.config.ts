@@ -10,9 +10,9 @@ const root = path.dirname(fileURLToPath(import.meta.url));
 function rewriteInstructorRequest(request: { url?: string }) {
   const requestUrl = request.url || "/";
   const url = new URL(requestUrl, "http://localhost");
-  const pathname = url.pathname.replace(/^\/test(?=\/)/, "") || "/";
+  const pathname = url.pathname.replace(/^\/(?:test|v3)(?=\/)/, "") || "/";
   if (/^\/instructors(?:\/.*)?$/.test(pathname) || /^\/instructor\/[^/]+\/?$/.test(pathname)) {
-    request.url = `/test/instructors.html${url.search}`;
+    request.url = `/v3/instructors.html${url.search}`;
   }
 }
 
@@ -47,7 +47,7 @@ export default defineConfig({
       }
     }
   ],
-  base: "/test/",
+  base: "/v3/",
   server: {
     proxy: {
       "/api": "http://localhost:3000",

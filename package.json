@@ -10,7 +10,8 @@
     "parse:questions": "node parse-questions.mjs",
     "parse": "tsx src/parser.ts",
     "import:answers": "tsx src/import-answers.ts",
-    "apply:answer-key": "tsx src/apply-answer-key.ts"
+    "apply:answer-key": "tsx src/apply-answer-key.ts",
+    "db": "ssh -N -L 127.0.0.1:15432:127.0.0.1:5432 root@156.67.25.3"
   },
   "dependencies": {
     "@napi-rs/canvas": "^0.1.68",

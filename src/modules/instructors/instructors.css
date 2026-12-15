@@ -118,7 +118,7 @@ body.instructors-mode {
 .ins-art-road span::before { display: block; width: 39px; height: 21px; margin: 23px auto; border: 2px solid var(--ins-gold); border-radius: 14px 14px 8px 8px; content: ""; transform: rotate(8deg); }
 .ins-art-pin { position: absolute; top: 22%; left: 61%; display: grid; width: 42px; height: 42px; place-items: center; border: 1px solid rgb(242 207 128 / 55%); border-radius: 50% 50% 50% 10px; background: var(--ins-gold); color: #172a27; font-family: Arsenal, sans-serif; font-size: 18px; font-weight: 800; box-shadow: 0 8px 26px rgb(0 0 0 / 24%); transform: rotate(-45deg); }
 .ins-art-pin span { transform: rotate(45deg); }
-.ins-art-caption { position: absolute; right: 3%; bottom: 17%; display: grid; gap: 3px; padding: 12px 15px; border: 1px solid var(--ins-border); border-radius: 12px; background: rgb(23 42 39 / 91%); box-shadow: 0 10px 24px rgb(0 0 0 / 21%); transform: rotate(2deg); }
+.ins-art-caption { position: absolute; z-index: 1; right: 3%; bottom: 17%; display: grid; gap: 3px; padding: 12px 15px; border: 1px solid var(--ins-border); border-radius: 12px; background: rgb(23 42 39 / 91%); box-shadow: 0 10px 24px rgb(0 0 0 / 21%); transform: rotate(2deg); }
 .ins-art-caption strong { font-family: Arsenal, sans-serif; font-size: 13px; }
 .ins-art-caption small { color: var(--ins-muted); font-size: 10px; }
 .ins-art-spark { position: absolute; color: var(--ins-gold); }
@@ -405,5 +405,5 @@ body.instructors-mode {
 @media (prefers-reduced-motion: reduce) {
   .ins-platform *,
   .ins-platform *::before,
-  .ins-platform *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; }
+  .ins-platform *::after { scroll-behavior: smooth !important; transition-duration: .01ms !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; }
 }
