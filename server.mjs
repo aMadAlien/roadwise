@@ -2017,7 +2017,14 @@ function serveStatic(request, response) {
     reportCriticalError(error, "static-path");
     response.writeHead(400); response.end("Bad request"); return;
   }
-  const relativePath = requestedPath.startsWith("/v3/")
+  const normalizedRequestPath = requestedPath.replace(/^\/test(?=\/)/, "") || "/";
+  const instructorRoute = normalizedRequestPath === "/instructors" || normalizedRequestPath.startsWith("/instructors/") ||
+    /^\/instructor\/[^/]+\/?$/.test(normalizedRequestPath);
+  const relativePath = instructorRoute
+    ? path.join("dist", "v3", "instructors.html")
+    : requestedPath.startsWith("/test/")
+      ? path.join("dist", "v3", requestedPath.slice("/test/".length))
+      : requestedPath.startsWith("/v3/")
     ? path.join("dist", "v3", requestedPath.slice("/v3/".length) || "v3.html")
     : requestedPath === "/" ? "index.html" : requestedPath.replace(/^\//, "");
   let filePath = path.resolve(root, relativePath);

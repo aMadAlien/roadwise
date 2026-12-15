@@ -1,0 +1,167 @@
+import { useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from "react";
+import type { InstructorCategory, Transmission } from "../types";
+import { instructorPath, setInstructorMetadata } from "../routes";
+
+interface RegistrationValues {
+  firstName: string;
+  lastName: string;
+  phone: string;
+  email: string;
+  city: string;
+  districts: string;
+  experienceYears: string;
+  carMake: string;
+  carModel: string;
+  carYear: string;
+  transmission: Transmission | "";
+  price: string;
+  durationMinutes: string;
+  description: string;
+  telegramUrl: string;
+  viberUrl: string;
+  consent: boolean;
+}
+
+const emptyValues: RegistrationValues = {
+  firstName: "", lastName: "", phone: "", email: "", city: "", districts: "", experienceYears: "",
+  carMake: "", carModel: "", carYear: "", transmission: "", price: "", durationMinutes: "60",
+  description: "", telegramUrl: "", viberUrl: "", consent: false
+};
+const categories: InstructorCategory[] = ["A", "B", "C", "D", "BE"];
+
+function useObjectUrl(file: File | null) {
+  const [url, setUrl] = useState("");
+  useEffect(() => {
+    if (!file) {
+      setUrl("");
+      return;
+    }
+    const objectUrl = URL.createObjectURL(file);
+    setUrl(objectUrl);
+    return () => URL.revokeObjectURL(objectUrl);
+  }, [file]);
+  return url;
+}
+
+function useObjectUrls(files: File[]) {
+  const [urls, setUrls] = useState<string[]>([]);
+  useEffect(() => {
+    const objectUrls = files.map((file) => URL.createObjectURL(file));
+    setUrls(objectUrls);
+    return () => objectUrls.forEach((url) => URL.revokeObjectURL(url));
+  }, [files]);
+  return urls;
+}
+
+export function InstructorRegistrationPage() {
+  const [values, setValues] = useState(emptyValues);
+  const [selectedCategories, setSelectedCategories] = useState<InstructorCategory[]>([]);
+  const [portrait, setPortrait] = useState<File | null>(null);
+  const [carPhotos, setCarPhotos] = useState<File[]>([]);
+  const [errors, setErrors] = useState("");
+  const [submitted, setSubmitted] = useState(false);
+  const portraitUrl = useObjectUrl(portrait);
+  const carPhotoUrls = useObjectUrls(carPhotos);
+
+  useEffect(() => {
+    setInstructorMetadata(
+      "Додати профіль інструктора | Roadwise",
+      "Створи профіль інструктора з водіння на Roadwise. Розкажи про свій досвід, автомобіль і умови занять.",
+      "/instructors/register"
+    );
+  }, []);
+
+  const fullName = useMemo(() => `${values.firstName.trim()} ${values.lastName.trim()}`.trim() || "Твоє ім’я", [values.firstName, values.lastName]);
+  const set = (key: keyof RegistrationValues, value: string | boolean) => setValues((current) => ({ ...current, [key]: value }));
+  const toggleCategory = (category: InstructorCategory) => {
+    setSelectedCategories((current) => current.includes(category) ? current.filter((item) => item !== category) : [...current, category]);
+  };
+  const readImage = (event: ChangeEvent<HTMLInputElement>, target: "portrait" | "car") => {
+    const files = Array.from(event.target.files || []).filter((file) => file.type.startsWith("image/"));
+    if (target === "portrait") setPortrait(files[0] || null);
+    else setCarPhotos(files.slice(0, 4));
+  };
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    if (!form.reportValidity()) return;
+    if (!selectedCategories.length) {
+      setErrors("Обери щонайменше одну категорію водіння.");
+      return;
+    }
+    setErrors("");
+    setSubmitted(true);
+  }
+
+  return (
+    <main className="ins-main ins-registration-page">
+      <div className="ins-content">
+        <a className="ins-back-link" href={instructorPath("/instructors")}>← До каталогу інструкторів</a>
+        <header className="ins-register-heading">
+          <p className="ins-eyebrow">Знайди своїх учнів</p>
+          <h1>Створи профіль <span>інструктора</span></h1>
+          <p>Розкажи про свій досвід, автомобіль і умови занять. Базове розміщення профілю передбачається безкоштовним.</p>
+        </header>
+        <div className="ins-register-layout">
+          <form className="ins-register-form" onSubmit={submit}>
+            <section className="ins-form-section">
+              <div className="ins-form-section-heading"><span>01</span><div><h2>Про тебе</h2><p>Контактна інформація та місце роботи.</p></div></div>
+              <div className="ins-form-grid">
+                <label className="ins-field">Ім’я<input required maxLength={50} autoComplete="given-name" value={values.firstName} onChange={(event) => set("firstName", event.target.value)} placeholder="Наприклад, Олена" /></label>
+                <label className="ins-field">Прізвище<input required maxLength={50} autoComplete="family-name" value={values.lastName} onChange={(event) => set("lastName", event.target.value)} placeholder="Наприклад, Коваль" /></label>
+                <label className="ins-field">Номер телефону<input required type="tel" autoComplete="tel" pattern="[\+0-9\s()\-]{10,20}" value={values.phone} onChange={(event) => set("phone", event.target.value)} placeholder="+380 00 000 00 00" /></label>
+                <label className="ins-field">Email <span className="ins-optional">необов’язково</span><input type="email" autoComplete="email" value={values.email} onChange={(event) => set("email", event.target.value)} placeholder="name@example.com" /></label>
+                <label className="ins-field">Місто<input required maxLength={80} autoComplete="address-level2" value={values.city} onChange={(event) => set("city", event.target.value)} placeholder="Місто проведення занять" /></label>
+                <label className="ins-field">Райони роботи<input required maxLength={160} value={values.districts} onChange={(event) => set("districts", event.target.value)} placeholder="Наприклад, центр, Поділ" /><small>Переліч через кому.</small></label>
+                <label className="ins-field">Досвід роботи, років<input required type="number" min="0" max="60" value={values.experienceYears} onChange={(event) => set("experienceYears", event.target.value)} placeholder="5" /></label>
+              </div>
+            </section>
+            <section className="ins-form-section">
+              <div className="ins-form-section-heading"><span>02</span><div><h2>Автомобіль і заняття</h2><p>Допоможи учням зрозуміти, як проходитиме практика.</p></div></div>
+              <fieldset className="ins-form-fieldset"><legend>Категорії водіння</legend><div className="ins-form-categories">{categories.map((category) => <label className="ins-check" key={category}><input type="checkbox" checked={selectedCategories.includes(category)} onChange={() => toggleCategory(category)} /><span>{category}</span></label>)}</div></fieldset>
+              <div className="ins-form-grid">
+                <label className="ins-field">Марка автомобіля<input required maxLength={50} value={values.carMake} onChange={(event) => set("carMake", event.target.value)} placeholder="Toyota" /></label>
+                <label className="ins-field">Модель<input required maxLength={50} value={values.carModel} onChange={(event) => set("carModel", event.target.value)} placeholder="Corolla" /></label>
+                <label className="ins-field">Рік випуску<input required type="number" min="1980" max={new Date().getFullYear() + 1} value={values.carYear} onChange={(event) => set("carYear", event.target.value)} placeholder="2021" /></label>
+                <label className="ins-field">Коробка передач<select required value={values.transmission} onChange={(event) => set("transmission", event.target.value)}><option value="">Оберіть тип</option><option>Механіка</option><option>Автомат</option></select></label>
+                <label className="ins-field">Вартість заняття, грн<input required type="number" min="1" max="100000" value={values.price} onChange={(event) => set("price", event.target.value)} placeholder="800" /></label>
+                <label className="ins-field">Тривалість заняття<select required value={values.durationMinutes} onChange={(event) => set("durationMinutes", event.target.value)}><option value="45">45 хвилин</option><option value="60">60 хвилин</option><option value="90">90 хвилин</option><option value="120">120 хвилин</option></select></label>
+                <label className="ins-field ins-field--full">Про твій підхід до навчання<textarea required minLength={30} maxLength={1000} rows={5} value={values.description} onChange={(event) => set("description", event.target.value)} placeholder="Кому підійдуть заняття, що ви практикуєте та як будуєте навчання…" /><small>{values.description.length}/1000 символів</small></label>
+              </div>
+            </section>
+            <section className="ins-form-section">
+              <div className="ins-form-section-heading"><span>03</span><div><h2>Фото та зв’язок</h2><p>Фото допоможуть учням познайомитися з тобою та автомобілем.</p></div></div>
+              <div className="ins-form-grid">
+                <label className="ins-field">Фотографія інструктора<input type="file" accept="image/*" onChange={(event) => readImage(event, "portrait")} /><small>Одне зображення, попередній перегляд лише в цьому браузері.</small></label>
+                <label className="ins-field">Фотографії автомобіля<input type="file" accept="image/*" multiple onChange={(event) => readImage(event, "car")} /><small>До чотирьох зображень.</small></label>
+                <label className="ins-field">Посилання на Telegram <span className="ins-optional">необов’язково</span><input type="url" value={values.telegramUrl} onChange={(event) => set("telegramUrl", event.target.value)} placeholder="https://t.me/username" /></label>
+                <label className="ins-field">Посилання на Viber <span className="ins-optional">необов’язково</span><input type="url" value={values.viberUrl} onChange={(event) => set("viberUrl", event.target.value)} placeholder="https://..." /></label>
+              </div>
+              <label className="ins-consent"><input required type="checkbox" checked={values.consent} onChange={(event) => set("consent", event.target.checked)} /><span>Погоджуюся на обробку персональних даних і публікацію наданої інформації у профілі інструктора.</span></label>
+              {errors && <p className="ins-form-error" role="alert">{errors}</p>}
+              {submitted && <p className="ins-form-notice" role="status">Перевірка пройдена. Анкета показана у попередньому перегляді, але не надіслана: підключення до сервера ще не налаштоване.</p>}
+              <button className="ins-button ins-button--primary ins-submit" type="submit">Перевірити та переглянути профіль <span aria-hidden="true">→</span></button>
+            </section>
+          </form>
+          <aside className="ins-preview" aria-label="Попередній перегляд профілю">
+            <p className="ins-eyebrow">Попередній перегляд</p>
+            <div className="ins-preview-card">
+              {portraitUrl ? <img className="ins-preview-photo" src={portraitUrl} alt="" /> : <div className="ins-preview-photo ins-preview-placeholder" aria-hidden="true"><span>{fullName.split(" ").map((part) => part[0]).join("").slice(0, 2)}</span></div>}
+              <div className="ins-preview-body">
+                <span className="ins-photo-tag">Твій профіль</span>
+                <h3>{fullName}</h3>
+                <p className="ins-card-location">{values.city || "Твоє місто"}{values.districts ? ` · ${values.districts}` : ""}</p>
+                <p className="ins-car-line">{[values.carMake, values.carModel].filter(Boolean).join(" ") || "Твій автомобіль"}{values.carYear ? ` · ${values.carYear}` : ""}</p>
+                <div className="ins-card-tags">{selectedCategories.map((category) => <span key={category}>Категорія {category}</span>)}{values.transmission && <span>{values.transmission}</span>}</div>
+                <p className="ins-preview-price">{values.price ? `${values.price} грн` : "Вартість заняття"} <small>/ {values.durationMinutes} хв</small></p>
+              </div>
+            </div>
+            {carPhotoUrls.length > 0 && <div className="ins-preview-gallery">{carPhotoUrls.map((url) => <img key={url} src={url} alt="Попередній перегляд автомобіля" />)}</div>}
+            <p className="ins-preview-disclaimer">Дані форми не зберігаються та не надсилаються. Після підключення сервера тут можна буде опублікувати анкету.</p>
+          </aside>
+        </div>
+      </div>
+    </main>
+  );
+}
