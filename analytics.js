@@ -14,6 +14,10 @@ function escapeHtml(value) {
   })[character]);
 }
 
+function telegramBadge() {
+  return `<span class="analytics-telegram-badge" role="img" aria-label="Авторизований через Telegram" title="Авторизований через Telegram"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="12" fill="currentColor"></circle><path fill="#fff" d="m18.7 5.3-2.6 13c-.2.9-.7 1.1-1.4.7l-4-3-1.9 1.8c-.2.2-.4.4-.8.4l.3-4.1 7.5-6.8c.3-.3-.1-.4-.5-.2l-9.2 5.8-4-1.3c-.9-.3-.9-.9.2-1.3l15.6-6c.7-.3 1.3.2 1.1 1Z"></path></svg></span>`;
+}
+
 function formatNumber(value) {
   return new Intl.NumberFormat("uk-UA").format(value || 0);
 }
@@ -98,7 +102,7 @@ function renderVisitors(data) {
   $("#visitors-table").innerHTML = filteredVisitors.length
     ? filteredVisitors.map((visitor) => `
       <tr>
-        <td class="visitor-id" title="${escapeHtml(visitor.id)}">${visitor.name ? escapeHtml(visitor.name) : escapeHtml(visitor.id.slice(0, 12))}</td >
+        <td class="visitor-id" title="${escapeHtml(visitor.id)}">${visitor.name ? escapeHtml(visitor.name) : escapeHtml(visitor.id.slice(0, 12))}${visitor.telegramAuthenticated ? telegramBadge() : ""}</td>
         <td>${formatDate(visitor.lastSeen, true)}</td>
         <td>${formatNumber(visitor.visits)}</td>
         <td>${formatNumber(visitor.activeDays)}</td>
@@ -236,6 +240,7 @@ function renderDashboard(data) {
   renderVisitors(data);
   renderMonthly(data);
   renderDays(data);
+  $("#telegram-status-note").classList.toggle("hidden", data.telegramStatusAvailable !== false);
   $("#updated-at").textContent = `Оновлено: ${new Intl.DateTimeFormat("uk-UA", { dateStyle: "medium", timeStyle: "short" }).format(new Date())}`;
   dashboardContent.classList.remove("hidden");
   accessPanel.classList.add("hidden");

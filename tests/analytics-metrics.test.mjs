@@ -7,7 +7,7 @@ const elements = new Map();
 const document = {
   querySelector(selector) {
     if (!elements.has(selector)) {
-      elements.set(selector, { classList: { add() {}, remove() {} }, addEventListener() {}, innerHTML: "", textContent: "" });
+      elements.set(selector, { classList: { add() {}, remove() {}, toggle() {} }, addEventListener() {}, innerHTML: "", textContent: "", value: "" });
     }
     return elements.get(selector);
   },
@@ -61,4 +61,17 @@ test("monthly summary renders month totals across calendar month boundaries", ()
   assert.match(html, /лютий 2026/);
   assert.match(html, /<td>лютий 2026 р\.<\/td>\s*<td>1<\/td>\s*<td>3<\/td>\s*<td>1<\/td>/);
   assert.match(html, /<td>січень 2026 р\.<\/td>\s*<td>3<\/td>\s*<td>4<\/td>\s*<td>2<\/td>/);
+});
+
+test("visitor table shows a Telegram badge only for linked accounts", () => {
+  context.renderVisitors({
+    visitors: [
+      { id: "0123456789abcdef0123456789abcdef", name: "Авторизований", testsCompleted: 1, telegramAuthenticated: true },
+      { id: "abcdef0123456789abcdef0123456789", name: "Гість", testsCompleted: 1, telegramAuthenticated: false }
+    ]
+  });
+  const html = elements.get("#visitors-table").innerHTML;
+  assert.match(html, /Авторизований<span class="analytics-telegram-badge"/);
+  assert.doesNotMatch(html, /Гість<span class="analytics-telegram-badge"/);
+  assert.equal((html.match(/analytics-telegram-badge/g) || []).length, 1);
 });

@@ -114,7 +114,7 @@ test("old completed results without answers are not silently replaced", () => {
         topicProgress: { [topicA.file.replace(/\.json$/, "")]: { status: "completed", percent: 90 } },
         prepareTopicTest() { throw new Error("should not start a new test"); },
       },
-      showError: (message) => { error = message; }, clearError() {},
+      showError: (message) => { error = message; }, showTestAttemptLimit() {}, clearError() {},
       setShowCategoryPicker() {}, setCategoryChoice() {}, setRememberCategory() {},
       rememberCategory: false, instructorMode: false,
     });
@@ -152,7 +152,7 @@ test("completion persists answers, reopening is read-only, and reset preserves o
     });
     actions = useTestActions({
       setView() {}, availableTopics: [topicA, topicB, topicC], quiz, review,
-      tickets: {}, topicTests, showError() {}, clearError() {},
+      tickets: {}, topicTests, showError() {}, showTestAttemptLimit() {}, clearError() {},
       setShowCategoryPicker() {}, setCategoryChoice() {}, setRememberCategory() {},
       rememberCategory: false, instructorMode: false,
     });

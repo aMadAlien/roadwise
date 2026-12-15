@@ -37,6 +37,7 @@ export function Leaderboard() {
           </div>
         )}
         <LeaderboardTable data={data} loading={loading} />
+        {data?.telegramStatusAvailable === false && <p className="client-leaderboard-status" role="status">Не вдалося перевірити Telegram-авторизацію. Рейтинг доступний без позначок.</p>}
         <button
           className="client-leaderboard-rules-trigger"
           type="button"
@@ -57,7 +58,7 @@ export function Leaderboard() {
                 <li><strong>Тест за темою</strong><span>Від 70% — 1 пряник.</span></li>
               </ul>
               <div className="client-telegram-prize client-leaderboard-holiday-prize">
-                <img src="/images/design/christmas-gift_2.png" alt="" aria-hidden="true" />
+                <img src="/images/design/christmas-gift_2.webp" alt="" aria-hidden="true" />
                 <div>
                   <strong>На переможців чекають новорічні подарунки!</strong>
                   <p>Змагайся за місце в рейтингу та святкуй свої успіхи.</p>
@@ -84,7 +85,7 @@ export function TelegramGift() {
 
   return (
     <button className="client-telegram-gift" type="button" aria-label="Дізнатися про подарунки та вхід через Telegram" onClick={() => void openTelegramLogin()}>
-      <img src="/images/design/christmas-gift_2.png" alt="" aria-hidden="true" />
+      <img src="/images/design/christmas-gift_2.webp" alt="" aria-hidden="true" />
     </button>
   );
 }
@@ -100,7 +101,7 @@ export function LeaderboardModals() {
         <div className="client-modal-backdrop client-telegram-backdrop font-semibold" onClick={(event) => { if (event.target === event.currentTarget) closeTelegramLogin(); }}>
           <section className="client-modal client-telegram-modal" role="dialog" aria-modal="true" aria-labelledby="client-telegram-login-title" aria-describedby="client-telegram-login-description">
             {/* <div className="client-telegram-icon" aria-hidden="true">
-              <img src="/images/design/christmas-gift_2.png" alt="" aria-hidden="true" />
+              <img src="/images/design/christmas-gift_2.webp" alt="" aria-hidden="true" />
             </div> */}
             <p className="client-eyebrow">Тренуйся • змагайся • святкуй</p>
             <h2 id="client-telegram-login-title" className="font-bold">Підключити Telegram</h2>

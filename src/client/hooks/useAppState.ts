@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useReviewQuestions } from "./useReviewQuestions";
 import { useStatistics } from "./useStatistics";
 import { useTargetedSurvey } from "./useTargetedSurvey";
@@ -19,6 +19,8 @@ export function useAppState() {
   const [search, setSearch] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
   const [errorRetry, setErrorRetry] = useState<(() => void) | null>(null);
+  const [testAttemptLimitMessage, setTestAttemptLimitMessage] = useState("");
+  const testAttemptLimitTimeout = useRef<number | null>(null);
   const [showCategoryPicker, setShowCategoryPicker] = useState(false);
   const [categoryChoice, setCategoryChoice] = useState<RandomCategory | "">("");
   const [rememberCategory, setRememberCategory] = useState(false);
@@ -39,8 +41,29 @@ export function useAppState() {
     setErrorRetry(null);
   }
 
+  function clearTestAttemptLimit() {
+    if (testAttemptLimitTimeout.current !== null) {
+      window.clearTimeout(testAttemptLimitTimeout.current);
+      testAttemptLimitTimeout.current = null;
+    }
+    setTestAttemptLimitMessage("");
+  }
+
+  function showTestAttemptLimit(message: string) {
+    if (testAttemptLimitTimeout.current !== null) window.clearTimeout(testAttemptLimitTimeout.current);
+    setTestAttemptLimitMessage(message);
+    testAttemptLimitTimeout.current = window.setTimeout(() => {
+      testAttemptLimitTimeout.current = null;
+      setTestAttemptLimitMessage("");
+    }, 5000);
+  }
+
+  useEffect(() => () => {
+    if (testAttemptLimitTimeout.current !== null) window.clearTimeout(testAttemptLimitTimeout.current);
+  }, []);
+
   const bootstrap = useAppBootstrap({ showError, clearError });
-  const leaderboard = useLeaderboard(view, bootstrap.promptsReady);
+  const leaderboard = useLeaderboard(view, bootstrap.promptsReady, showTestAttemptLimit);
   const review = useReviewQuestions();
   const tickets = useTickets();
   const topicTests = useTopicTests();
@@ -89,6 +112,7 @@ export function useAppState() {
     tickets,
     topicTests,
     showError,
+    showTestAttemptLimit,
     clearError,
     setShowCategoryPicker,
     setCategoryChoice,
@@ -144,6 +168,8 @@ export function useAppState() {
     errorMessage,
     errorRetry,
     clearError,
+    testAttemptLimitMessage,
+    clearTestAttemptLimit,
     visitorThanksVisible: bootstrap.visitorThanksVisible,
     reportVisitorThanksReaction: bootstrap.reportVisitorThanksReaction,
     search,

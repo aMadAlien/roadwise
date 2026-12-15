@@ -11,13 +11,13 @@ import { ErrorsPage } from "./components/ErrorsPage";
 import { TicketsPage } from "./components/TicketsPage";
 import { TopicsPage } from "./components/TopicsPage";
 import { SavedPage } from "./components/SavedPage";
-import { ErrorNotice, VisitorThanksNotice } from "./components/Notices";
+import { ErrorNotice, TestAttemptLimitNotice, VisitorThanksNotice } from "./components/Notices";
 import { TelegramGift } from "./components/Leaderboard";
 
 function App() {
   const {
     view, setView, quiz, review, topicTests, tickets, ticketPreview, ticketCategory, ticketProgress, loading, loadingTopic, errorMessage, errorRetry,
-    clearError, visitorThanksVisible, reportVisitorThanksReaction, search, setSearch, visibleTopics, availableTopics,
+    clearError, testAttemptLimitMessage, clearTestAttemptLimit, visitorThanksVisible, reportVisitorThanksReaction, search, setSearch, visibleTopics, availableTopics,
     totalQuestions, average, homeAverages, streakDays, topicProgressStats, resultStats, weeklyStats, weeklyMaximum, instructorMode, changeInstructorMode,
     requestMode, requestTopic, resetTopic, requestTicket, requestSavedTest, openTickets, selectTicketCategory, clearTicketCategory,
     shareStatus, shareSending, shareTestResult, feedbackMessage, setFeedbackMessage, feedbackContact, setFeedbackContact,
@@ -36,7 +36,7 @@ function App() {
       {/* {view === "quiz" && ( */}
         <div className="client-snowfall" aria-hidden="true">
           {Array.from({ length: 7 }, (_, index) => (
-            <img key={index} src="/images/design/snowflake.png" alt="" />
+            <img key={index} src="/images/design/snowflake.webp" alt="" />
           ))}
         </div>
       {/* )} */}
@@ -48,6 +48,7 @@ function App() {
           view === "quiz" ? "" : <span className="client-main--bg-overlay"><span /></span>
         }
         {errorMessage && <ErrorNotice message={errorMessage} retry={errorRetry} loading={loading || loadingTopic} onClose={clearError} />}
+        <TestAttemptLimitNotice message={testAttemptLimitMessage} onClose={clearTestAttemptLimit} />
         {visitorThanksVisible && <VisitorThanksNotice onReaction={reportVisitorThanksReaction} />}
 
         {view === "home" && (

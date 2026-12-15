@@ -48,7 +48,7 @@ export function HomePage({
       </section>
 
       <section className="client-hero__start-block">
-        <img src="/images/design/notebook.png" alt="" />
+        <img src="/images/design/notebook.webp" alt="" />
         {/* <div className="client-hero__start"></div> */}
         <div className="">
           <p className="rotate-[-3deg] -ml-1 my-3 text-[clamp(1.1rem,5.8cqw,1.5rem)] font-bold leading-[120%]">Обирай режим і починай тест!</p>

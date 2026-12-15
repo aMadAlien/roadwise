@@ -19,6 +19,7 @@ interface Options {
   tickets: ReturnType<typeof useTickets>;
   topicTests: ReturnType<typeof useTopicTests>;
   showError: (message: string, retry?: () => void) => void;
+  showTestAttemptLimit: (message: string) => void;
   clearError: () => void;
   setShowCategoryPicker: Dispatch<SetStateAction<boolean>>;
   setCategoryChoice: Dispatch<SetStateAction<RandomCategory | "">>;
@@ -28,7 +29,7 @@ interface Options {
 }
 
 export function useTestActions({
-  setView, availableTopics, quiz, review, tickets, topicTests, showError, clearError,
+  setView, availableTopics, quiz, review, tickets, topicTests, showError, showTestAttemptLimit, clearError,
   setShowCategoryPicker, setCategoryChoice, setRememberCategory, rememberCategory, instructorMode,
 }: Options) {
   const [loadingTopic, setLoadingTopic] = useState(false);
@@ -61,7 +62,7 @@ export function useTestActions({
     try {
       const eligibility = await getTestEligibility({ mode: "topic", topic: topic.topic });
       if (!eligibility.allowed) {
-        showError(eligibility.message);
+        showTestAttemptLimit(eligibility.message);
         return;
       }
       const shuffledQuestions = await prepareTopicTest(topic);
@@ -222,7 +223,7 @@ export function useTestActions({
     try {
       const eligibility = await getTestEligibility({ mode: "ticket", category, ticket: ticketNumber });
       if (!eligibility.allowed) {
-        showError(eligibility.message);
+        showTestAttemptLimit(eligibility.message);
         return;
       }
       const ticketQuestions = await loadTicket(category, ticketNumber);
@@ -251,7 +252,7 @@ export function useTestActions({
     try {
       const eligibility = await getTestEligibility({ mode: "saved", total: savedQuestions.length });
       if (!eligibility.allowed) {
-        showError(eligibility.message);
+        showTestAttemptLimit(eligibility.message);
         return;
       }
       beginTest("saved", shuffle(savedQuestions));

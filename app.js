@@ -22,19 +22,29 @@ const shuffle = (items) => [...items].sort(() => Math.random() - 0.5);
 const dataRequestVersion = Date.now().toString(36);
 let lastClientErrorAt = 0;
 let pendingCategoryStart = null;
+let appStatusTimeout = null;
 const CATEGORY_TOPIC_IDS = new Set(Object.values(RANDOM_TEST_CATEGORIES).flatMap(({ topicIds }) => topicIds));
 
-function showAppError(message, retry = null) {
+function showAppError(message, retry = null, { testAttemptLimit = false } = {}) {
+  if (appStatusTimeout !== null) window.clearTimeout(appStatusTimeout);
   const status = $("#app-status");
   $("#app-status-message").textContent = message;
   $("#app-status-retry").classList.toggle("hidden", !retry);
+  $("#app-status-close").classList.toggle("hidden", !testAttemptLimit);
   status.classList.remove("hidden");
+  status.classList.toggle("is-test-limit-toast", testAttemptLimit);
   status.dataset.retry = retry ? "available" : "none";
   state.retryAction = retry;
+  appStatusTimeout = testAttemptLimit ? window.setTimeout(clearAppError, 5000) : null;
 }
 
 function clearAppError() {
-  $("#app-status").classList.add("hidden");
+  const status = $("#app-status");
+  if (appStatusTimeout !== null) window.clearTimeout(appStatusTimeout);
+  appStatusTimeout = null;
+  status.classList.add("hidden");
+  status.classList.remove("is-test-limit-toast");
+  $("#app-status-close").classList.add("hidden");
   state.retryAction = null;
 }
 
@@ -548,6 +558,28 @@ function createScoreDisplay(points) {
   return score;
 }
 
+function createTelegramBadge() {
+  const badge = document.createElement("span");
+  badge.className = "leaderboard-telegram-badge";
+  badge.setAttribute("role", "img");
+  badge.setAttribute("aria-label", "Авторизований через Telegram");
+  badge.title = "Авторизований через Telegram";
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("aria-hidden", "true");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  const circle = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+  circle.setAttribute("cx", "12");
+  circle.setAttribute("cy", "12");
+  circle.setAttribute("r", "12");
+  circle.setAttribute("fill", "currentColor");
+  const plane = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  plane.setAttribute("fill", "#fff");
+  plane.setAttribute("d", "m18.7 5.3-2.6 13c-.2.9-.7 1.1-1.4.7l-4-3-1.9 1.8c-.2.2-.4.4-.8.4l.3-4.1 7.5-6.8c.3-.3-.1-.4-.5-.2l-9.2 5.8-4-1.3c-.9-.3-.9-.9.2-1.3l15.6-6c.7-.3 1.3.2 1.1 1Z");
+  svg.append(circle, plane);
+  badge.append(svg);
+  return badge;
+}
+
 function renderLeaderboardRows(leaders, profile) {
   const body = $("#leaderboard-body");
   const rows = Array.from({ length: 10 }, (_, index) => {
@@ -566,6 +598,7 @@ function renderLeaderboardRows(leaders, profile) {
     } else {
       name.textContent = leader ? leader.name : index === 0 && !leaders.length ? "Поки що немає учасників" : "";
     }
+    if (leader?.telegramAuthenticated) name.append(createTelegramBadge());
     const points = document.createElement("td");
     if (leader) points.append(createScoreDisplay(leader.points));
     row.append(rank, name, points);
@@ -580,6 +613,7 @@ function renderLeaderboardRows(leaders, profile) {
     const rank = document.createElement("td");
     const name = document.createElement("td");
     name.textContent = profile.name;
+    if (profile.telegramAuthenticated) name.append(createTelegramBadge());
     const points = document.createElement("td");
     points.append(createScoreDisplay(profile.points));
     row.append(rank, name, points);
@@ -666,8 +700,7 @@ async function trackLeaderboardScore(result) {
     if (!response.ok) {
       const message = data.error || `Не вдалося зарахувати пряники: ${response.status}`;
       if (response.status === 429) {
-        $("#leaderboard-status").textContent = message;
-        $("#leaderboard-status").classList.remove("hidden");
+        showAppError(message, null, { testAttemptLimit: true });
         return;
       }
       throw new Error(message);
@@ -907,7 +940,7 @@ async function startTest(mode = "random", topic = null, options = {}) {
         throw new Error("Сервер повернув некоректні дані про ліміт тесту.");
       }
       if (!eligibility.allowed) {
-        showAppError(eligibility.message);
+        showAppError(eligibility.message, null, { testAttemptLimit: true });
         return;
       }
     } catch (error) {
@@ -1615,6 +1648,7 @@ function init() {
     if (state.retryAction) state.retryAction();
     else loadQuestions().catch(handleInitialLoadError);
   });
+  $("#app-status-close").addEventListener("click", clearAppError);
   $("#report-modal").addEventListener("click", (event) => { if (event.target.id === "report-modal") closeReportModal(); });
   $("#resume-toast-button").addEventListener("click", () => resumeSavedTest(resumeToastTest));
   $("#resume-toast-close").addEventListener("click", () => $("#resume-toast").classList.add("hidden"));

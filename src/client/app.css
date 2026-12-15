@@ -4,6 +4,12 @@
   background: #f3f5f2;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
+
+  --red: #e64444;
+  --orange: #ff805b;
+  --green: #56ca56;
+  --holiday-border: #39574b;
+  --holiday-color: #39574b;
 }
 
 * {
@@ -24,6 +30,11 @@ input {
 }
 
 button {
+  color: inherit;
+}
+
+a {
+  text-decoration: none;
   color: inherit;
 }
 
@@ -523,7 +534,7 @@ button {
   left: 0;
   width: min(100%, 89.6368dvh);
   aspect-ratio: 1012 / 1129;
-  background-image: url("/images/design/bg_main-christmas.png");
+  background-image: url("/images/design/bg_main-christmas.webp");
   background-repeat: no-repeat;
   background-size: 100% 100%;
   -webkit-mask-image: linear-gradient(to bottom, #000 45%, transparent 100%);
@@ -1057,6 +1068,20 @@ button {
 .client-leaderboard-initial {
   position: relative;
   display: inline-block;
+}
+
+.client-telegram-leader-badge {
+  display: inline-flex;
+  width: 16px;
+  height: 16px;
+  margin-left: 6px;
+  color: #229ed9;
+  vertical-align: middle;
+}
+
+.client-telegram-leader-badge svg {
+  width: 100%;
+  height: 100%;
 }
 
 .client-leaderboard-initial::after {
@@ -2241,6 +2266,10 @@ button.client-mode-card:hover {
   .client-quiz-footer-action {
     animation: none;
   }
+
+  .client-instructor-ad-hand {
+    animation: none;
+  }
 }
 
 .client-quiz-step-button:disabled {
@@ -2280,7 +2309,7 @@ button.client-mode-card:hover {
 
 .client-result h2 {
   margin: 0;
-  font-size: 1.8rem;
+  font-size: 1.6rem;
 }
 
 .client-result > p:not(.client-eyebrow) {
@@ -2288,9 +2317,141 @@ button.client-mode-card:hover {
   line-height: 1.6;
 }
 
+.client-instructor-ad {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  margin: 8px 0 16px;
+  padding: 16px 20px;
+  border: 1px solid #587b65;
+  border-left: 4px solid #f2cf80;
+  border-radius: 14px;
+  background:
+    radial-gradient(ellipse at 92% 0, rgb(242 207 128 / 14%), transparent 34%),
+    linear-gradient(115deg, #1d352b, #294b39 62%, #315a3d);
+  color: var(--holiday-text, #f7f1e4);
+  cursor: pointer;
+  text-align: left;
+  box-shadow: 0 10px 24px rgb(12 23 23 / 22%), inset 0 1px 0 rgb(255 255 255 / 8%);
+  transition:
+    border-color 160ms ease,
+    box-shadow 160ms ease,
+    transform 160ms ease;
+  position: relative;
+}
+
+.client-instructor-ad:before {
+  content: "";
+  background: url("/images/design/ribbon.png") no-repeat;
+  background-size: contain;
+  width: 56px;
+  height: 56px;
+  position: absolute;
+  top: -18px;
+  right: -8px;
+  pointer-events: none;
+}
+
+.client-instructor-ad:hover {
+  transform: translateY(-2px);
+  border-color: #f2cf80;
+  box-shadow: 0 12px 28px rgb(12 23 23 / 28%), 0 0 18px rgb(242 207 128 / 12%);
+}
+
+.client-instructor-ad:focus-visible {
+  outline: 3px solid #f2cf80;
+  outline-offset: 3px;
+}
+
+.client-instructor-ad-copy {
+  display: grid;
+  gap: 4px;
+}
+
+.client-instructor-ad-label {
+  color: #68756e;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.client-instructor-ad-copy strong {
+  color: var(--holiday-text, #f7f1e4);
+  font-size: 1.05rem;
+}
+
+.client-instructor-ad-copy > span:last-child {
+  color: var(--holiday-muted, #c1d0c6);
+  font-size: 0.88rem;
+  line-height: 1.45;
+}
+
+.client-instructor-ad-action {
+  display: inline-flex;
+  flex: 0 0 auto;
+  position: relative;
+  align-items: center;
+  gap: 8px;
+  margin: 0 auto;
+  padding: 11px 15px;
+  border: 1px solid rgb(242 207 128 / 70%);
+  border-radius: 999px;
+  background: rgb(242 207 128 / 12%);
+  color: #f2cf80;
+  font-size: 0.85rem;
+  font-weight: 700;
+  line-height: 1.2;
+  transition: background 160ms ease, color 160ms ease;
+}
+
+.client-instructor-ad:hover .client-instructor-ad-action,
+.client-instructor-ad:focus-visible .client-instructor-ad-action {
+  background: #f2cf80;
+  color: #172a27;
+}
+
+.client-instructor-ad-link {
+  text-decoration: none;
+}
+
+.client-instructor-ad-hand {
+  display: inline-block;
+  font-size: 1.35rem;
+  transform-origin: 50% 80%;
+  animation: client-instructor-hand-click 2.4s ease-in-out infinite;
+  position: absolute;
+  bottom: -32px;
+  left: -24px;
+  width: 56px;
+  height: 56px;
+  pointer-events: none;
+}
+
+.client-instructor-ad-hand img {
+  width: 100%;
+  height: 100%;
+}
+
+@keyframes client-instructor-hand-click {
+  0%,
+  68%,
+  100% {
+    transform: translateY(0) scale(1) rotate(24deg);
+  }
+  73% {
+    transform: translateY(3px) scale(0.9) rotate(24deg);
+  }
+  78% {
+    transform: translateY(0) scale(1) rotate(24deg);
+  }
+}
+
 .client-result-review {
   width: 100%;
-  margin-top: 24px;
+  margin-top: 100px;
   text-align: left;
 }
 
@@ -2788,6 +2949,37 @@ button.client-mode-card:hover {
   color: #873e3a;
 }
 
+.client-test-limit-notice {
+  position: fixed;
+  z-index: 1000;
+  right: 16px;
+  bottom: max(16px, env(safe-area-inset-bottom));
+  left: 16px;
+  display: flex;
+  width: min(520px, calc(100vw - 32px));
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 0 auto;
+  padding: 14px 16px;
+  border: 1px solid #e8c1be;
+  border-radius: 12px;
+  background: #fff4f3;
+  color: #873e3a;
+  box-shadow: 0 8px 28px rgb(0 0 0 / 22%);
+}
+
+.client-test-limit-notice button {
+  flex: 0 0 auto;
+  padding: 0 4px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  font-size: 1.4rem;
+  line-height: 1;
+}
+
 .client-alert button {
   border: 0;
   background: transparent;
@@ -2930,6 +3122,32 @@ button.client-mode-card:hover {
 
 .client-telegram-backdrop {
   overflow-y: auto;
+  animation: telegram-modal-backdrop-in 180ms ease-out both;
+}
+
+.client-telegram-backdrop > .client-telegram-modal {
+  animation: telegram-modal-enter 320ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  transform-origin: 50% 80%;
+}
+
+@keyframes telegram-modal-backdrop-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes telegram-modal-enter {
+  from {
+    opacity: 0;
+    transform: translateY(22px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
 }
 
 .client-telegram-gift {
@@ -2987,6 +3205,13 @@ button.client-mode-card:hover {
     animation: none;
   }
 } */
+
+@media (prefers-reduced-motion: reduce) {
+  .client-telegram-backdrop,
+  .client-telegram-backdrop > .client-telegram-modal {
+    animation: none;
+  }
+}
 
 .client-modal.client-telegram-modal {
   position: relative;
@@ -3251,6 +3476,12 @@ button:focus-visible {
 
   .client-results-stats {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .client-instructor-ad {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 10px;
   }
 
   .client-mode-grid {

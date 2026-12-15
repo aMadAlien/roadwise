@@ -186,7 +186,7 @@ test("completed tests are recorded per visitor and leaderboard scores are saved 
       allowed: false,
       limit: 2,
       remaining: 0,
-      message: "Цю тему вже проходили 2 рази за останні 24 години. Спробуй пізніше."
+      message: "Забагато спроб на сьогодні. Спробуй іншу тему."
     });
     assert.equal((await score(firstId, completionIds[7], "topic", 10, 10, { topic: "Надання переваги" })).status, 429);
     assert.equal((await score(firstId, "00000000-0000-4000-8000-000000000008", "mistakes", 20, 20)).status, 400);
@@ -225,12 +225,12 @@ test("completed tests are recorded per visitor and leaderboard scores are saved 
     }
     const leaderboardResponse = await dailyLeaderboard(firstId);
     const leaderboard = await leaderboardResponse.json();
-    assert.deepEqual(leaderboard.profile, { name: "Перейменований", points: 25, rank: 1 });
+    assert.deepEqual(leaderboard.profile, { name: "Перейменований", points: 25, rank: 1, telegramAuthenticated: false });
     assert.equal(leaderboard.dailyReward, 1);
     assert.equal(leaderboard.leaders.length, 10);
     assert.deepEqual(leaderboard.leaders.slice(0, 2), [
-      { name: "Перейменований", points: 25 },
-      { name: "Другий", points: 10 }
+      { name: "Перейменований", points: 25, telegramAuthenticated: false },
+      { name: "Другий", points: 10, telegramAuthenticated: false }
     ]);
     const outsiderId = (11).toString(16).padStart(32, "0");
     const outsiderResponse = await fetch(`${base}/api/leaderboard`, { headers: { Cookie: `roadwise_visitor=${outsiderId}` } });

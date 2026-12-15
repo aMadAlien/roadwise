@@ -345,6 +345,12 @@
   background: rgb(3 12 10 / 75%);
 }
 
+.client-test-limit-notice {
+  border-color: #a85f5c;
+  background: #582e31;
+  color: #ffdbd6;
+}
+
 .client-leaderboard-rules-trigger {
   border-color: #947a4e;
   background: #203b30;

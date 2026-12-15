@@ -2,6 +2,8 @@ import type { Dispatch, SetStateAction } from "react";
 import type { Question, TicketCategory, TestMode, TestResult, TopicEntry, View } from "../types";
 import { QuestionImage } from "./QuestionImage";
 
+const INSTRUCTOR_AD_URL: string = "";
+
 interface Props {
   result: TestResult;
   selectedMode: TestMode;
@@ -39,10 +41,22 @@ export function ResultPage({
           ? selectedMode === "random" ? "Іспит складено!" : selectedMode === "ticket" ? "Білет складено!" : "Тему пройдено!"
           : selectedMode === "random" || selectedMode === "ticket" ? "Іспит не складено." : "Є над чим попрацювати."}
       </h2>
-      <p>Правильних відповідей: {result.correct} з {result.total}. Результат збережено локально.</p>
+      <p className="my-1 text-sm">Правильних відповідей: {result.correct} з {result.total}.<br/> Результат збережено локально.</p>
       {result.durationMs !== null && (
-        <p>Час складання: {`${String(Math.floor(result.durationMs / 60000)).padStart(2, "0")}:${String(Math.floor((result.durationMs % 60000) / 1000)).padStart(2, "0")}`}</p>
+        <p className="mt-1 mb-2 text-sm">Час складання: {`${String(Math.floor(result.durationMs / 60000)).padStart(2, "0")}:${String(Math.floor((result.durationMs % 60000) / 1000)).padStart(2, "0")}`}</p>
       )}
+      <a className="client-instructor-ad" href={INSTRUCTOR_AD_URL} target="_blank" rel="noreferrer">
+        <span className="client-instructor-ad-copy">
+          {/* <span className="client-instructor-ad-label">Реклама</span> */}
+          <strong>Уже визначився з інструктором чи ще шукаєш?</strong>
+          <span>Якщо ти ще в пошуках — саме час познайомитися з інструктором, який допоможе зробити перші кроки до впевненого водіння.</span>
+        </span>
+        <span className="client-instructor-ad-action">Дізнатися більше
+        </span>
+        <span className="client-instructor-ad-hand" aria-hidden="true">
+          <img src="https://img.icons8.com/3d-fluency/94/hand-cursor.png" alt="hand-cursor" />
+        </span>
+      </a>
       {reviewingCompletedTopic && (
         <section className="client-result-review" aria-labelledby="completed-review-title">
           <h3 id="completed-review-title">Відповіді на всі питання</h3>

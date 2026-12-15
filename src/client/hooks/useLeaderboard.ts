@@ -6,10 +6,10 @@ import { reportClientError } from "../services/clientError";
 import type { TelegramLoginData } from "../components/TelegramLoginWidget";
 import type { TicketCategory, View } from "../types";
 
-type Leader = { name: string; points: number };
+type Leader = { name: string; points: number; telegramAuthenticated?: boolean };
 type Profile = Leader & { rank: number | null };
-export type LeaderboardData = { profile: Profile; leaders: Leader[] };
-type LeaderboardResponse = LeaderboardData & { dailyReward: number };
+export type LeaderboardData = { profile: Profile; leaders: Leader[]; telegramStatusAvailable?: boolean };
+type LeaderboardResponse = LeaderboardData & { dailyReward?: number };
 type Score = {
   completionId: string;
   mode: "random" | "ticket" | "topic" | "saved";
@@ -23,6 +23,7 @@ type TelegramSession = { enabled: boolean; authenticated: boolean; accountId: st
 
 const nameDismissedKey = "roadwise-name-prompt-dismissed";
 const inviteDismissedKey = "roadwise-leaderboard-invite-dismissed-at";
+const telegramOfferShownKey = "roadwise-telegram-offer-shown";
 
 export function pointsLabel(points: number) {
   const lastTwo = points % 100;
@@ -38,12 +39,15 @@ function isLeaderboardData(value: unknown): value is LeaderboardData {
     (profile.rank === null || (typeof profile.rank === "number" && Number.isSafeInteger(profile.rank) && profile.rank > 0)) &&
     Array.isArray(leaders) && leaders.every((leader: unknown) =>
       leader !== null && typeof leader === "object" && "name" in leader && typeof leader.name === "string" &&
-      "points" in leader && typeof leader.points === "number" && Number.isSafeInteger(leader.points) && leader.points >= 0);
+      "points" in leader && typeof leader.points === "number" && Number.isSafeInteger(leader.points) && leader.points >= 0 &&
+      (!("telegramAuthenticated" in leader) || typeof leader.telegramAuthenticated === "boolean")) &&
+    (!("telegramAuthenticated" in profile) || typeof profile.telegramAuthenticated === "boolean") &&
+    (!("telegramStatusAvailable" in value) || typeof value.telegramStatusAvailable === "boolean");
 }
 
 function isLeaderboardResponse(value: unknown): value is LeaderboardResponse {
-  return isLeaderboardData(value) && "dailyReward" in value && typeof value.dailyReward === "number" &&
-    Number.isSafeInteger(value.dailyReward) && value.dailyReward >= 0;
+  return isLeaderboardData(value) && (!("dailyReward" in value) ||
+    (typeof value.dailyReward === "number" && Number.isSafeInteger(value.dailyReward) && value.dailyReward >= 0));
 }
 
 function isTelegramSession(value: unknown): value is TelegramSession {
@@ -54,7 +58,7 @@ function isTelegramSession(value: unknown): value is TelegramSession {
     "username" in value && (typeof value.username === "string" || value.username === null));
 }
 
-export function useLeaderboard(view: View, promptsReady: boolean) {
+export function useLeaderboard(view: View, promptsReady: boolean, showTestAttemptLimit: (message: string) => void) {
   const [data, setData] = useState<LeaderboardData | null>(null);
   const [loading, setLoading] = useState(true);
   const [status, setStatus] = useState("");
@@ -85,7 +89,7 @@ export function useLeaderboard(view: View, promptsReady: boolean) {
     const response = await fetch(endpoint, { cache: "no-store" });
     if (!response.ok) throw new Error(`Не вдалося завантажити рейтинг (${response.status}).`);
     const payload: unknown = await response.json();
-    if (!isLeaderboardResponse(payload)) {
+    if (!isLeaderboardResponse(payload) || (dailyCheckIn && typeof payload.dailyReward !== "number")) {
       throw new Error("Сервер повернув некоректні дані рейтингу.");
     }
     setData(payload);
@@ -104,7 +108,7 @@ export function useLeaderboard(view: View, promptsReady: boolean) {
 
   useEffect(() => {
     void loadLeaderboard().then((payload) => {
-      if (payload.dailyReward > 0) setDailyReward(payload.dailyReward);
+      if ((payload.dailyReward ?? 0) > 0) setDailyReward(payload.dailyReward ?? 0);
     }).catch((error: unknown) => {
       reportClientError(error instanceof Error ? error : String(error));
       setStatus("Не вдалося завантажити рейтинг. Спробуй оновити сторінку.");
@@ -121,6 +125,23 @@ export function useLeaderboard(view: View, promptsReady: boolean) {
       reportClientError(error instanceof Error ? error : String(error));
     });
   }, []);
+
+  useEffect(() => {
+    if (!data || !promptsReady || view !== "home" || nameOpen || inviteOpen || welcomeOpen ||
+        telegramLoginOpen || dailyReward > 0 || !telegramSession.enabled || telegramSession.authenticated ||
+        data.profile.points < 70 || localStorage.getItem(telegramOfferShownKey) === "1") return;
+    let timer: number;
+    const openWhenReady = () => {
+      if (document.hidden || document.querySelector('[aria-modal="true"]')) {
+        timer = window.setTimeout(openWhenReady, 1000);
+        return;
+      }
+      setUserStorageItem(telegramOfferShownKey, "1");
+      void openTelegramLogin();
+    };
+    timer = window.setTimeout(openWhenReady, 1000);
+    return () => window.clearTimeout(timer);
+  }, [data, promptsReady, view, nameOpen, inviteOpen, welcomeOpen, telegramLoginOpen, dailyReward, telegramSession.enabled, telegramSession.authenticated]);
 
   useEffect(() => {
     if (!data || !promptsReady || view !== "home" || nameOpen || inviteOpen || welcomeOpen || telegramLoginOpen || dailyReward > 0) return;
@@ -330,7 +351,7 @@ export function useLeaderboard(view: View, promptsReady: boolean) {
           : `Не вдалося зарахувати пряники (${response.status}).`;
         if (response.status === 429) {
           setFailedScores((scores) => scores.filter((item) => item.completionId !== score.completionId));
-          setStatus(message);
+          showTestAttemptLimit(message);
           return;
         }
         throw new Error(message);

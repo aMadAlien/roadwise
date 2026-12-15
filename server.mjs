@@ -94,7 +94,7 @@ function loadAnalytics() {
 
 function saveAnalytics() {
   pruneCompletedTests();
-  analyticsWrite = analyticsWrite.catch(() => {}).then(() => fs.promises.writeFile(analyticsPath, JSON.stringify(analytics, null, 2))).catch((error) => {
+  analyticsWrite = analyticsWrite.catch(() => { }).then(() => fs.promises.writeFile(analyticsPath, JSON.stringify(analytics, null, 2))).catch((error) => {
     console.error(`Analytics write error (${analyticsPath}):`, error.message);
     throw error;
   });
@@ -194,20 +194,42 @@ function telegramVisitorIdentity(visitorId) {
   return `Ім’я користувача: ${name}\nID користувача: ${visitorId}`;
 }
 
-function publicLeaderboard(visitorId) {
+async function publicLeaderboard(visitorId) {
   const visitor = analytics.visitors[visitorId];
   const rankedVisitors = Object.entries(analytics.visitors)
     .filter(([, entry]) => typeof entry.name === "string" && entry.name.trim())
     .map(([id, entry]) => ({ id, name: entry.name, points: Number.isSafeInteger(entry.points) ? entry.points : 0 }))
-    .sort((first, second) => second.points - first.points || first.name.localeCompare(second.name, "uk"))
+    .sort((first, second) => second.points - first.points || first.name.localeCompare(second.name, "uk"));
+  const topVisitors = rankedVisitors.slice(0, 10);
+  const authenticatedVisitors = new Set();
+  let telegramStatusAvailable = true;
+  if (databasePool) {
+    const visitorIds = [...new Set([visitorId, ...topVisitors.map(({ id }) => id)])];
+    try {
+      const result = await databasePool.query(
+        "SELECT visitor_id FROM users WHERE visitor_id = ANY($1::text[])",
+        [visitorIds]
+      );
+      for (const row of result.rows) authenticatedVisitors.add(row.visitor_id);
+    } catch (error) {
+      telegramStatusAvailable = false;
+      void reportCriticalError(error, "leaderboard-telegram-status");
+    }
+  }
   const rank = rankedVisitors.findIndex((entry) => entry.id === visitorId);
   return {
+    telegramStatusAvailable,
     profile: {
       name: visitor?.name || "",
       points: Number.isSafeInteger(visitor?.points) ? visitor.points : 0,
-      rank: rank === -1 ? null : rank + 1
+      rank: rank === -1 ? null : rank + 1,
+      telegramAuthenticated: authenticatedVisitors.has(visitorId)
     },
-    leaders: rankedVisitors.slice(0, 10).map(({ name, points }) => ({ name, points }))
+    leaders: topVisitors.map(({ id, name, points }) => ({
+      name,
+      points,
+      telegramAuthenticated: authenticatedVisitors.has(id)
+    }))
   };
 }
 
@@ -287,17 +309,21 @@ function testAttemptLimit(visitor, request, now = Date.now()) {
   if (request.mode === "topic") {
     attempts = recentAttempts.filter((test) => test.mode === "topic" && test.topic === request.topic);
     limit = 2;
-    message = "Цю тему вже проходили 2 рази за останні 24 години. Спробуй пізніше.";
+    // message = "Цю тему вже проходили 2 рази за останні 24 години. Спробуй пізніше.";
+    message = "Забагато спроб на сьогодні. Спробуй іншу тему.";
   } else if (request.mode === "ticket") {
     attempts = recentAttempts.filter((test) =>
       test.mode === "ticket" && test.category === request.category && test.ticket === request.ticket
     );
     limit = 3;
-    message = "Цей білет уже проходили 3 рази за останні 24 години. Спробуй пізніше.";
+    // message = "Цей білет уже проходили 3 рази за останні 24 години. Спробуй пізніше.";
+    message = "Забагато спроб на сьогодні. Спробуй інші білети.";
   } else {
     attempts = recentAttempts.filter((test) => test.mode === "saved");
     limit = request.total > 100 ? null : request.total < 50 ? 2 : 5;
-    message = request.total > 100 ? "" : `Для ${request.total} збережених питань ліміт — ${limit} проходжень за 24 години. Спробуй пізніше.`;
+    // message = request.total > 100 ? "" : `Для ${request.total} збережених питань ліміт — ${limit} проходжень за 24 години. Спробуй пізніше.`;
+    message = "Не зациклюся на збережених питаннях, попрацюй над білетами.";
+
   }
   const remaining = limit === null ? null : Math.max(0, limit - attempts.length);
   return {
@@ -345,7 +371,7 @@ async function saveLeaderboardName(request, response) {
       return;
     }
     if (welcomeBonus > 0) void notifyLeaderboardNameTelegram(visitorId);
-    sendJson(response, 200, { ...publicLeaderboard(visitorId), welcomeBonus });
+    sendJson(response, 200, { ...await publicLeaderboard(visitorId), welcomeBonus });
   } catch (error) {
     const status = error.message === "Повідомлення завелике" ? 413 : error instanceof SyntaxError ? 400 : 500;
     sendJson(response, status, { error: "Не вдалося зберегти ім’я" });
@@ -420,32 +446,38 @@ async function recordLeaderboardScore(request, response) {
   }
 }
 
-async function getLeaderboard(request, response) {
-  const visitorId = getVisitorId(request);
-  setVisitorCookie(response, visitorId);
-  const now = new Date().toISOString();
-  const today = now.slice(0, 10);
-  const yesterday = new Date(Date.parse(`${today}T00:00:00.000Z`) - 86_400_000).toISOString().slice(0, 10);
-  const visitor = visitorRecord(visitorId, now);
-  const lastRewardDate = typeof visitor.lastDailyRewardDate === "string" ? visitor.lastDailyRewardDate : "";
-  const dailyReward = lastRewardDate === today ? 0 : lastRewardDate === yesterday ? 2 : 1;
-  if (dailyReward > 0) {
-    visitor.dailyRewardStreak = lastRewardDate === yesterday && Number.isSafeInteger(visitor.dailyRewardStreak)
-      ? visitor.dailyRewardStreak + 1
-      : 1;
-    visitor.lastDailyRewardDate = today;
-    visitor.points += dailyReward;
-    visitor.lastSeen = now;
-    analytics.visitors[visitorId] = visitor;
-    try {
+async function getLeaderboard(request, response, dailyCheckIn = true) {
+  try {
+    const visitorId = getVisitorId(request);
+    setVisitorCookie(response, visitorId);
+    const now = new Date().toISOString();
+    const today = now.slice(0, 10);
+    const yesterday = new Date(Date.parse(`${today}T00:00:00.000Z`) - 86_400_000).toISOString().slice(0, 10);
+    const visitor = visitorRecord(visitorId, now);
+    const lastRewardDate = typeof visitor.lastDailyRewardDate === "string" ? visitor.lastDailyRewardDate : "";
+    const dailyReward = dailyCheckIn ? (lastRewardDate === today ? 0 : lastRewardDate === yesterday ? 2 : 1) : 0;
+    if (dailyReward > 0) {
+      visitor.dailyRewardStreak = lastRewardDate === yesterday && Number.isSafeInteger(visitor.dailyRewardStreak)
+        ? visitor.dailyRewardStreak + 1
+        : 1;
+      visitor.lastDailyRewardDate = today;
+      visitor.points += dailyReward;
+      visitor.lastSeen = now;
+      analytics.visitors[visitorId] = visitor;
+      try {
       await saveAnalytics();
-    } catch (error) {
-      reportCriticalError(error, "leaderboard-daily-reward-write");
-      sendJson(response, 500, { error: "Не вдалося зарахувати щоденні пряники" });
-      return;
+      } catch (error) {
+        reportCriticalError(error, "leaderboard-daily-reward-write");
+        sendJson(response, 500, { error: "Не вдалося зарахувати щоденні пряники" });
+        return;
+      }
     }
+    const leaderboard = await publicLeaderboard(visitorId);
+    sendJson(response, 200, dailyCheckIn ? { ...leaderboard, dailyReward } : leaderboard);
+  } catch (error) {
+    reportCriticalError(error, "leaderboard-read");
+    sendJson(response, 500, { error: "Не вдалося завантажити рейтинг" });
   }
-  sendJson(response, 200, { ...publicLeaderboard(visitorId), dailyReward });
 }
 
 function visitorActivityDay(visitor, date) {
@@ -477,8 +509,23 @@ function trackPageView(request, response) {
   saveAnalytics().catch((error) => console.error("Analytics write error:", error.message));
 }
 
-function publicAnalytics() {
+async function publicAnalytics() {
   removeExpiredCompletedTests();
+  const authenticatedVisitors = new Set();
+  const visitorIds = Object.keys(analytics.visitors);
+  let telegramStatusAvailable = Boolean(databasePool);
+  if (databasePool && visitorIds.length) {
+    try {
+      const result = await databasePool.query(
+        "SELECT visitor_id FROM users WHERE visitor_id = ANY($1::text[])",
+        [visitorIds]
+      );
+      for (const row of result.rows) authenticatedVisitors.add(row.visitor_id);
+    } catch (error) {
+      telegramStatusAvailable = false;
+      void reportCriticalError(error, "analytics-telegram-status");
+    }
+  }
   const daily = Object.fromEntries(Object.entries(analytics.daily).map(([date, value]) => [date, {
     views: value.views,
     uniqueVisitors: (value.visitors || []).length,
@@ -530,6 +577,7 @@ function publicAnalytics() {
       questionsAnswered: visitor.questionsAnswered || 0,
       activeDays: dates.length,
       points: visitor.points || 0,
+      telegramAuthenticated: authenticatedVisitors.has(id),
       currentStreak,
       bestStreak,
       activityByDay,
@@ -545,6 +593,7 @@ function publicAnalytics() {
     totalQuestionsAnswered: analytics.totalQuestionsAnswered,
     totalRatings: analytics.totalRatings,
     ratings: analytics.ratings,
+    telegramStatusAvailable,
     completionRate: analytics.totalTestStarts ? Math.round((analytics.totalTestsCompleted / analytics.totalTestStarts) * 100) : 0,
     daily,
     visitors
@@ -1070,7 +1119,7 @@ async function authenticateTelegram(request, response) {
   try {
     const payload = JSON.parse(await readBody(request));
     if (!payload || typeof payload !== "object" || Array.isArray(payload) ||
-        !consumeTelegramLoginChallenge(payload.challenge, getVisitorId(request))) {
+      !consumeTelegramLoginChallenge(payload.challenge, getVisitorId(request))) {
       sendJson(response, 400, { error: "Спробу входу завершено. Почніть ще раз." });
       return;
     }
@@ -1223,8 +1272,8 @@ async function handleAccountData(request, response, action) {
     let totalSize = 0;
     for (const change of payload.changes) {
       if (!change || typeof change !== "object" || !isUserStorageKey(change.key) ||
-          typeof change.deleted !== "boolean" ||
-          (!change.deleted && typeof change.value !== "string")) {
+        typeof change.deleted !== "boolean" ||
+        (!change.deleted && typeof change.value !== "string")) {
         throw new TypeError("Некоректна зміна сховища користувача.");
       }
       totalSize += change.key.length + (typeof change.value === "string" ? change.value.length : 0);
@@ -1952,7 +2001,7 @@ function versionHtmlAssetReferences(html) {
     const assetPath = path.resolve(root, relativePath);
     const pathFromRoot = path.relative(root, assetPath);
     if (pathFromRoot === ".." || pathFromRoot.startsWith(`..${path.sep}`) || path.isAbsolute(pathFromRoot) ||
-        !fs.existsSync(assetPath) || fs.statSync(assetPath).isDirectory()) return match;
+      !fs.existsSync(assetPath) || fs.statSync(assetPath).isDirectory()) return match;
 
     const version = crypto.createHash("sha256").update(fs.readFileSync(assetPath)).digest("hex").slice(0, 12);
     assetUrl.searchParams.set("v", version);
@@ -2106,13 +2155,7 @@ const server = http.createServer(async (request, response) => {
   }
   if (request.method === "GET" && requestPath === "/api/leaderboard") {
     const dailyCheckIn = new URL(request.url, "http://localhost").searchParams.get("dailyCheckIn") === "1";
-    if (!dailyCheckIn) {
-      const visitorId = getVisitorId(request);
-      setVisitorCookie(response, visitorId);
-      sendJson(response, 200, publicLeaderboard(visitorId));
-      return;
-    }
-    void getLeaderboard(request, response);
+    void getLeaderboard(request, response, dailyCheckIn);
     return;
   }
   if (request.method === "GET" && requestPath === "/api/analytics") {
@@ -2120,7 +2163,12 @@ const server = http.createServer(async (request, response) => {
       sendJson(response, 401, { error: "Unauthorized" });
       return;
     }
-    sendJson(response, 200, publicAnalytics());
+    void publicAnalytics().then((data) => {
+      sendJson(response, 200, data);
+    }).catch((error) => {
+      void reportCriticalError(error, "analytics-read");
+      sendJson(response, 500, { error: "Не вдалося завантажити аналітику." });
+    });
     return;
   }
   if (request.method === "POST" && requestPath === "/api/telegram/webhook") {

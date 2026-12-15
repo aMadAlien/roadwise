@@ -16,6 +16,16 @@ export function ErrorNotice({ message, retry, loading, onClose }: { message: str
   );
 }
 
+export function TestAttemptLimitNotice({ message, onClose }: { message: string; onClose: () => void }) {
+  if (!message) return null;
+  return (
+    <div className="client-test-limit-notice" role="alert">
+      <span>{message}</span>
+      <button type="button" aria-label="Закрити повідомлення" onClick={onClose}>×</button>
+    </div>
+  );
+}
+
 export function VisitorThanksNotice({ onReaction }: { onReaction: (action: "please" | "close") => void }) {
   return (
     <div className="client-visitor-thanks" role="status">
