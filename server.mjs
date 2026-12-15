@@ -2096,12 +2096,14 @@ const server = http.createServer(async (request, response) => {
   if (request.method !== "OPTIONS" && (!validIncomingVisitorId || request.visitorId !== incomingVisitorId)) {
     setVisitorCookie(response, request.visitorId);
   }
-  if (handleSeoRequest(request, response, requestPath)) return;
-  if (request.method === "GET" && (requestPath === "/v3" || requestPath === "/v3.html")) {
-    response.writeHead(301, { Location: "/v3/" });
+  if ((request.method === "GET" || request.method === "HEAD") &&
+      ["/", "/index.html", "/v2", "/v2/", "/v3", "/v3.html"].includes(requestPath)) {
+    const search = new URL(request.url, "http://localhost").search;
+    response.writeHead(301, { Location: `/v3/${search}` });
     response.end();
     return;
   }
+  if (handleSeoRequest(request, response, requestPath)) return;
   if (request.method === "OPTIONS" && (requestPath === "/api/questions/by-ids" || requestPath === "/api/report-question" || requestPath === "/api/feedback" || requestPath === "/api/analytics/event" || requestPath === "/api/visitor-thanks" || requestPath === "/api/targeted-feedback" || requestPath === "/api/targeted-feedback-dismiss" || requestPath === "/api/leaderboard/name" || requestPath === "/api/leaderboard/score" || requestPath === "/api/auth/challenge" || requestPath === "/api/auth/telegram" || requestPath === "/api/auth/logout" || requestPath === "/api/account/data" || requestPath === "/api/account/data/sync")) {
     response.writeHead(204, response.corsHeaders);
     response.end();

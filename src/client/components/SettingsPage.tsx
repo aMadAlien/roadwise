@@ -1,5 +1,4 @@
 import type { Dispatch, SetStateAction } from "react";
-import { writeRawStorage } from "../storage";
 import type { AnswerMode, View } from "../types";
 
 interface Props {
@@ -45,18 +44,6 @@ export function SettingsPage({ setView, answerMode, changeAnswerMode, instructor
           onChange={(event) => changeInstructorMode(event.target.checked)}
         />
       </label>
-      <section className="client-version-switcher" aria-labelledby="client-version-switcher-title">
-        <h2 id="client-version-switcher-title">Версія сайту</h2>
-        <p>Обери, якою версією Roadwise користуватися. Вибір збережеться на цьому пристрої.</p>
-        <nav aria-label="Версії сайту">
-          <a href="/" data-site-version="legacy" onClick={() => writeRawStorage("roadwise-version-preference", "legacy")}>
-            Стара версія
-          </a>
-          <a href="/v3/" aria-current="page" data-site-version="updated" onClick={() => writeRawStorage("roadwise-version-preference", "updated")}>
-            Оновлена версія
-          </a>
-        </nav>
-      </section>
     </section>
   );
 }

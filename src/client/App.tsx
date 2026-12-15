@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { useAppContext } from "./AppState";
 import { AppHeader } from "./components/AppHeader";
 import { AppModals } from "./components/AppModals";
@@ -14,7 +15,7 @@ import { SavedPage } from "./components/SavedPage";
 import { ErrorNotice, TestAttemptLimitNotice, VisitorThanksNotice } from "./components/Notices";
 import { TelegramGift } from "./components/Leaderboard";
 
-function App() {
+function App({ onReady }: { onReady: () => void }) {
   const {
     view, setView, quiz, review, topicTests, tickets, ticketPreview, ticketCategory, ticketProgress, loading, loadingTopic, errorMessage, errorRetry,
     clearError, testAttemptLimitMessage, clearTestAttemptLimit, visitorThanksVisible, reportVisitorThanksReaction, search, setSearch, visibleTopics, availableTopics,
@@ -30,6 +31,10 @@ function App() {
     interruptedTest, timerStartedAt, timer, currentQuestion, missedQuestions, savedTopicTests, completedTopicTests, reviewingCompletedTopic,
     resumeInterruptedTest, changeAnswerMode, answerQuestion, recordAnswer, goToQuestion, showCorrectAnswer, nextQuestion,
     previousQuestion, returnToTopics, returnToCurrentList, leaveToHome } = quiz;
+
+  useEffect(() => {
+    if (!loading) onReady();
+  }, [loading, onReady]);
 
   return (
     <div className={`client-app${view === "quiz" ? " is-quiz-active" : ""}`}>

@@ -2798,49 +2798,6 @@ button.client-mode-card:hover {
   accent-color: #315a3d;
 }
 
-.client-version-switcher {
-  margin-top: 24px;
-  padding: 18px;
-  border: 1px solid #e0e6e0;
-  border-radius: 14px;
-  background: #fff;
-}
-
-.client-version-switcher h2 {
-  margin: 0 0 6px;
-  color: #17231f;
-  font-size: 1rem;
-}
-
-.client-version-switcher p {
-  margin: 0 0 14px;
-  color: #68756e;
-  font-size: 0.875rem;
-  line-height: 1.5;
-}
-
-.client-version-switcher nav {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.client-version-switcher a {
-  padding: 9px 13px;
-  border: 1px solid #e0e6e0;
-  border-radius: 9px;
-  color: #17231f;
-  font-size: 0.875rem;
-  text-decoration: none;
-}
-
-.client-version-switcher a[aria-current="page"] {
-  border-color: #6b8d73;
-  background: #edf4ee;
-  color: #315a3d;
-  font-weight: 700;
-}
-
 .client-answer-modes small,
 .client-feedback-form label span {
   color: #68756e;

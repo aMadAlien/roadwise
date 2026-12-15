@@ -1581,11 +1581,6 @@ function init() {
   $("#leave-test-cancel").addEventListener("click", cancelLeaveTest);
   $("#leave-test-confirm").addEventListener("click", confirmLeaveTest);
   document.addEventListener("click", (event) => {
-    const versionLink = event.target.closest("[data-site-version]");
-    if (versionLink) {
-      setUserStorageItem("roadwise-version-preference", versionLink.dataset.siteVersion);
-      return;
-    }
     const backButton = event.target.closest(".back-button");
     if (backButton) {
       if (state.mode === "ticket") requestLeaveTest("tickets");

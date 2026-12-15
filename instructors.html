@@ -9,10 +9,22 @@
     <link rel="canonical" href="https://roadwise.in.ua/instructors" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>Інструктори з водіння — пошук і каталог | Roadwise</title>
+    <style>
+      .ins-page-loader { position: fixed; inset: 0; z-index: 9999; display: grid; place-content: center; justify-items: center; gap: 18px; background: #0c1717; color: #c1d0c6; font: 600 14px/1.5 Arial, sans-serif; opacity: 1; transition: opacity 400ms ease; }
+      .ins-page-loader.is-hidden { opacity: 0; pointer-events: none; }
+      .ins-page-loader__spinner { width: 42px; height: 42px; border: 3px solid #39574b; border-top-color: #f2cf80; border-radius: 50%; animation: ins-loader-spin 800ms linear infinite; }
+      @keyframes ins-loader-spin { to { transform: rotate(360deg); } }
+      @media (prefers-reduced-motion: reduce) { .ins-page-loader { transition-duration: 0.01ms; } .ins-page-loader__spinner { animation: none; } }
+    </style>
   </head>
   <body>
+    <div id="instructor-page-loader" class="ins-page-loader" role="status">
+      <span class="ins-page-loader__spinner" aria-hidden="true"></span>
+      <span>Завантажуємо сторінку…</span>
+    </div>
     <div id="root"></div>
     <noscript>
+      <style>.ins-page-loader { display: none; }</style>
       <main>
         <h1>Знайди свого інструктора з водіння</h1>
         <p>Обирай інструктора за містом, автомобілем та умовами навчання.</p>

@@ -106,7 +106,6 @@
 }
 
 .client-topics-page h1,
-.client-version-switcher h2,
 .client-results-stats strong {
   color: var(--holiday-text);
 }
@@ -127,7 +126,6 @@
 .client-chart-legend,
 .client-chart-day,
 .client-instructor-mode small,
-.client-version-switcher p,
 .client-answer-modes small,
 .client-feedback-form label span,
 .client-reported-question,
@@ -152,7 +150,6 @@
 .client-weekly-stats,
 .client-answer-modes label,
 .client-instructor-mode,
-.client-version-switcher,
 .client-error-item,
 .client-modal,
 .client-question-image-fallback {
@@ -193,7 +190,6 @@
 .client-secondary,
 .client-quiz-step-button,
 .client-save-question,
-.client-version-switcher a,
 .client-survey-options button {
   border-color: #5a7668;
   background: var(--holiday-surface-raised);
@@ -258,7 +254,6 @@
 }
 
 .client-answer-modes label.is-selected,
-.client-version-switcher a[aria-current="page"],
 .client-survey-options button.is-selected,
 .client-save-question:hover,
 .client-save-question.is-saved,

@@ -15,12 +15,13 @@ function filtersFromSearch(search: SearchValues): Filters {
   return { ...search, district: "", minPrice: "", maxPrice: "", sort: "recommended" };
 }
 
-export function InstructorCatalogPage() {
+export function InstructorCatalogPage({ onReady }: { onReady: () => void }) {
   const initialSearch = instructorSearchFromParams(new URLSearchParams(window.location.search));
   const catalogRef = useRef<HTMLElement>(null);
   const [search, setSearch] = useState<SearchValues>(initialSearch);
   const [instructors, setInstructors] = useState<Instructor[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [filterOpen, setFilterOpen] = useState(false);
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const [filters, setFilters] = useState<Filters>(() => filtersFromSearch(initialSearch));
@@ -56,6 +57,9 @@ export function InstructorCatalogPage() {
     let active = true;
     void getInstructors().then((items) => {
       if (active) setInstructors(items);
+    }).catch((error: unknown) => {
+      console.error("Не вдалося завантажити інструкторів", error);
+      if (active) setLoadError(true);
     }).finally(() => {
       if (active) setLoading(false);
     });
@@ -71,10 +75,11 @@ export function InstructorCatalogPage() {
   }, []);
 
   useEffect(() => {
-    if (!loading && window.location.hash === "#catalog") {
-      catalogRef.current?.scrollIntoView();
+    if (!loading) {
+      if (window.location.hash === "#catalog") catalogRef.current?.scrollIntoView();
+      onReady();
     }
-  }, [loading]);
+  }, [loading, onReady]);
 
   useEffect(() => {
     if (!filterOpen) return;
@@ -113,7 +118,7 @@ export function InstructorCatalogPage() {
         <InstructorBenefits />
         <section className="ins-catalog" id="catalog" ref={catalogRef} aria-labelledby="ins-catalog-title">
           <div className="ins-section-heading ins-catalog-heading">
-            <div><p className="ins-eyebrow">Обирай свідомо</p><h2 id="ins-catalog-title">Інструктори з водіння</h2><p className="ins-result-count">{loading ? "Завантажуємо анкети…" : `${results.length} ${results.length === 1 ? "інструктор" : results.length >= 2 && results.length <= 4 ? "інструктори" : "інструкторів"}`}</p></div>
+            <div><p className="ins-eyebrow">Обирай свідомо</p><h2 id="ins-catalog-title">Інструктори з водіння</h2><p className="ins-result-count">{loading ? "Завантажуємо анкети…" : loadError ? "Не вдалося завантажити анкети" : `${results.length} ${results.length === 1 ? "інструктор" : results.length >= 2 && results.length <= 4 ? "інструктори" : "інструкторів"}`}</p></div>
             <button className="ins-button ins-button--outline ins-mobile-filter-toggle" type="button" onClick={() => setFilterOpen(true)}>Фільтри <span aria-hidden="true">☷</span></button>
           </div>
           <div className="ins-catalog-layout">
@@ -121,6 +126,7 @@ export function InstructorCatalogPage() {
             <div className="ins-results">
               <p className="ins-demo-note"><span aria-hidden="true">i</span> Демонстраційні анкети для попереднього перегляду платформи. Це не реальні оголошення.</p>
               {loading ? <div className="ins-empty-state" role="status">Завантажуємо інструкторів…</div>
+                : loadError ? <div className="ins-empty-state" role="alert">Не вдалося завантажити інструкторів. Спробуй оновити сторінку.</div>
                 : results.length ? <>
                   <div className="ins-grid">
                     {results.slice(0, visibleCount).map((instructor) => <InstructorCard instructor={instructor} key={instructor.slug} />)}

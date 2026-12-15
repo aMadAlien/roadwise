@@ -6,6 +6,7 @@ import { readFile } from "node:fs/promises";
 import { after, before, test } from "node:test";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { runInNewContext } from "node:vm";
 import { AVAILABLE_TOPICS } from "../available-topics.js";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -62,7 +63,7 @@ test("home page links to searchable SEO sections and states the service terms", 
   const html = await response.text();
   assert.equal(response.status, 200);
   assert.match(html, /Безкоштовні тести ПДР України онлайн/);
-  assert.match(html, /без реєстрації та без реклами/);
+  assert.match(html, /без реєстрації та(?: без)? реклами/i);
   assert.match(html, /property="og:image" content="https:\/\/roadwise\.in\.ua\/images\/roadwise-social\.png"/);
   assert.match(html, /name="twitter:card" content="summary_large_image"/);
   assert.match(html, /name="twitter:image"/);
@@ -71,22 +72,39 @@ test("home page links to searchable SEO sections and states the service terms", 
   assert.match(html, /href="\/kategorii\/"/);
 });
 
-test("HTML asset URLs use content versions and SEO pages are not cached", async () => {
-  const homeResponse = await fetch(baseUrl);
-  const homeHtml = await homeResponse.text();
-  const stylesheetVersion = homeHtml.match(/href="\/styles\.css\?v=([a-f0-9]{12})"/)?.[1];
-  const appVersion = homeHtml.match(/src="\/app\.js\?v=([a-f0-9]{12})"/)?.[1];
-  const stylesheet = await readFile(path.join(root, "styles.css"));
-  const app = await readFile(path.join(root, "app.js"));
-
-  assert.equal(stylesheetVersion, createHash("sha256").update(stylesheet).digest("hex").slice(0, 12));
-  assert.equal(appVersion, createHash("sha256").update(app).digest("hex").slice(0, 12));
-  assert.match(homeResponse.headers.get("cache-control"), /no-store/);
-
+test("SEO asset URLs use content versions and SEO pages are not cached", async () => {
   const seoResponse = await fetch(`${baseUrl}/pdr-test/`);
   const seoHtml = await seoResponse.text();
-  assert.match(seoHtml, /href="\/seo\.css\?v=[a-f0-9]{12}"/);
+  const stylesheetVersion = seoHtml.match(/href="\/seo\.css\?v=([a-f0-9]{12})"/)?.[1];
+  const stylesheet = await readFile(path.join(root, "seo.css"));
+  assert.equal(stylesheetVersion, createHash("sha256").update(stylesheet).digest("hex").slice(0, 12));
   assert.match(seoResponse.headers.get("cache-control"), /no-store/);
+});
+
+test("legacy entry points redirect to the React app and preserve query parameters", async () => {
+  for (const pathname of ["/", "/index.html", "/v2", "/v2/", "/v3", "/v3.html"]) {
+    for (const method of ["GET", "HEAD"]) {
+      const response = await fetch(`${baseUrl}${pathname}?source=test`, { method, redirect: "manual" });
+      assert.equal(response.status, 301, `${method} ${pathname}`);
+      assert.equal(response.headers.get("location"), "/v3/?source=test");
+    }
+  }
+  const response = await fetch(`${baseUrl}/v3/`, { redirect: "manual" });
+  assert.equal(response.status, 200);
+  assert.match(await response.text(), /id="root"/);
+});
+
+test("legacy HTML redirects even when a legacy preference exists", async () => {
+  const script = await readFile(path.join(root, "version-routing.js"), "utf8");
+  for (const pathname of ["/", "/index.html"]) {
+    let destination;
+    const window = {
+      location: { pathname, search: "?source=test", hash: "#section", replace: (url) => { destination = url; } },
+      localStorage: { getItem: () => "legacy" }
+    };
+    runInNewContext(script, { window, localStorage: window.localStorage });
+    assert.equal(destination, "/v3/?source=test#section");
+  }
 });
 
 test("topic, ticket, license category, and special-topic routes render unique indexed pages", async () => {

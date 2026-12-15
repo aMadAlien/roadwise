@@ -52,10 +52,24 @@
       }
     </script>
     <title>Безкоштовні тести ПДР України онлайн | Roadwise</title>
+    <style>
+      .client-page-loader { position: fixed; inset: 0; z-index: 9999; display: grid; place-content: center; justify-items: center; gap: 18px; background: #0c1717; color: #c1d0c6; font: 600 14px/1.5 Arial, sans-serif; opacity: 1; transition: opacity 400ms ease; }
+      .client-page-loader.is-hidden { opacity: 0; pointer-events: none; }
+      .client-page-loader__brand { color: #f7f1e4; font-size: 22px; font-weight: 800; letter-spacing: -.04em; }
+      .client-page-loader__spinner { width: 42px; height: 42px; border: 3px solid #39574b; border-top-color: #f2cf80; border-radius: 50%; animation: client-loader-spin 800ms linear infinite; }
+      @keyframes client-loader-spin { to { transform: rotate(360deg); } }
+      @media (prefers-reduced-motion: reduce) { .client-page-loader { transition-duration: 0.01ms; } .client-page-loader__spinner { animation: none; } }
+    </style>
   </head>
   <body>
+    <div id="client-page-loader" class="client-page-loader" role="status">
+      <span class="client-page-loader__brand" aria-hidden="true">roadwise</span>
+      <span class="client-page-loader__spinner" aria-hidden="true"></span>
+      <span>Завантажуємо дані…</span>
+    </div>
     <div id="root"></div>
     <noscript>
+      <style>.client-page-loader { display: none; }</style>
       <h1>Безкоштовні тести ПДР України онлайн</h1>
       <p>Roadwise — тренажер для підготовки до теоретичного іспиту водія: тести за темами, білетами та категоріями, повторення помилок. Без реєстрації та реклами. Для роботи потрібен увімкнений JavaScript.</p>
       <nav>

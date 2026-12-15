@@ -24,13 +24,17 @@ export function isInstructorRoute(pathname: string) {
   return routePath === "/instructors" || routePath.startsWith("/instructors/") || routePath.startsWith("/instructor/");
 }
 
-export function InstructorPlatform() {
+export function InstructorPlatform({ onReady }: { onReady: () => void }) {
   const route = instructorRoute(instructorPagePath(window.location.pathname));
 
   useEffect(() => {
     document.body.classList.add("instructors-mode");
     return () => document.body.classList.remove("instructors-mode");
   }, []);
+
+  useEffect(() => {
+    if (route.page !== "catalog") onReady();
+  }, [route.page, onReady]);
 
   return (
     <div className="ins-platform">
@@ -45,7 +49,7 @@ export function InstructorPlatform() {
         </nav>
         <a className="ins-header-cta" href={instructorPath("/instructors/register")}>Створити профіль <span aria-hidden="true">↗</span></a>
       </header>
-      {route.page === "catalog" && <InstructorCatalogPage />}
+      {route.page === "catalog" && <InstructorCatalogPage onReady={onReady} />}
       {route.page === "profile" && <InstructorProfilePage slug={route.slug} />}
       {route.page === "register" && <InstructorRegistrationPage />}
       {route.page === "not-found" && <main className="ins-not-found"><p className="ins-eyebrow">Roadwise · Інструктори</p><h1>Сторінку не знайдено</h1><p>Перевір посилання або повернись до каталогу.</p><a className="ins-button ins-button--primary" href={instructorPath("/instructors")}>До каталогу</a></main>}
