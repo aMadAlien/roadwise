@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { InstructorCard } from "../components/InstructorCard";
 import { InstructorCTA } from "../components/InstructorCTA";
 import { InstructorFAQ } from "../components/InstructorFAQ";
@@ -6,10 +6,8 @@ import { InstructorBenefits } from "../components/InstructorBenefits";
 import { InstructorFilters } from "../components/InstructorFilters";
 import { InstructorSearch } from "../components/InstructorSearch";
 import { instructorPath, setInstructorMetadata } from "../routes";
-import { filterInstructors, getInstructors, instructorSearchFromParams } from "../services/instructorService";
+import { getInstructors, instructorSearchFromParams } from "../services/instructorService";
 import type { Instructor, InstructorFilters as Filters, InstructorSearch as SearchValues } from "../types";
-
-const PAGE_SIZE = 6;
 
 function filtersFromSearch(search: SearchValues): Filters {
   return { ...search, district: "", minPrice: "", maxPrice: "", sort: "recommended" };
@@ -23,9 +21,11 @@ export function InstructorCatalogPage({ onReady }: { onReady: () => void }) {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
   const [filterOpen, setFilterOpen] = useState(false);
-  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
+  const [cities, setCities] = useState<string[]>([]);
+  const [districts, setDistricts] = useState<string[]>([]);
   const [filters, setFilters] = useState<Filters>(() => filtersFromSearch(initialSearch));
-  const results = useMemo(() => filterInstructors(instructors, filters), [instructors, filters]);
 
   function applySearch(values: SearchValues) {
     const params = new URLSearchParams();
@@ -38,7 +38,7 @@ export function InstructorCatalogPage({ onReady }: { onReady: () => void }) {
       window.history.pushState(null, "", nextUrl);
     }
     setFilters(filtersFromSearch(values));
-    setVisibleCount(PAGE_SIZE);
+    setPage(1);
     catalogRef.current?.scrollIntoView();
   }
 
@@ -47,24 +47,30 @@ export function InstructorCatalogPage({ onReady }: { onReady: () => void }) {
       const restored = instructorSearchFromParams(new URLSearchParams(window.location.search));
       setSearch(restored);
       setFilters(filtersFromSearch(restored));
-      setVisibleCount(PAGE_SIZE);
+      setPage(1);
     };
     window.addEventListener("popstate", restoreSearch);
     return () => window.removeEventListener("popstate", restoreSearch);
   }, []);
 
   useEffect(() => {
-    let active = true;
-    void getInstructors().then((items) => {
-      if (active) setInstructors(items);
+    const controller = new AbortController();
+    setLoading(true);
+    setLoadError(false);
+    void getInstructors(filters, page, controller.signal).then((result) => {
+      setInstructors((current) => page === 1 ? result.instructors : [...current, ...result.instructors]);
+      setTotal(result.total);
+      setCities(result.cities);
+      setDistricts(result.districts);
     }).catch((error: unknown) => {
+      if (controller.signal.aborted) return;
       console.error("Не вдалося завантажити інструкторів", error);
-      if (active) setLoadError(true);
+      setLoadError(true);
     }).finally(() => {
-      if (active) setLoading(false);
+      if (!controller.signal.aborted) setLoading(false);
     });
-    return () => { active = false; };
-  }, []);
+    return () => controller.abort();
+  }, [filters, page]);
 
   useEffect(() => {
     setInstructorMetadata(
@@ -96,7 +102,7 @@ export function InstructorCatalogPage({ onReady }: { onReady: () => void }) {
           <p className="ins-eyebrow"><span className="ins-eyebrow-dot" /> Підготовка починається з довіри</p>
           <h1>Знайди свого <span>інструктора</span> з водіння</h1>
           <p className="ins-hero-lead">Обирай інструктора за містом, автомобілем та умовами навчання. Порівнюй пропозиції та знаходь того, з ким комфортно опановувати водіння.</p>
-          <InstructorSearch values={search} onChange={setSearch} onSearch={applySearch} />
+          <InstructorSearch cities={cities} values={search} onChange={setSearch} onSearch={applySearch} />
           <div className="ins-hero-note"><span aria-hidden="true">✦</span> Спокійний старт у дорозі — з людиною, яка тобі підходить.</div>
         </div>
         <div className="ins-hero-art" aria-hidden="true">
@@ -118,21 +124,20 @@ export function InstructorCatalogPage({ onReady }: { onReady: () => void }) {
         <InstructorBenefits />
         <section className="ins-catalog" id="catalog" ref={catalogRef} aria-labelledby="ins-catalog-title">
           <div className="ins-section-heading ins-catalog-heading">
-            <div><p className="ins-eyebrow">Обирай свідомо</p><h2 id="ins-catalog-title">Інструктори з водіння</h2><p className="ins-result-count">{loading ? "Завантажуємо анкети…" : loadError ? "Не вдалося завантажити анкети" : `${results.length} ${results.length === 1 ? "інструктор" : results.length >= 2 && results.length <= 4 ? "інструктори" : "інструкторів"}`}</p></div>
+            <div><p className="ins-eyebrow">Обирай свідомо</p><h2 id="ins-catalog-title">Інструктори з водіння</h2><p className="ins-result-count">{loading ? "Завантажуємо анкети…" : loadError ? "Не вдалося завантажити анкети" : `${total} ${total === 1 ? "інструктор" : total >= 2 && total <= 4 ? "інструктори" : "інструкторів"}`}</p></div>
             <button className="ins-button ins-button--outline ins-mobile-filter-toggle" type="button" onClick={() => setFilterOpen(true)}>Фільтри <span aria-hidden="true">☷</span></button>
           </div>
           <div className="ins-catalog-layout">
-            <InstructorFilters instructors={instructors} filters={filters} isOpen={filterOpen} onChange={(next) => { setFilters(next); setVisibleCount(PAGE_SIZE); }} onClose={() => setFilterOpen(false)} />
+            <InstructorFilters cities={cities} districts={districts} filters={filters} isOpen={filterOpen} onChange={(next) => { setFilters(next); setPage(1); }} onClose={() => setFilterOpen(false)} />
             <div className="ins-results">
-              <p className="ins-demo-note"><span aria-hidden="true">i</span> Демонстраційні анкети для попереднього перегляду платформи. Це не реальні оголошення.</p>
               {loading ? <div className="ins-empty-state" role="status">Завантажуємо інструкторів…</div>
                 : loadError ? <div className="ins-empty-state" role="alert">Не вдалося завантажити інструкторів. Спробуй оновити сторінку.</div>
-                : results.length ? <>
+                : instructors.length ? <>
                   <div className="ins-grid">
-                    {results.slice(0, visibleCount).map((instructor) => <InstructorCard instructor={instructor} key={instructor.slug} />)}
+                    {instructors.map((instructor) => <InstructorCard instructor={instructor} key={instructor.slug} />)}
                   </div>
-                  {visibleCount < results.length && <button className="ins-button ins-button--outline ins-load-more" type="button" onClick={() => setVisibleCount((count) => count + PAGE_SIZE)}>Показати ще інструкторів <span aria-hidden="true">↓</span></button>}
-                </> : <div className="ins-empty-state"><span aria-hidden="true">⌕</span><h3>За цими умовами нікого не знайшли</h3><p>Зміни місто або послаб фільтри — можливо, знайдеться інший зручний варіант.</p><button className="ins-text-button" type="button" onClick={() => setFilters({ city: "", district: "", category: "", transmission: "", minPrice: "", maxPrice: "", sort: "recommended" })}>Очистити фільтри</button></div>}
+                  {instructors.length < total && <button className="ins-button ins-button--outline ins-load-more" type="button" onClick={() => setPage((current) => current + 1)}>Показати ще інструкторів <span aria-hidden="true">↓</span></button>}
+                </> : <div className="ins-empty-state"><span aria-hidden="true">⌕</span><h3>За цими умовами нікого не знайшли</h3><p>Зміни місто або послаб фільтри — можливо, знайдеться інший зручний варіант.</p><button className="ins-text-button" type="button" onClick={() => { setFilters({ city: "", district: "", category: "", transmission: "", minPrice: "", maxPrice: "", sort: "recommended" }); setPage(1); }}>Очистити фільтри</button></div>}
             </div>
           </div>
         </section>

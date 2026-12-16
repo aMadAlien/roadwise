@@ -62,9 +62,13 @@ let lastCriticalAlert = new Map();
 const reportRateLimit = new Map();
 const telegramRateLimit = new Map();
 const analyticsRateLimit = new Map();
+const instructorRateLimit = new Map();
+const instructorAdminFailureRateLimit = new Map();
 const telegramLoginRateLimit = new Map();
 const telegramLoginChallenges = new Map();
 let databasePool = null;
+let instructorPrisma = null;
+let instructorApiHandler = null;
 
 function loadAnalytics() {
   try {
@@ -603,7 +607,7 @@ async function publicAnalytics() {
 function corsHeaders(request) {
   const origin = request.headers.origin;
   return origin && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)
-    ? { "Access-Control-Allow-Origin": origin, "Access-Control-Allow-Methods": "GET, POST, PUT, OPTIONS", "Access-Control-Allow-Headers": "Content-Type", Vary: "Origin" }
+    ? { "Access-Control-Allow-Origin": origin, "Access-Control-Allow-Methods": "GET, POST, PUT, PATCH, OPTIONS", "Access-Control-Allow-Headers": "Content-Type, Authorization", Vary: "Origin" }
     : {};
 }
 
@@ -950,6 +954,29 @@ function allowReport(request, response) {
     return false;
   }
   return true;
+}
+
+function allowInstructorSubmission(request, response) {
+  const windowMs = 60 * 60 * 1000;
+  pruneRateLimitStore(instructorRateLimit, windowMs);
+  const limit = consumeRateLimit(instructorRateLimit, requestIp(request), 5, windowMs);
+  if (limit.allowed) return true;
+  response.setHeader("Retry-After", String(limit.retryAfter));
+  sendJson(response, 429, { error: "Забагато анкет. Спробуйте пізніше.", retryAfter });
+  return false;
+}
+
+function allowInstructorAdminFailure(request, response) {
+  const windowMs = 10 * 60 * 1000;
+  pruneRateLimitStore(instructorAdminFailureRateLimit, windowMs);
+  const remote = request.socket?.remoteAddress || "unknown";
+  const forwarded = request.headers["x-forwarded-for"]?.split(",").pop()?.trim();
+  const address = ["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(remote) && forwarded ? forwarded : remote;
+  const limit = consumeRateLimit(instructorAdminFailureRateLimit, address, 10, windowMs);
+  if (limit.allowed) return true;
+  response.setHeader("Retry-After", String(limit.retryAfter));
+  sendJson(response, 429, { error: "Забагато невдалих спроб. Спробуйте пізніше.", retryAfter: limit.retryAfter });
+  return false;
 }
 
 function allowTargetedSurveyRequest(request, response) {
@@ -2120,6 +2147,19 @@ const server = http.createServer(async (request, response) => {
     response.end();
     return;
   }
+  if (request.method === "OPTIONS" && (requestPath.startsWith("/api/instructors") || requestPath.startsWith("/api/admin/instructors"))) {
+    response.writeHead(204, response.corsHeaders);
+    response.end();
+    return;
+  }
+  if (instructorApiHandler && await instructorApiHandler(request, response, {
+    prisma: instructorPrisma, sendJson, reportCriticalError,
+    allowSubmission: allowInstructorSubmission, allowAdminFailure: allowInstructorAdminFailure, adminKey: process.env.INSTRUCTOR_ADMIN_KEY
+  })) return;
+  if (requestPath.startsWith("/api/instructors") || requestPath.startsWith("/api/admin/instructors")) {
+    sendJson(response, 503, { error: "Сервіс інструкторів тимчасово недоступний." });
+    return;
+  }
   if (handleSeoRequest(request, response, requestPath)) return;
   if (request.method === "OPTIONS" && (requestPath === "/api/questions/by-ids" || requestPath === "/api/report-question" || requestPath === "/api/feedback" || requestPath === "/api/analytics/event" || requestPath === "/api/visitor-thanks" || requestPath === "/api/targeted-feedback" || requestPath === "/api/targeted-feedback-dismiss" || requestPath === "/api/leaderboard/name" || requestPath === "/api/leaderboard/score" || requestPath === "/api/auth/challenge" || requestPath === "/api/auth/telegram" || requestPath === "/api/auth/logout" || requestPath === "/api/account/data" || requestPath === "/api/account/data/sync")) {
     response.writeHead(204, response.corsHeaders);
@@ -2251,6 +2291,12 @@ async function startServer() {
     databasePool = pool;
     try {
       await databasePool.query("SELECT 1");
+      const [{ PrismaClient }, { handleInstructors }] = await Promise.all([
+        import("@prisma/client"),
+        import("./instructors-api.mjs")
+      ]);
+      instructorPrisma = new PrismaClient();
+      instructorApiHandler = handleInstructors;
       console.log("PostgreSQL: connected");
     } catch (error) {
       console.error("PostgreSQL connection failed:", error);

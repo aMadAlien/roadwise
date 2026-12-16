@@ -103,6 +103,9 @@ test("the root and instructor routes serve the React app", async () => {
   assert.match(instructorsHtml, /id="root"/);
   assert.match(instructorsHtml, /Завантажуємо сторінку/);
   assert.match(instructorsHtml, /src="\/assets\/[^"?]+\.js"/);
+  const admin = await fetch(`${baseUrl}/instructors/admin`);
+  assert.equal(admin.status, 200);
+  assert.match(await admin.text(), /instructor-page-loader/);
 });
 
 test("the instructor HTML entry redirects to the catalog", async () => {
@@ -127,7 +130,7 @@ test("the test build is served separately under /test/", async () => {
     assert.equal(response.status, 301);
     assert.equal(response.headers.get("location"), destination);
   }
-  for (const pathname of ["/test/", "/test/instructors", "/test/instructors/register", "/test/instructor/olena-koval"]) {
+  for (const pathname of ["/test/", "/test/instructors", "/test/instructors/register", "/test/instructors/admin", "/test/instructor/olena-koval"]) {
     const response = await fetch(`${baseUrl}${pathname}`);
     const html = await response.text();
     assert.equal(response.status, 200, pathname);

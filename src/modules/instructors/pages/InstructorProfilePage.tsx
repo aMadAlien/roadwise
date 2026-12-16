@@ -1,10 +1,27 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { InstructorCTA } from "../components/InstructorCTA";
 import { instructorPath, setInstructorMetadata } from "../routes";
 import { getInstructorBySlug } from "../services/instructorService";
+import type { Instructor } from "../types";
 
 export function InstructorProfilePage({ slug }: { slug: string }) {
-  const instructor = getInstructorBySlug(slug);
+  const [instructor, setInstructor] = useState<Instructor | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setLoading(true);
+    setLoadError(false);
+    void getInstructorBySlug(slug, controller.signal).then(setInstructor).catch((error: unknown) => {
+      if (controller.signal.aborted) return;
+      console.error("Не вдалося завантажити профіль інструктора", error);
+      setLoadError(true);
+    }).finally(() => {
+      if (!controller.signal.aborted) setLoading(false);
+    });
+    return () => controller.abort();
+  }, [slug]);
 
   useEffect(() => {
     setInstructorMetadata(
@@ -12,8 +29,10 @@ export function InstructorProfilePage({ slug }: { slug: string }) {
       instructor ? `${instructor.firstName} ${instructor.lastName}, інструктор з водіння у місті ${instructor.city}. Інформація про автомобіль, категорії та умови занять.` : "Переглянь доступні анкети інструкторів з водіння у каталозі Roadwise.",
       `/instructor/${slug}`
     );
-  }, [instructor]);
+  }, [instructor, slug]);
 
+  if (loading) return <main className="ins-not-found" role="status">Завантажуємо анкету…</main>;
+  if (loadError) return <main className="ins-not-found" role="alert">Не вдалося завантажити анкету. Спробуй оновити сторінку.</main>;
   if (!instructor) {
     return <main className="ins-not-found"><a className="ins-back-link" href={instructorPath("/instructors")}>← До каталогу</a><h1>Профіль не знайдено</h1><p>Можливо, посилання застаріло. Переглянь доступні анкети в каталозі.</p><a className="ins-button ins-button--primary" href={instructorPath("/instructors")}>Відкрити каталог</a></main>;
   }
@@ -22,9 +41,10 @@ export function InstructorProfilePage({ slug }: { slug: string }) {
     <main className="ins-main ins-profile-page">
       <div className="ins-content">
         <a className="ins-back-link" href={instructorPath("/instructors")}>← Усі інструктори</a>
-        <p className="ins-profile-demo-note">Демонстраційна анкета — дані та фото є прикладами.</p>
         <section className="ins-profile-hero">
-          <img className="ins-profile-portrait" src={instructor.portraitUrl} alt={`Портрет інструктора ${instructor.firstName} ${instructor.lastName}`} />
+          {instructor.portraitUrl
+            ? <img className="ins-profile-portrait" src={instructor.portraitUrl} alt={`Портрет інструктора ${instructor.firstName} ${instructor.lastName}`} />
+            : <div className="ins-profile-portrait ins-preview-placeholder" aria-hidden="true"><span>{instructor.firstName[0]}{instructor.lastName[0]}</span></div>}
           <div className="ins-profile-intro">
             <p className="ins-eyebrow">Інструктор з водіння</p>
             <h1>{instructor.firstName} {instructor.lastName}</h1>

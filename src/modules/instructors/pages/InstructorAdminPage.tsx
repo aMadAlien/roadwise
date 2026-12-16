@@ -1,0 +1,177 @@
+import { useEffect, useState, type FormEvent } from "react";
+import { getAdminInstructors, setInstructorStatus, type AdminInstructor, type AdminInstructorPage, type InstructorStatus } from "../services/instructorService";
+import { setInstructorMetadata } from "../routes";
+
+const statuses: { value: InstructorStatus; label: string }[] = [
+  { value: "PENDING", label: "На модерації" },
+  { value: "APPROVED", label: "Активні" },
+  { value: "DEACTIVATED", label: "Деактивовані" },
+  { value: "REJECTED", label: "Відхилені" }
+];
+
+function AdminPhoto({ url, token, alt }: { url: string; token: string; alt: string }) {
+  const [src, setSrc] = useState("");
+  const [error, setError] = useState(false);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    let objectUrl = "";
+    setSrc("");
+    setError(false);
+    void fetch(url, { headers: { Authorization: `Bearer ${token}` }, cache: "no-store", signal: controller.signal })
+      .then((response) => {
+        if (!response.ok) throw new Error("Не вдалося завантажити фото.");
+        return response.blob();
+      })
+      .then((blob) => {
+        if (controller.signal.aborted) return;
+        objectUrl = URL.createObjectURL(blob);
+        setSrc(objectUrl);
+      })
+      .catch(() => { if (!controller.signal.aborted) setError(true); });
+    return () => {
+      controller.abort();
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [url, token]);
+
+  if (error) return <p role="alert">Не вдалося завантажити фото.</p>;
+  return src ? <a href={src} target="_blank" rel="noreferrer"><img src={src} alt={alt} /></a> : <p>Завантаження фото…</p>;
+}
+
+function InstructorDetails({ instructor, token }: { instructor: AdminInstructor; token: string }) {
+  return (
+    <div className="ins-admin-details">
+      <p><strong>Телефон:</strong> {instructor.phone} {instructor.email && <>· <strong>Email:</strong> {instructor.email}</>}</p>
+      <p><strong>Райони:</strong> {instructor.districts.join(", ")} · <strong>Категорії:</strong> {instructor.categories.join(", ")}</p>
+      <p><strong>Досвід:</strong> {instructor.experienceYears} років · <strong>Автомобіль:</strong> {instructor.carMake} {instructor.carModel}, {instructor.carYear}, {instructor.transmission}</p>
+      <p><strong>Заняття:</strong> {instructor.price} грн / {instructor.durationMinutes} хв</p>
+      <p><strong>Telegram:</strong> {instructor.telegramUrl || "не вказано"} · <strong>Viber:</strong> {instructor.viberUrl || "не вказано"}</p>
+      <p><strong>Опис:</strong> {instructor.description}</p>
+      <p><strong>Подано:</strong> {new Date(instructor.createdAt).toLocaleString("uk-UA")}</p>
+      <div className="ins-admin-photos">
+        {instructor.portraitUrl && <AdminPhoto url={instructor.portraitUrl} token={token} alt="Фото інструктора" />}
+        {instructor.carPhotoUrls.map((url, index) => <AdminPhoto key={url} url={url} token={token} alt={`Фото автомобіля ${index + 1}`} />)}
+      </div>
+    </div>
+  );
+}
+
+export function InstructorAdminPage() {
+  const [password, setPassword] = useState("");
+  const [token, setToken] = useState("");
+  const [status, setStatus] = useState<InstructorStatus>("PENDING");
+  const [page, setPage] = useState(1);
+  const [result, setResult] = useState<AdminInstructorPage | null>(null);
+  const [expanded, setExpanded] = useState("");
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [revision, setRevision] = useState(0);
+
+  useEffect(() => {
+    setInstructorMetadata("Модерація інструкторів | Roadwise", "Панель модерації анкет інструкторів.", "/instructors/admin");
+    const robots = document.createElement("meta");
+    robots.name = "robots";
+    robots.content = "noindex, nofollow";
+    document.head.appendChild(robots);
+    return () => { robots.remove(); };
+  }, []);
+
+  useEffect(() => {
+    if (!token) return;
+    const controller = new AbortController();
+    setLoading(true);
+    setError("");
+    void getAdminInstructors(token, status, page, controller.signal).then(setResult).catch((err: unknown) => {
+      if (!controller.signal.aborted) setError(err instanceof Error ? err.message : "Не вдалося завантажити анкети.");
+    }).finally(() => { if (!controller.signal.aborted) setLoading(false); });
+    return () => controller.abort();
+  }, [token, status, page, revision]);
+
+  async function login(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      const data = await getAdminInstructors(password, "PENDING", 1);
+      setResult(data);
+      setToken(password);
+      setPassword("");
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Не вдалося увійти.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function update(instructor: AdminInstructor, next: InstructorStatus) {
+    if (busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      await setInstructorStatus(token, instructor.id, next);
+      setExpanded("");
+      if (result && result.instructors.length === 1 && page > 1) setPage(page - 1);
+      else setRevision((value) => value + 1);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Не вдалося змінити статус.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function logout() {
+    setToken("");
+    setPassword("");
+    setResult(null);
+    setExpanded("");
+    setPage(1);
+    setStatus("PENDING");
+    setError("");
+  }
+
+  return (
+    <main className="ins-main ins-content ins-admin">
+      <div className="ins-admin-heading">
+        <div><p className="ins-eyebrow">Roadwise</p><h1>Модерація інструкторів</h1></div>
+        {token && <button className="ins-button ins-button--outline" type="button" onClick={logout}>Вийти</button>}
+      </div>
+      {!token ? (
+        <form className="ins-admin-login" onSubmit={(event) => void login(event)}>
+          <label className="ins-field"><span>Пароль адміністратора</span><input type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} required /></label>
+          <button className="ins-button ins-button--primary" disabled={busy} type="submit">{busy ? "Вхід…" : "Увійти"}</button>
+        </form>
+      ) : (
+        <>
+          <div className="ins-admin-tabs" aria-label="Статус анкет">
+            {statuses.map((item) => <button key={item.value} type="button" className={`ins-button ${status === item.value ? "ins-button--primary" : "ins-button--outline"}`} aria-pressed={status === item.value} onClick={() => { setStatus(item.value); setPage(1); setResult(null); setExpanded(""); }}>{item.label}</button>)}
+          </div>
+          {loading && <p role="status">Завантажуємо анкети…</p>}
+          {!loading && !error && result?.instructors.length === 0 && <p>Анкет із цим статусом немає.</p>}
+          {!loading && result?.instructors.map((instructor) => (
+            <article key={instructor.id} className="ins-admin-card">
+              <div className="ins-admin-card-heading">
+                <div><h2>{instructor.firstName} {instructor.lastName}</h2><p>{instructor.city} · {instructor.price} грн / {instructor.durationMinutes} хв</p></div>
+                <button className="ins-button ins-button--outline" type="button" aria-expanded={expanded === instructor.id} onClick={() => setExpanded(expanded === instructor.id ? "" : instructor.id)}>{expanded === instructor.id ? "Згорнути" : "Переглянути"}</button>
+              </div>
+              {expanded === instructor.id && <InstructorDetails instructor={instructor} token={token} />}
+              <div className="ins-admin-actions">
+                {instructor.status !== "APPROVED" && <button className="ins-button ins-button--primary" disabled={busy} type="button" onClick={() => void update(instructor, "APPROVED")}>{instructor.status === "DEACTIVATED" ? "Активувати" : "Схвалити"}</button>}
+                {instructor.status === "APPROVED" && <button className="ins-button ins-button--outline" disabled={busy} type="button" onClick={() => void update(instructor, "DEACTIVATED")}>Деактивувати</button>}
+                {instructor.status === "PENDING" && <button className="ins-button ins-button--outline" disabled={busy} type="button" onClick={() => void update(instructor, "REJECTED")}>Відхилити</button>}
+              </div>
+            </article>
+          ))}
+          {result && result.total > result.limit && <div className="ins-admin-pagination">
+            <button type="button" className="ins-button ins-button--outline" disabled={page === 1 || loading} onClick={() => setPage(page - 1)}>Назад</button>
+            <span>Сторінка {page} з {Math.ceil(result.total / result.limit)}</span>
+            <button type="button" className="ins-button ins-button--outline" disabled={page * result.limit >= result.total || loading} onClick={() => setPage(page + 1)}>Далі</button>
+          </div>}
+        </>
+      )}
+      {error && <p className="ins-admin-error" role="alert">{error}</p>}
+    </main>
+  );
+}

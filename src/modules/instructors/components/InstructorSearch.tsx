@@ -1,11 +1,9 @@
 import type { FormEvent } from "react";
 import Dropdown from "../../../client/elements/Dropdown";
-import { mockInstructors } from "../data/mockInstructors";
 import type { InstructorCategory, InstructorSearch as SearchValues, Transmission } from "../types";
 
-const cities = [...new Set(mockInstructors.map(({ city }) => city))].sort((a, b) => a.localeCompare(b, "uk"));
-
-export function InstructorSearch({ values, onChange, onSearch }: {
+export function InstructorSearch({ cities, values, onChange, onSearch }: {
+  cities: string[];
   values: SearchValues;
   onChange: (values: SearchValues) => void;
   onSearch: (values: SearchValues) => void;

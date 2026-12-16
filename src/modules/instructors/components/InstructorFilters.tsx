@@ -1,8 +1,9 @@
 import type { FormEvent } from "react";
-import type { Instructor, InstructorCategory, InstructorFilters as Filters, InstructorSort, Transmission } from "../types";
+import type { InstructorCategory, InstructorFilters as Filters, Transmission } from "../types";
 
 interface Props {
-  instructors: Instructor[];
+  cities: string[];
+  districts: string[];
   filters: Filters;
   isOpen: boolean;
   onChange: (filters: Filters) => void;
@@ -11,10 +12,7 @@ interface Props {
 
 const categories: InstructorCategory[] = ["A", "B", "C", "D", "BE"];
 
-export function InstructorFilters({ instructors, filters, isOpen, onChange, onClose }: Props) {
-  const cities = [...new Set(instructors.map((instructor) => instructor.city))].sort((a, b) => a.localeCompare(b, "uk"));
-  const districts = [...new Set(instructors.filter((instructor) => !filters.city || instructor.city === filters.city)
-    .flatMap((instructor) => instructor.districts))].sort((a, b) => a.localeCompare(b, "uk"));
+export function InstructorFilters({ cities, districts, filters, isOpen, onChange, onClose }: Props) {
   const update = (key: keyof Filters, value: string | number) => {
     onChange({ ...filters, [key]: value, ...(key === "city" ? { district: "" } : {}) } as Filters);
   };

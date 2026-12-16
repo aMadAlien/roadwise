@@ -2,12 +2,14 @@ import { useEffect } from "react";
 import { InstructorCatalogPage } from "./pages/InstructorCatalogPage";
 import { InstructorProfilePage } from "./pages/InstructorProfilePage";
 import { InstructorRegistrationPage } from "./pages/InstructorRegistrationPage";
+import { InstructorAdminPage } from "./pages/InstructorAdminPage";
 import { instructorPagePath, instructorPath } from "./routes";
 import "./instructors.css";
 
 function instructorRoute(pathname: string) {
   if (pathname === "/instructors" || pathname === "/instructors/") return { page: "catalog" as const };
   if (pathname === "/instructors/register" || pathname === "/instructors/register/") return { page: "register" as const };
+  if (pathname === "/instructors/admin" || pathname === "/instructors/admin/") return { page: "admin" as const };
   const profileMatch = pathname.match(/^\/instructor\/([^/]+)\/?$/);
   if (profileMatch) {
     try {
@@ -52,6 +54,7 @@ export function InstructorPlatform({ onReady }: { onReady: () => void }) {
       {route.page === "catalog" && <InstructorCatalogPage onReady={onReady} />}
       {route.page === "profile" && <InstructorProfilePage slug={route.slug} />}
       {route.page === "register" && <InstructorRegistrationPage />}
+      {route.page === "admin" && <InstructorAdminPage />}
       {route.page === "not-found" && <main className="ins-not-found"><p className="ins-eyebrow">Roadwise · Інструктори</p><h1>Сторінку не знайдено</h1><p>Перевір посилання або повернись до каталогу.</p><a className="ins-button ins-button--primary" href={instructorPath("/instructors")}>До каталогу</a></main>}
     </div>
   );

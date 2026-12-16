@@ -5,8 +5,7 @@ export function InstructorCard({ instructor }: { instructor: Instructor }) {
   return (
     <article className="ins-card">
       <a className="ins-card-photo" href={instructorPath(`/instructor/${instructor.slug}`)} aria-label={`Переглянути профіль ${instructor.firstName} ${instructor.lastName}`}>
-        <img src={instructor.portraitUrl} alt={`Портрет інструктора ${instructor.firstName}`} loading="lazy" />
-        <span className="ins-photo-tag">Приклад анкети</span>
+        {instructor.portraitUrl && <img src={instructor.portraitUrl} alt={`Портрет інструктора ${instructor.firstName}`} loading="lazy" />}
       </a>
       <div className="ins-card-body">
         <div className="ins-card-heading">

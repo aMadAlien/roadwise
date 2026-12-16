@@ -5,6 +5,8 @@
   "scripts": {
     "start": "node --env-file=.env server.mjs",
     "db:migrate": "node --env-file=.env db/migrate.mjs",
+    "db:generate": "prisma generate",
+    "test:instructors:db": "node tests/run-instructors-database.mjs",
     "dev": "vite --open /",
     "build:client": "tsc --noEmit -p tsconfig.client.json && vite build",
     "build:client:test": "tsc --noEmit -p tsconfig.client.json && vite build --base /test/ --outDir dist-test",
@@ -16,10 +18,13 @@
   },
   "dependencies": {
     "@napi-rs/canvas": "^0.1.68",
+    "@prisma/client": "6.12.0",
+    "busboy": "^1.6.0",
     "pdfjs-dist": "^5.4.149",
     "pg": "^8.23.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "sharp": "0.35.6",
     "tesseract.js": "^7.0.0"
   },
   "devDependencies": {
@@ -28,6 +33,7 @@
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.0",
+    "prisma": "6.12.0",
     "tailwindcss": "^4.3.5",
     "tsx": "^4.23.13",
     "typescript": "^7.0.2",

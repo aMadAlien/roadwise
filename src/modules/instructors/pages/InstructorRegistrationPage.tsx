@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import type { InstructorCategory, Transmission } from "../types";
 import { instructorPath, setInstructorMetadata } from "../routes";
+import { createInstructor } from "../services/instructorService";
 
 interface RegistrationValues {
   firstName: string;
@@ -60,6 +61,8 @@ export function InstructorRegistrationPage() {
   const [carPhotos, setCarPhotos] = useState<File[]>([]);
   const [errors, setErrors] = useState("");
   const [submitted, setSubmitted] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const submittingRef = useRef(false);
   const portraitUrl = useObjectUrl(portrait);
   const carPhotoUrls = useObjectUrls(carPhotos);
 
@@ -77,13 +80,21 @@ export function InstructorRegistrationPage() {
     setSelectedCategories((current) => current.includes(category) ? current.filter((item) => item !== category) : [...current, category]);
   };
   const readImage = (event: ChangeEvent<HTMLInputElement>, target: "portrait" | "car") => {
-    const files = Array.from(event.target.files || []).filter((file) => file.type.startsWith("image/"));
+    const files = Array.from(event.target.files || []);
+    if (files.length > (target === "portrait" ? 1 : 4) ||
+        files.some((file) => !["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 3 * 1024 * 1024)) {
+      setErrors("Додай до чотирьох фото автомобіля у форматі JPEG, PNG або WebP, до 3 МБ кожне.");
+      event.target.value = "";
+      return;
+    }
+    setErrors("");
     if (target === "portrait") setPortrait(files[0] || null);
-    else setCarPhotos(files.slice(0, 4));
+    else setCarPhotos(files);
   };
 
-  function submit(event: FormEvent<HTMLFormElement>) {
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (submittingRef.current || submitted) return;
     const form = event.currentTarget;
     if (!form.reportValidity()) return;
     if (!selectedCategories.length) {
@@ -91,7 +102,22 @@ export function InstructorRegistrationPage() {
       return;
     }
     setErrors("");
-    setSubmitted(true);
+    submittingRef.current = true;
+    setSubmitting(true);
+    const formData = new FormData();
+    for (const [key, value] of Object.entries(values)) formData.append(key, String(value));
+    formData.append("categories", JSON.stringify(selectedCategories));
+    if (portrait) formData.append("portrait", portrait);
+    for (const photo of carPhotos) formData.append("carPhotos", photo);
+    try {
+      await createInstructor(formData);
+      setSubmitted(true);
+    } catch (error: unknown) {
+      setErrors(error instanceof Error ? error.message : "Не вдалося надіслати анкету. Спробуй пізніше.");
+    } finally {
+      submittingRef.current = false;
+      setSubmitting(false);
+    }
   }
 
   return (
@@ -133,15 +159,15 @@ export function InstructorRegistrationPage() {
             <section className="ins-form-section">
               <div className="ins-form-section-heading"><span>03</span><div><h2>Фото та зв’язок</h2><p>Фото допоможуть учням познайомитися з тобою та автомобілем.</p></div></div>
               <div className="ins-form-grid">
-                <label className="ins-field">Фотографія інструктора<input type="file" accept="image/*" onChange={(event) => readImage(event, "portrait")} /><small>Одне зображення, попередній перегляд лише в цьому браузері.</small></label>
-                <label className="ins-field">Фотографії автомобіля<input type="file" accept="image/*" multiple onChange={(event) => readImage(event, "car")} /><small>До чотирьох зображень.</small></label>
+                <label className="ins-field">Фотографія інструктора<input type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => readImage(event, "portrait")} /><small>Одне зображення, до 3 МБ.</small></label>
+                <label className="ins-field">Фотографії автомобіля<input type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={(event) => readImage(event, "car")} /><small>До чотирьох зображень, до 3 МБ кожне.</small></label>
                 <label className="ins-field">Посилання на Telegram <span className="ins-optional">необов’язково</span><input type="url" value={values.telegramUrl} onChange={(event) => set("telegramUrl", event.target.value)} placeholder="https://t.me/username" /></label>
                 <label className="ins-field">Посилання на Viber <span className="ins-optional">необов’язково</span><input type="url" value={values.viberUrl} onChange={(event) => set("viberUrl", event.target.value)} placeholder="https://..." /></label>
               </div>
               <label className="ins-consent"><input required type="checkbox" checked={values.consent} onChange={(event) => set("consent", event.target.checked)} /><span>Погоджуюся на обробку персональних даних і публікацію наданої інформації у профілі інструктора.</span></label>
               {errors && <p className="ins-form-error" role="alert">{errors}</p>}
-              {submitted && <p className="ins-form-notice" role="status">Перевірка пройдена. Анкета показана у попередньому перегляді, але не надіслана: підключення до сервера ще не налаштоване.</p>}
-              <button className="ins-button ins-button--primary ins-submit" type="submit">Перевірити та переглянути профіль <span aria-hidden="true">→</span></button>
+              {submitted && <p className="ins-form-notice" role="status">Анкету надіслано на модерацію. Після схвалення вона з’явиться в каталозі.</p>}
+              <button className="ins-button ins-button--primary ins-submit" type="submit" disabled={submitting || submitted}>{submitting ? "Надсилаємо…" : submitted ? "Анкету надіслано" : "Надіслати анкету"} <span aria-hidden="true">→</span></button>
             </section>
           </form>
           <aside className="ins-preview" aria-label="Попередній перегляд профілю">
@@ -158,7 +184,7 @@ export function InstructorRegistrationPage() {
               </div>
             </div>
             {carPhotoUrls.length > 0 && <div className="ins-preview-gallery">{carPhotoUrls.map((url) => <img key={url} src={url} alt="Попередній перегляд автомобіля" />)}</div>}
-            <p className="ins-preview-disclaimer">Дані форми не зберігаються та не надсилаються. Після підключення сервера тут можна буде опублікувати анкету.</p>
+            <p className="ins-preview-disclaimer">Анкету буде опубліковано після перевірки модератором.</p>
           </aside>
         </div>
       </div>

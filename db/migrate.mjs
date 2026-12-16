@@ -3,7 +3,9 @@ import { readFile } from "node:fs/promises";
 const migrations = [
   { version: "001_create_users", file: "001_create_users.sql" },
   { version: "002_add_telegram_sessions", file: "002_add_telegram_sessions.sql" },
-  { version: "003_add_user_storage", file: "003_add_user_storage.sql" }
+  { version: "003_add_user_storage", file: "003_add_user_storage.sql" },
+  { version: "004_add_instructors", file: "../prisma/migrations/20261216000000_instructors/migration.sql" },
+  { version: "005_instructor_deactivated", file: "../prisma/migrations/20261216010000_instructor_deactivated/migration.sql" }
 ];
 
 async function migrate(pool) {

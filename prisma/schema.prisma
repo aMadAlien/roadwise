@@ -1,0 +1,56 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum InstructorStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  DEACTIVATED
+}
+
+model Instructor {
+  id              String           @id @default(uuid())
+  slug            String           @unique
+  status          InstructorStatus @default(PENDING)
+  firstName       String
+  lastName        String
+  phone           String
+  email           String?
+  city            String
+  districts       String[]
+  categories      String[]
+  experienceYears Int
+  carMake         String
+  carModel        String
+  carYear         Int
+  transmission    String
+  price           Int
+  durationMinutes Int
+  description     String
+  telegramUrl     String?
+  viberUrl        String?
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+  images          InstructorImage[]
+
+  @@index([status, createdAt])
+  @@index([status, city])
+  @@index([status, price])
+}
+
+model InstructorImage {
+  id           String     @id @default(uuid())
+  instructorId String
+  instructor   Instructor @relation(fields: [instructorId], references: [id], onDelete: Cascade)
+  kind         String
+  position     Int
+  content      Bytes      @db.ByteA
+
+  @@unique([instructorId, kind, position])
+}
