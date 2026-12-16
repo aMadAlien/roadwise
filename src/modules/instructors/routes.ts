@@ -1,8 +1,12 @@
 export function instructorPath(path: string) {
-  return path;
+  return `${import.meta.env.BASE_URL.replace(/\/$/, "")}${path}`;
 }
 
 export function instructorPagePath(pathname: string) {
+  const base = import.meta.env.BASE_URL.replace(/\/$/, "");
+  if (base && (pathname === base || pathname.startsWith(`${base}/`))) {
+    return pathname.slice(base.length) || "/";
+  }
   return pathname || "/";
 }
 

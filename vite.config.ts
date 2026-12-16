@@ -1,29 +1,32 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
+import type { IncomingMessage, ServerResponse } from "node:http";
 
-function rewriteInstructorRequest(request: { url?: string }) {
+function rewriteInstructorRequest(request: IncomingMessage, response: ServerResponse, next: () => void) {
   const requestUrl = request.url || "/";
   const url = new URL(requestUrl, "http://localhost");
-  if (/^\/instructors(?:\/.*)?$/.test(url.pathname) || /^\/instructor\/[^/]+\/?$/.test(url.pathname)) {
-    request.url = `/instructors.html${url.search}`;
+  const base = url.pathname.startsWith("/test/") ? "/test" : "";
+  const pathname = url.pathname.slice(base.length);
+  if ((request.method === "GET" || request.method === "HEAD") && pathname === "/instructors.html") {
+    response.writeHead(301, { Location: `${base}/instructors${url.search}` });
+    response.end();
+    return;
   }
+  if (/^\/instructors(?:\/.*)?$/.test(pathname) || /^\/instructor\/[^/]+\/?$/.test(pathname)) {
+    request.url = `${base}/instructors.html${url.search}`;
+  }
+  next();
 }
 
 function instructorRouteFallback() {
   return {
     name: "instructor-route-fallback",
-    configureServer(server: { middlewares: { use: (handler: (request: { url?: string }, response: unknown, next: () => void) => void) => void } }) {
-      server.middlewares.use((request, _response, next) => {
-        rewriteInstructorRequest(request);
-        next();
-      });
+    configureServer(server: { middlewares: { use: (handler: typeof rewriteInstructorRequest) => void } }) {
+      server.middlewares.use(rewriteInstructorRequest);
     },
-    configurePreviewServer(server: { middlewares: { use: (handler: (request: { url?: string }, response: unknown, next: () => void) => void) => void } }) {
-      server.middlewares.use((request, _response, next) => {
-        rewriteInstructorRequest(request);
-        next();
-      });
+    configurePreviewServer(server: { middlewares: { use: (handler: typeof rewriteInstructorRequest) => void } }) {
+      server.middlewares.use(rewriteInstructorRequest);
     }
   };
 }

@@ -1988,13 +1988,12 @@ function versionHtmlAssetReferences(html) {
       return match;
     }
     if (assetUrl.origin !== "http://roadwise.local" || !assetExtensions.has(path.extname(assetUrl.pathname).toLowerCase())) return match;
+    if (assetUrl.pathname.startsWith("/assets/") || assetUrl.pathname.startsWith("/test/assets/")) return match;
 
     let relativePath;
     try {
       const pathname = decodeURIComponent(assetUrl.pathname);
-      relativePath = pathname.startsWith("/assets/")
-        ? path.join("dist", pathname.slice(1))
-        : pathname.replace(/^\/+/, "");
+      relativePath = pathname.replace(/^\/+/, "");
     } catch {
       return match;
     }
@@ -2017,16 +2016,19 @@ function serveStatic(request, response) {
     reportCriticalError(error, "static-path");
     response.writeHead(400); response.end("Bad request"); return;
   }
-  const instructorRoute = requestedPath === "/instructors" || requestedPath.startsWith("/instructors/") ||
-    /^\/instructor\/[^/]+\/?$/.test(requestedPath);
+  const testBuild = requestedPath.startsWith("/test/");
+  const clientPath = testBuild ? requestedPath.slice("/test".length) : requestedPath;
+  const instructorRoute = clientPath === "/instructors" || clientPath.startsWith("/instructors/") ||
+    /^\/instructor\/[^/]+\/?$/.test(clientPath);
+  const clientDir = testBuild ? "dist-test" : "dist";
   const relativePath = instructorRoute
-    ? path.join("dist", "instructors.html")
-    : requestedPath === "/" || requestedPath === "/index.html"
-      ? path.join("dist", "index.html")
-      : requestedPath.startsWith("/assets/")
-        ? path.join("dist", requestedPath.slice(1))
-        : requestedPath === "/favicon.svg"
-          ? path.join("dist", "favicon.svg")
+    ? path.join(clientDir, "instructors.html")
+    : clientPath === "/" || clientPath === "/index.html"
+      ? path.join(clientDir, "index.html")
+      : clientPath.startsWith("/assets/")
+        ? path.join(clientDir, clientPath.slice(1))
+        : clientPath === "/favicon.svg"
+          ? path.join(clientDir, "favicon.svg")
           : requestedPath.replace(/^\//, "");
   let filePath = path.resolve(root, relativePath);
   if (process.platform === "win32" ? filePath.toLowerCase() === analyticsPath.toLowerCase() : filePath === analyticsPath) {
@@ -2096,6 +2098,20 @@ const server = http.createServer(async (request, response) => {
   }
   if (request.method !== "OPTIONS" && (!validIncomingVisitorId || request.visitorId !== incomingVisitorId)) {
     setVisitorCookie(response, request.visitorId);
+  }
+  if ((request.method === "GET" || request.method === "HEAD") && requestPath === "/test") {
+    const search = new URL(request.url, "http://localhost").search;
+    response.writeHead(301, { Location: `/test/${search}` });
+    response.end();
+    return;
+  }
+  if ((request.method === "GET" || request.method === "HEAD") &&
+      ["/instructors.html", "/test/instructors.html"].includes(requestPath)) {
+    const search = new URL(request.url, "http://localhost").search;
+    const base = requestPath.startsWith("/test/") ? "/test" : "";
+    response.writeHead(301, { Location: `${base}/instructors${search}` });
+    response.end();
+    return;
   }
   if ((request.method === "GET" || request.method === "HEAD") &&
       ["/index-v1.html", "/v2", "/v2/", "/v3", "/v3/", "/v3.html"].includes(requestPath)) {

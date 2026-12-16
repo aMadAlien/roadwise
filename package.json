@@ -7,6 +7,7 @@
     "db:migrate": "node --env-file=.env db/migrate.mjs",
     "dev": "vite --open /",
     "build:client": "tsc --noEmit -p tsconfig.client.json && vite build",
+    "build:client:test": "tsc --noEmit -p tsconfig.client.json && vite build --base /test/ --outDir dist-test",
     "parse:questions": "node parse-questions.mjs",
     "parse": "tsx src/parser.ts",
     "import:answers": "tsx src/import-answers.ts",

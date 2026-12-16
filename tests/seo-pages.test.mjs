@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { createServer } from "node:net";
 import { readFile } from "node:fs/promises";
 import { after, before, test } from "node:test";
@@ -93,7 +93,7 @@ test("the root and instructor routes serve the React app", async () => {
       }
     }
   }
-  const homeScript = homeHtml.match(/src="(\/assets\/[^"]+\.js(?:\?[^"]*)?)"/)?.[1];
+  const homeScript = homeHtml.match(/src="(\/assets\/[^"?]+\.js)"/)?.[1];
   assert.ok(homeScript);
   assert.equal((await fetch(`${baseUrl}${homeScript}`)).status, 200);
   assert.equal((await fetch(`${baseUrl}/favicon.svg`)).status, 200);
@@ -102,6 +102,43 @@ test("the root and instructor routes serve the React app", async () => {
   assert.equal(instructors.status, 200);
   assert.match(instructorsHtml, /id="root"/);
   assert.match(instructorsHtml, /Завантажуємо сторінку/);
+  assert.match(instructorsHtml, /src="\/assets\/[^"?]+\.js"/);
+});
+
+test("the instructor HTML entry redirects to the catalog", async () => {
+  for (const method of ["GET", "HEAD"]) {
+    const response = await fetch(`${baseUrl}/instructors.html?city=Kyiv`, { method, redirect: "manual" });
+    assert.equal(response.status, 301);
+    assert.equal(response.headers.get("location"), "/instructors?city=Kyiv");
+  }
+});
+
+test("the test build is served separately under /test/", async () => {
+  execFileSync(process.execPath, [
+    path.join(root, "node_modules", "vite", "bin", "vite.js"),
+    "build", "--base", "/test/", "--outDir", "dist-test"
+  ], { cwd: root });
+
+  for (const [pathname, destination] of [
+    ["/test?source=test", "/test/?source=test"],
+    ["/test/instructors.html?source=test", "/test/instructors?source=test"]
+  ]) {
+    const response = await fetch(`${baseUrl}${pathname}`, { redirect: "manual" });
+    assert.equal(response.status, 301);
+    assert.equal(response.headers.get("location"), destination);
+  }
+  for (const pathname of ["/test/", "/test/instructors", "/test/instructors/register", "/test/instructor/olena-koval"]) {
+    const response = await fetch(`${baseUrl}${pathname}`);
+    const html = await response.text();
+    assert.equal(response.status, 200, pathname);
+    assert.match(html, /id="root"/, pathname);
+    const script = html.match(/src="(\/test\/assets\/[^"?]+\.js)"/)?.[1];
+    assert.ok(script, pathname);
+    assert.equal((await fetch(`${baseUrl}${script}`)).status, 200, script);
+    if (pathname !== "/test/") assert.match(html, /instructor-page-loader/, pathname);
+  }
+  const production = await fetch(baseUrl);
+  assert.match(await production.text(), /src="\/assets\/[^"?]+\.js"/);
 });
 
 test("old entry points redirect to the React app and preserve query parameters", async () => {
