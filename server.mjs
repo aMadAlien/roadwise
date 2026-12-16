@@ -1992,8 +1992,8 @@ function versionHtmlAssetReferences(html) {
     let relativePath;
     try {
       const pathname = decodeURIComponent(assetUrl.pathname);
-      relativePath = pathname.startsWith("/v3/")
-        ? path.join("dist", "v3", pathname.slice("/v3/".length))
+      relativePath = pathname.startsWith("/assets/")
+        ? path.join("dist", pathname.slice(1))
         : pathname.replace(/^\/+/, "");
     } catch {
       return match;
@@ -2017,16 +2017,17 @@ function serveStatic(request, response) {
     reportCriticalError(error, "static-path");
     response.writeHead(400); response.end("Bad request"); return;
   }
-  const normalizedRequestPath = requestedPath.replace(/^\/test(?=\/)/, "") || "/";
-  const instructorRoute = normalizedRequestPath === "/instructors" || normalizedRequestPath.startsWith("/instructors/") ||
-    /^\/instructor\/[^/]+\/?$/.test(normalizedRequestPath);
+  const instructorRoute = requestedPath === "/instructors" || requestedPath.startsWith("/instructors/") ||
+    /^\/instructor\/[^/]+\/?$/.test(requestedPath);
   const relativePath = instructorRoute
-    ? path.join("dist", "v3", "instructors.html")
-    : requestedPath.startsWith("/test/")
-      ? path.join("dist", "v3", requestedPath.slice("/test/".length))
-      : requestedPath.startsWith("/v3/")
-    ? path.join("dist", "v3", requestedPath.slice("/v3/".length) || "v3.html")
-    : requestedPath === "/" ? "index.html" : requestedPath.replace(/^\//, "");
+    ? path.join("dist", "instructors.html")
+    : requestedPath === "/" || requestedPath === "/index.html"
+      ? path.join("dist", "index.html")
+      : requestedPath.startsWith("/assets/")
+        ? path.join("dist", requestedPath.slice(1))
+        : requestedPath === "/favicon.svg"
+          ? path.join("dist", "favicon.svg")
+          : requestedPath.replace(/^\//, "");
   let filePath = path.resolve(root, relativePath);
   if (process.platform === "win32" ? filePath.toLowerCase() === analyticsPath.toLowerCase() : filePath === analyticsPath) {
     response.writeHead(404); response.end("Not found"); return;
@@ -2097,9 +2098,9 @@ const server = http.createServer(async (request, response) => {
     setVisitorCookie(response, request.visitorId);
   }
   if ((request.method === "GET" || request.method === "HEAD") &&
-      ["/", "/index.html", "/v2", "/v2/", "/v3", "/v3.html"].includes(requestPath)) {
+      ["/index-v1.html", "/v2", "/v2/", "/v3", "/v3/", "/v3.html"].includes(requestPath)) {
     const search = new URL(request.url, "http://localhost").search;
-    response.writeHead(301, { Location: `/v3/${search}` });
+    response.writeHead(301, { Location: `/${search}` });
     response.end();
     return;
   }
@@ -2200,7 +2201,7 @@ const server = http.createServer(async (request, response) => {
     reportVisitorThanksReaction(request, response);
   } else if (request.method === "POST" && requestPath === "/api/analytics/event") {
     if (allowAnalyticsEvent(request, response)) trackAnalyticsEvent(request, response);
-  } else if (request.method === "GET") {
+  } else if (request.method === "GET" || (request.method === "HEAD" && !requestPath.startsWith("/api/"))) {
     serveStatic(request, response);
   } else {
     sendJson(response, 405, { error: "Method not allowed" });

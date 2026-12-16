@@ -81,30 +81,47 @@ test("SEO asset URLs use content versions and SEO pages are not cached", async (
   assert.match(seoResponse.headers.get("cache-control"), /no-store/);
 });
 
-test("legacy entry points redirect to the React app and preserve query parameters", async () => {
-  for (const pathname of ["/", "/index.html", "/v2", "/v2/", "/v3", "/v3.html"]) {
+test("the root and instructor routes serve the React app", async () => {
+  let homeHtml;
+  for (const pathname of ["/", "/index.html"]) {
+    for (const method of ["GET", "HEAD"]) {
+      const response = await fetch(`${baseUrl}${pathname}?source=test`, { method, redirect: "manual" });
+      assert.equal(response.status, 200, `${method} ${pathname}`);
+      if (method === "GET") {
+        homeHtml = await response.text();
+        assert.match(homeHtml, /id="root"/);
+      }
+    }
+  }
+  const homeScript = homeHtml.match(/src="(\/assets\/[^"]+\.js(?:\?[^"]*)?)"/)?.[1];
+  assert.ok(homeScript);
+  assert.equal((await fetch(`${baseUrl}${homeScript}`)).status, 200);
+  assert.equal((await fetch(`${baseUrl}/favicon.svg`)).status, 200);
+  const instructors = await fetch(`${baseUrl}/instructors?source=test`);
+  const instructorsHtml = await instructors.text();
+  assert.equal(instructors.status, 200);
+  assert.match(instructorsHtml, /id="root"/);
+  assert.match(instructorsHtml, /Завантажуємо сторінку/);
+});
+
+test("old entry points redirect to the React app and preserve query parameters", async () => {
+  for (const pathname of ["/index-v1.html", "/v2", "/v2/", "/v3", "/v3/", "/v3.html"]) {
     for (const method of ["GET", "HEAD"]) {
       const response = await fetch(`${baseUrl}${pathname}?source=test`, { method, redirect: "manual" });
       assert.equal(response.status, 301, `${method} ${pathname}`);
-      assert.equal(response.headers.get("location"), "/v3/?source=test");
+      assert.equal(response.headers.get("location"), "/?source=test");
     }
   }
-  const response = await fetch(`${baseUrl}/v3/`, { redirect: "manual" });
-  assert.equal(response.status, 200);
-  assert.match(await response.text(), /id="root"/);
 });
 
-test("legacy HTML redirects even when a legacy preference exists", async () => {
+test("the legacy page redirect preserves query parameters and fragments", async () => {
   const script = await readFile(path.join(root, "version-routing.js"), "utf8");
-  for (const pathname of ["/", "/index.html"]) {
-    let destination;
-    const window = {
-      location: { pathname, search: "?source=test", hash: "#section", replace: (url) => { destination = url; } },
-      localStorage: { getItem: () => "legacy" }
-    };
-    runInNewContext(script, { window, localStorage: window.localStorage });
-    assert.equal(destination, "/v3/?source=test#section");
-  }
+  let destination;
+  const window = {
+    location: { pathname: "/index-v1.html", search: "?source=test", hash: "#section", replace: (url) => { destination = url; } }
+  };
+  runInNewContext(script, { window });
+  assert.equal(destination, "/?source=test#section");
 });
 
 test("topic, ticket, license category, and special-topic routes render unique indexed pages", async () => {

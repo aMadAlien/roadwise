@@ -1,10 +1,9 @@
 export function instructorPath(path: string) {
-  const base = typeof window !== "undefined" && window.location.pathname.startsWith("/test/") ? "/test" : "";
-  return `${base}${path}`;
+  return path;
 }
 
 export function instructorPagePath(pathname: string) {
-  return pathname.replace(/^\/test(?=\/)/, "") || "/";
+  return pathname || "/";
 }
 
 export function setInstructorMetadata(title: string, description: string, path: string) {

@@ -5,7 +5,7 @@
   "scripts": {
     "start": "node --env-file=.env server.mjs",
     "db:migrate": "node --env-file=.env db/migrate.mjs",
-    "dev": "vite --open /v3.html",
+    "dev": "vite --open /",
     "build:client": "tsc --noEmit -p tsconfig.client.json && vite build",
     "parse:questions": "node parse-questions.mjs",
     "parse": "tsx src/parser.ts",

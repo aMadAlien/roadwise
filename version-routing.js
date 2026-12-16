@@ -1,6 +1,6 @@
 (() => {
   const path = window.location.pathname;
-  if (path === "/" || path === "/index.html") {
-    window.location.replace(`/v3/${window.location.search}${window.location.hash}`);
+  if (path === "/index-v1.html") {
+    window.location.replace(`/${window.location.search}${window.location.hash}`);
   }
 })();

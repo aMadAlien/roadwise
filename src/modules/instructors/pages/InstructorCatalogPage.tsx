@@ -92,7 +92,7 @@ export function InstructorCatalogPage({ onReady }: { onReady: () => void }) {
     <main className="ins-main">
       <section className="ins-hero">
         <div className="ins-hero-content">
-          <a className="ins-back-link" href={instructorPath("/v3/")}>← Roadwise</a>
+          <a className="ins-back-link" href={instructorPath("/")}>← Roadwise</a>
           <p className="ins-eyebrow"><span className="ins-eyebrow-dot" /> Підготовка починається з довіри</p>
           <h1>Знайди свого <span>інструктора</span> з водіння</h1>
           <p className="ins-hero-lead">Обирай інструктора за містом, автомобілем та умовами навчання. Порівнюй пропозиції та знаходь того, з ким комфортно опановувати водіння.</p>
@@ -138,7 +138,7 @@ export function InstructorCatalogPage({ onReady }: { onReady: () => void }) {
         </section>
         <InstructorCTA />
         <InstructorFAQ />
-        <footer className="ins-footer"><a href={instructorPath("/v3/")}>← Повернутися до Roadwise</a><span>Практика, з якої починається впевненість.</span></footer>
+        <footer className="ins-footer"><a href={instructorPath("/")}>← Повернутися до Roadwise</a><span>Практика, з якої починається впевненість.</span></footer>
       </div>
     </main>
   );

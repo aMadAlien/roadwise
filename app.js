@@ -1505,7 +1505,7 @@ function init() {
     tryButton.addEventListener("click", () => {
       setUserStorageItem("roadwise-version-announcement-seen", "1");
       setUserStorageItem("roadwise-version-preference", "updated");
-      window.location.assign("/v3/");
+      window.location.assign("/");
     });
   }
   leaderboardInvite = initLeaderboardInvite({ openNameModal, pluralizeUk });

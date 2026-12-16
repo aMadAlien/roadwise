@@ -39,7 +39,7 @@ export function InstructorPlatform({ onReady }: { onReady: () => void }) {
   return (
     <div className="ins-platform">
       <header className="ins-header">
-        <a className="ins-brand" href={instructorPath("/v3/")} aria-label="Roadwise — головна">
+        <a className="ins-brand" href={instructorPath("/")} aria-label="Roadwise — головна">
           <span className="ins-brand-mark" aria-hidden="true">R</span>
           <span>roadwise<small>ТВОЯ ДОРОГА ДО ВПЕВНЕНОСТІ</small></span>
         </a>
