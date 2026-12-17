@@ -83,7 +83,7 @@ export function InstructorFilters({ cities, districts, filters, isOpen, onChange
         </label>
         <div className="ins-filter-actions">
           <button className="ins-text-button" type="button" onClick={clear}>Очистити</button>
-          <button className="ins-button ins-button--primary ins-filter-apply" type="submit">Показати результати</button>
+          <button className="ins-button ins-button--primary ins-filter-apply" type="submit">Знайти</button>
         </div>
       </form>
     </>

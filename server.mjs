@@ -54,7 +54,7 @@ const excludedAnalyticsVisitors = new Set([
   "b23cfece3870fdc9affba62aad11d1af",
   "530821532936155f5aabe36598f3f105"
 ]);
-const mimeTypes = { ".css": "text/css; charset=utf-8", ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".mjs": "text/javascript; charset=utf-8", ".json": "application/json; charset=utf-8", ".txt": "text/plain; charset=utf-8", ".xml": "application/xml; charset=utf-8", ".svg": "image/svg+xml", ".jpg": "image/jpeg", ".png": "image/png" };
+const mimeTypes = { ".css": "text/css; charset=utf-8", ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".mjs": "text/javascript; charset=utf-8", ".json": "application/json; charset=utf-8", ".txt": "text/plain; charset=utf-8", ".xml": "application/xml; charset=utf-8", ".svg": "image/svg+xml", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".webp": "image/webp", ".woff": "font/woff", ".woff2": "font/woff2" };
 
 let analytics = loadAnalytics();
 let analyticsWrite = Promise.resolve();
@@ -2043,12 +2043,16 @@ function serveStatic(request, response) {
     reportCriticalError(error, "static-path");
     response.writeHead(400); response.end("Bad request"); return;
   }
+  if (requestedPath.includes("\\") || requestedPath.split("/").some((part) => part.startsWith("."))) {
+    response.writeHead(404); response.end("Not found"); return;
+  }
   const testBuild = requestedPath.startsWith("/test/");
   const clientPath = testBuild ? requestedPath.slice("/test".length) : requestedPath;
   const instructorRoute = clientPath === "/instructors" || clientPath.startsWith("/instructors/") ||
     /^\/instructor\/[^/]+\/?$/.test(clientPath);
   const clientDir = testBuild ? "dist-test" : "dist";
-  const relativePath = instructorRoute
+  let publicDirectory = root;
+  let relativePath = instructorRoute
     ? path.join(clientDir, "instructors.html")
     : clientPath === "/" || clientPath === "/index.html"
       ? path.join(clientDir, "index.html")
@@ -2056,19 +2060,37 @@ function serveStatic(request, response) {
         ? path.join(clientDir, clientPath.slice(1))
         : clientPath === "/favicon.svg"
           ? path.join(clientDir, "favicon.svg")
-          : requestedPath.replace(/^\//, "");
-  let filePath = path.resolve(root, relativePath);
-  if (process.platform === "win32" ? filePath.toLowerCase() === analyticsPath.toLowerCase() : filePath === analyticsPath) {
+          : null;
+  if (clientPath.startsWith("/assets/")) publicDirectory = path.join(root, clientDir, "assets");
+  if (relativePath === null && !testBuild) {
+    if (["/analytics.html", "/analytics.css", "/analytics.js", "/seo.css", "/robots.txt"].includes(requestedPath)) {
+      relativePath = requestedPath.slice(1);
+    } else if (requestedPath.startsWith("/images/") && /\.(?:svg|png|jpe?g|webp)$/i.test(requestedPath)) {
+      relativePath = requestedPath.slice(1);
+      publicDirectory = path.join(root, "images");
+    } else if (requestedPath.startsWith("/questions.by-topic/") && /\.json$/i.test(requestedPath)) {
+      relativePath = requestedPath.slice(1);
+      publicDirectory = questionsDir;
+    }
+  }
+  if (relativePath === null) {
     response.writeHead(404); response.end("Not found"); return;
   }
-  if (
-    relativePath === "questions.by-topic/index.json" &&
-    !fs.existsSync(filePath)
-  ) {
-    filePath = path.join(questionsDir, "index.json");
-  }
-  if (!filePath.startsWith(root) || !fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
-    response.writeHead(404); response.end("Not found"); return;
+  const filePath = path.resolve(root, relativePath);
+  try {
+    const realRoot = fs.realpathSync(root);
+    const realFile = fs.realpathSync(filePath);
+    const allowedDirectory = path.join(realRoot, path.relative(root, publicDirectory));
+    const relativeFile = path.relative(allowedDirectory, realFile);
+    if (relativeFile === "" || relativeFile === ".." || relativeFile.startsWith(`..${path.sep}`) || path.isAbsolute(relativeFile) || !fs.statSync(realFile).isFile()) {
+      response.writeHead(404); response.end("Not found"); return;
+    }
+  } catch (error) {
+    if (error.code === "ENOENT" || error.code === "ENOTDIR") {
+      response.writeHead(404); response.end("Not found"); return;
+    }
+    console.error("Static file lookup failed:", error);
+    response.writeHead(500); response.end("Internal server error"); return;
   }
   const visitorId = getVisitorId(request);
   setVisitorCookie(response, visitorId);
@@ -2307,7 +2329,7 @@ async function startServer() {
     }
   }
 
-  server.listen(port, () => {
+  server.listen(port, process.env.HOST || undefined, () => {
     console.log(`Roadwise server: http://localhost:${port}; analytics: ${analyticsPath}`);
     configureTelegramWebhook();
   });

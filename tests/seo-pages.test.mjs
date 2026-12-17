@@ -108,6 +108,22 @@ test("the root and instructor routes serve the React app", async () => {
   assert.match(await admin.text(), /instructor-page-loader/);
 });
 
+test("only public static files are served", async () => {
+  for (const pathname of [
+    "/analytics.html", "/analytics.css", "/analytics.js", "/seo.css",
+    "/robots.txt", "/images/design/test_bg_2.jpg", "/questions.by-topic/index.json"
+  ]) {
+    assert.equal((await fetch(`${baseUrl}${pathname}`)).status, 200, pathname);
+  }
+  for (const pathname of [
+    "/server.mjs", "/package.json", "/analytics.json", "/.env",
+    "/images/%2e%2e%2fserver.mjs", "/assets/%2e%2e%2findex.html",
+    "/test/assets/%2e%2e%2findex.html", "/questions.by-topic/%2e%2e%2fserver.mjs"
+  ]) {
+    assert.equal((await fetch(`${baseUrl}${pathname}`)).status, 404, pathname);
+  }
+});
+
 test("the instructor HTML entry redirects to the catalog", async () => {
   for (const method of ["GET", "HEAD"]) {
     const response = await fetch(`${baseUrl}/instructors.html?city=Kyiv`, { method, redirect: "manual" });

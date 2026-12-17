@@ -93,7 +93,7 @@ body.instructors-mode {
 .ins-field > span:first-child { padding-left: 2px; }
 .ins-field input,
 .ins-field select,
-.ins-field textarea { width: 100%; min-width: 0; min-height: 44px; padding: 0 12px; border: 1px solid var(--ins-border); border-radius: 10px; outline: 0; background: #10211e; color: var(--ins-text); font-size: 12px; transition: border-color 160ms ease, box-shadow 160ms ease; }
+.ins-field textarea { width: 100%; min-width: 0; min-height: 44px; padding: 0 6px; border: 1px solid var(--ins-border); border-radius: 10px; outline: 0; background: #10211e; color: var(--ins-text); font-size: 12px; transition: border-color 160ms ease, box-shadow 160ms ease; }
 .ins-field textarea { min-height: 120px; padding: 12px; resize: vertical; line-height: 1.6; }
 .ins-field input::placeholder,
 .ins-field textarea::placeholder { color: #758b7e; }

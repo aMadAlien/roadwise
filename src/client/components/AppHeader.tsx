@@ -89,10 +89,10 @@ export function AppHeader() {
               {count !== undefined && count > 0 && <span className={`${label == "Помилки" ? "client-sidebar-badge--error " : ""}client-sidebar-badge`}>{count}</span>}
             </button>
           ))}
-          <a className="client-sidebar-link" href={instructorPath("/instructors")} aria-label="Інструктори" title={collapsed ? "Інструктори" : undefined}>
+          {/* <a className="client-sidebar-link" href={instructorPath("/instructors")} aria-label="Інструктори" title={collapsed ? "Інструктори" : undefined}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" d="M3 14h18l-1.6-5a3 3 0 0 0-2.9-2.1h-9A3 3 0 0 0 6.6 9L5 14m-2 0v4h2m16-4v4h-2M6 18h12M7 14a1.5 1.5 0 1 0 0 .01m10-.01a1.5 1.5 0 1 0 0 .01" /></svg>
             <span className="client-sidebar-label">Інструктори</span>
-          </a>
+          </a> */}
         </nav>
         <div className="client-sidebar-bottom">
           <button
