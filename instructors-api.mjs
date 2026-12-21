@@ -334,18 +334,38 @@ export async function handleInstructors(request, response, { prisma, sendJson, r
         portrait: Math.max(-1, ...retained.filter((image) => image.kind === "portrait").map((image) => image.position)) + 1,
         car: Math.max(-1, ...retained.filter((image) => image.kind === "car").map((image) => image.position)) + 1
       };
-      await prisma.instructor.update({
+      const updated = await prisma.instructor.update({
         where: { ownerTelegramId },
         data: {
           ...data,
-          ...(instructor.status === "REJECTED" ? { status: "PENDING" } : {}),
           images: {
             deleteMany: { id: { notIn: retainedImageIds } },
             create: images.map((image) => ({ ...image, position: counts[image.kind]++ }))
           }
-        }
+        },
+        select: { ...publicSelect, id: true, status: true, email: true, updatedAt: true, moderationNote: true }
       });
-      sendJson(response, 200, { message: "Анкету оновлено." });
+      sendJson(response, 200, { message: "Анкету оновлено.", instructor: publicInstructor(updated, false, true) });
+      return true;
+    }
+    if (!isAdmin && pathname === "/api/instructors/me/resubmit" && request.method === "POST") {
+      if (!request.telegramUser) {
+        sendJson(response, 401, { error: "Увійдіть через Telegram." });
+        return true;
+      }
+      const ownerTelegramId = BigInt(request.telegramUser.telegramId);
+      const result = await prisma.instructor.updateMany({
+        where: { ownerTelegramId, status: { in: ["REJECTED", "DEACTIVATED"] } },
+        data: { status: "PENDING" }
+      });
+      if (!result.count) {
+        const instructor = await prisma.instructor.findUnique({ where: { ownerTelegramId }, select: { id: true } });
+        sendJson(response, instructor ? 409 : 404, {
+          error: instructor ? "На повторну модерацію можна надіслати лише відхилену анкету." : "Анкету не знайдено."
+        });
+        return true;
+      }
+      sendJson(response, 200, { status: "PENDING" });
       return true;
     }
     const ownerImageMatch = pathname.match(/^\/api\/instructors\/my-images\/([a-f0-9-]+)$/i);

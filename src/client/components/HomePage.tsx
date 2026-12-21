@@ -52,7 +52,7 @@ export function HomePage({
         {/* <div className="client-hero__start"></div> */}
         <div className="">
           <p className="rotate-[-3deg] -ml-1 my-3 text-[clamp(1.1rem,5.8cqw,1.5rem)] font-bold leading-[120%]">Обирай режим і починай тест!</p>
-          <Button className="rotate-[-2deg] text-[clamp(0.9rem,4.3cqw,1.125rem)] text-nowrap flex items-center gap-2" type="button" onClick={() => setView("topics")}>
+          <Button className="rotate-[-2deg] text-[clamp(0.9rem,4.3cqw,1.125rem)] text-nowrap flex items-center gap-2" type="button" onClick={() => requestMode("random")}>
             Розпочати тест <svg xmlns="http://www.w3.org/2000/svg" width="0.5em" height="1em" viewBox="0 0 12 24"><title>arrow-filled</title><path fill="currentColor" fillRule="evenodd" d="M10.157 12.711L4.5 18.368l-1.414-1.414l4.95-4.95l-4.95-4.95L4.5 5.64l5.657 5.657a1 1 0 0 1 0 1.414" /></svg>
           </Button>
         </div>

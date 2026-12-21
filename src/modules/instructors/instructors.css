@@ -289,6 +289,8 @@ body.instructors-mode {
 .ins-form-error { border: 1px solid #8e5551; background: rgb(185 74 81 / 12%); color: #ffa9a3; }
 .ins-form-notice { border: 1px solid #64704f; background: rgb(242 207 128 / 7%); color: #e4d8b8; }
 .ins-submit { margin-top: 17px; }
+.ins-form-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 17px; }
+.ins-form-actions .ins-button:disabled { opacity: 0.6; cursor: not-allowed; transform: none; }
 .ins-preview { position: sticky; top: 20px; padding: 15px; border: 1px solid var(--ins-border); border-radius: 16px; background: #10211e; }
 .ins-preview > .ins-eyebrow { margin-bottom: 11px; }
 .ins-preview-card { overflow: hidden; border: 1px solid var(--ins-border); border-radius: 12px; background: var(--ins-surface); }

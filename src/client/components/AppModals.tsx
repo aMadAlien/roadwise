@@ -14,7 +14,7 @@ export function AppModals() {
     ratingOpen, setRatingOpen, rating, changeRating, ratingStatus, confirmRating,
     bugReportThanksOpen, setBugReportThanksOpen,
   } = useAppContext();
-  const { pendingTopic, setPendingTopic, pendingTicket, setPendingTicket, setPendingTicketCategory, interruptedTest, pendingMode, setPendingMode,
+  const { pendingTopic, setPendingTopic, pendingTicket, setPendingTicket, setPendingTicketCategory, interruptedTest,
     resumeInterruptedTest, examFailedPrompt, selectedMode, incorrectCount, setExamFailedPrompt, currentQuestion,
     leaveDestination, setLeaveDestination, confirmLeaveTest } = quiz;
   const { confirmClearSaved, savedQuestions, clearSavedQuestions, setConfirmClearSaved } = review;
@@ -24,19 +24,9 @@ export function AppModals() {
       {(pendingTopic || pendingTicket !== null) && interruptedTest && (
         <ResumeTestModal
           test={interruptedTest}
-          forMode={false}
           onResume={resumeInterruptedTest}
           onStartNew={startPendingTest}
           onCancel={() => { setPendingTopic(null); setPendingTicket(null); setPendingTicketCategory(null); }}
-        />
-      )}
-      {pendingMode && interruptedTest && pendingTopic === null && pendingTicket === null && (
-        <ResumeTestModal
-          test={interruptedTest}
-          forMode
-          onResume={resumeInterruptedTest}
-          onStartNew={startPendingTest}
-          onCancel={() => setPendingMode(null)}
         />
       )}
       {showCategoryPicker && (

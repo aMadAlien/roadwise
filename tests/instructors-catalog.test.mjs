@@ -293,6 +293,68 @@ test("instructor owner can read moderator note while public results cannot", asy
   assert.equal(response.payload.instructor.moderationNote, "Додайте фото автомобіля.");
 });
 
+test("saving a rejected instructor preserves status until its owner resubmits", async () => {
+  const ownerTelegramId = 123456789n;
+  const instructor = {
+    id: "instructor-id", slug: "instructor-one", status: "REJECTED", email: null,
+    updatedAt: new Date(), moderationNote: "Додайте фото.", ownerTelegramId, images: [], memberships: []
+  };
+  const config = {
+    prisma: { instructor: {
+      findUnique: async ({ where }) => where.ownerTelegramId === ownerTelegramId ? instructor : null,
+      update: async ({ where, data }) => {
+        assert.equal(where.ownerTelegramId, ownerTelegramId);
+        assert.equal(Object.hasOwn(data, "status"), false);
+        instructor.firstName = data.firstName;
+        return instructor;
+      },
+      updateMany: async ({ where, data }) => {
+        if (where.ownerTelegramId !== ownerTelegramId || where.status !== instructor.status) return { count: 0 };
+        Object.assign(instructor, data);
+        return { count: 1 };
+      }
+    } },
+    sendJson: (res, status, payload) => { res.status = status; res.payload = payload; },
+    reportCriticalError: () => {}, allowSubmission: () => true, adminKey: ""
+  };
+  const form = new FormData();
+  for (const [key, value] of Object.entries(validFields)) form.append(key, value);
+  form.append("retainedImageIds", "[]");
+  const request = new Request("http://localhost/api/instructors/me", { method: "PUT", body: form });
+  const saved = {};
+  await handleInstructors(Object.assign(Readable.fromWeb(request.body), {
+    method: "PUT", url: "/api/instructors/me", headers: Object.fromEntries(request.headers),
+    telegramUser: { telegramId: String(ownerTelegramId) }
+  }), saved, config);
+  assert.equal(saved.status, 200);
+  assert.equal(saved.payload.instructor.status, "REJECTED");
+  assert.equal(saved.payload.instructor.firstName, validFields.firstName);
+  assert.equal(saved.payload.instructor.moderationNote, "Додайте фото.");
+
+  const endpoint = { method: "POST", url: "/api/instructors/me/resubmit", headers: {} };
+  const unauthorized = {};
+  await handleInstructors(endpoint, unauthorized, config);
+  assert.equal(unauthorized.status, 401);
+  const otherOwner = {};
+  await handleInstructors({ ...endpoint, telegramUser: { telegramId: "999" } }, otherOwner, config);
+  assert.equal(otherOwner.status, 404);
+  assert.equal(instructor.status, "REJECTED");
+
+  const ownerRequest = { ...endpoint, telegramUser: { telegramId: String(ownerTelegramId) } };
+  const sent = {};
+  await handleInstructors(ownerRequest, sent, config);
+  assert.equal(sent.status, 200);
+  assert.equal(instructor.status, "PENDING");
+  assert.equal(instructor.moderationNote, "Додайте фото.");
+  for (const status of ["PENDING", "APPROVED", "DEACTIVATED"]) {
+    instructor.status = status;
+    const conflict = {};
+    await handleInstructors(ownerRequest, conflict, config);
+    assert.equal(conflict.status, 409);
+    assert.equal(instructor.status, status);
+  }
+});
+
 test("admin can paginate deactivated instructors and deactivate an approved instructor", async () => {
   const calls = [];
   const config = {

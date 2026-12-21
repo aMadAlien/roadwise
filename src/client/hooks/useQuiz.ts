@@ -44,7 +44,6 @@ export function useQuiz({
   const [answerMode, setAnswerMode] = useState(getAnswerMode);
   const [interruptedTest, setInterruptedTest] = useState<SavedTopicTest | null>(null);
   const [pendingTopic, setPendingTopic] = useState<TopicEntry | null>(null);
-  const [pendingMode, setPendingMode] = useState<Exclude<TestMode, "topic"> | null>(null);
   const [pendingTicket, setPendingTicket] = useState<number | null>(null);
   const [pendingTicketCategory, setPendingTicketCategory] = useState<TicketCategory | null>(null);
   const [examFailedPrompt, setExamFailedPrompt] = useState(false);
@@ -99,7 +98,6 @@ export function useQuiz({
     setView("quiz");
     setTimerStartedAt(null);
     setInterruptedTest(null);
-    setPendingMode(null);
     setPendingTopic(null);
     persistTest({
       mode: "topic",
@@ -134,7 +132,6 @@ export function useQuiz({
     setExamFailedPrompt(false);
     setExamFailed(false);
     setInterruptedTest(null);
-    setPendingMode(null);
     setPendingTopic(null);
     setPendingTicket(null);
     setPendingTicketCategory(null);
@@ -182,7 +179,6 @@ export function useQuiz({
       (question) => question.userAnswer !== undefined && question.userAnswer !== question.correctAnswer,
     ));
     setPendingTopic(null);
-    setPendingMode(null);
     setPendingTicket(null);
     setPendingTicketCategory(null);
     persistTest(test);
@@ -504,7 +500,7 @@ export function useQuiz({
 
   return {
     history, selectedTopic, selectedTicket, selectedMode, selectedCategory, selectedInstructorMode, questions, currentIndex, result, answerMode, savedTopicTests, completedTopicTests, reviewingCompletedTopic,
-    interruptedTest, setInterruptedTest, pendingTopic, setPendingTopic, pendingMode, setPendingMode,
+    interruptedTest, setInterruptedTest, pendingTopic, setPendingTopic,
     pendingTicket, setPendingTicket, pendingTicketCategory, setPendingTicketCategory,
     examFailedPrompt, setExamFailedPrompt, timerStartedAt, timer, leaveDestination, setLeaveDestination, confirmLeaveTest,
     currentQuestion, missedQuestions, incorrectCount,

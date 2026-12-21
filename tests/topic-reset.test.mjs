@@ -126,6 +126,62 @@ test("old completed results without answers are not silently replaced", () => {
   assert.equal(storage.size, 0);
 });
 
+test("starting another mode bypasses the resume dialog and preserves progress until a test starts", async () => {
+  const interrupted = { mode: "random", topic: null, currentIndex: 1, questions };
+  const originalProgress = JSON.stringify(interrupted);
+  storage.set("roadwise-test-progress", originalProgress);
+  const originalFetch = globalThis.fetch;
+  const originalWindow = globalThis.window;
+  globalThis.window = { location: { href: "http://localhost/" } };
+  const started = [];
+  let pickerShown = false;
+  let actions;
+  let showError;
+  function Hook() {
+    actions = useTestActions({
+      setView() {}, availableTopics: [topicA],
+      quiz: {
+        interruptedTest: interrupted, savedTopicTests: [], completedTopicTests: [],
+        setPendingMode() { throw new Error("resume dialog should not be opened"); },
+        beginTest: (mode) => started.push(mode),
+      },
+      review: { errors: ["1"], savedQuestions: [questions[0]], loadMistakeQuestions: async () => questions },
+      tickets: {}, topicTests: {},
+      showError: (message) => { showError = message; }, showTestAttemptLimit() {}, clearError() {},
+      setShowCategoryPicker: (value) => { pickerShown = value; }, setCategoryChoice() {}, setRememberCategory() {},
+      rememberCategory: false, instructorMode: false,
+    });
+    return null;
+  }
+  try {
+    renderToStaticMarkup(createElement(Hook));
+    actions.requestMode("random");
+    assert.equal(pickerShown, true);
+    assert.equal(storage.get("roadwise-test-progress"), originalProgress);
+
+    actions.requestMode("mistakes");
+    await new Promise(setImmediate);
+    assert.deepEqual(started, ["mistakes"]);
+
+    globalThis.fetch = async () => ({ ok: true, json: async () => ({ allowed: true, limit: null, remaining: null, message: "" }) });
+    actions.requestSavedTest();
+    await new Promise(setImmediate);
+    assert.deepEqual(started, ["mistakes", "saved"]);
+
+    globalThis.fetch = async (url) => url === "/api/client-error"
+      ? { ok: true }
+      : { ok: false, status: 500, json: async () => ({ error: "Помилка перевірки" }) };
+    actions.requestSavedTest();
+    await new Promise(setImmediate);
+    assert.equal(showError, "Помилка перевірки");
+    assert.equal(storage.get("roadwise-test-progress"), originalProgress);
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (originalWindow === undefined) delete globalThis.window;
+    else globalThis.window = originalWindow;
+  }
+});
+
 test("completion persists answers, reopening is read-only, and reset preserves other topics and history", () => {
   const finalQuestions = questions.map((question, index) => index === 3 ? { ...question, userAnswer: 0 } : question);
   const test = { ...saved("A"), currentIndex: 3, questions: finalQuestions };

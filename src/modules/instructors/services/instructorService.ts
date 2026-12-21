@@ -70,8 +70,13 @@ export async function getOwnInstructor(signal?: AbortSignal): Promise<AdminInstr
   return data.instructor;
 }
 
-export async function updateOwnInstructor(form: FormData): Promise<void> {
-  await responseJson(await fetch("/api/instructors/me", { method: "PUT", body: form }));
+export async function updateOwnInstructor(form: FormData): Promise<AdminInstructor> {
+  const data = await responseJson(await fetch("/api/instructors/me", { method: "PUT", body: form })) as { instructor: AdminInstructor };
+  return data.instructor;
+}
+
+export async function resubmitOwnInstructor(): Promise<void> {
+  await responseJson(await fetch("/api/instructors/me/resubmit", { method: "POST" }));
 }
 
 export async function claimInstructor(key: string, id: string, telegramId: string): Promise<void> {

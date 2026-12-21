@@ -37,7 +37,7 @@ export function useTestActions({
   const { prepareTickets, loadTicket } = tickets;
   const { prepareTopicTest } = topicTests;
   const {
-    interruptedTest, pendingTopic, setPendingTopic, pendingMode, setPendingMode,
+    interruptedTest, pendingTopic, setPendingTopic,
     pendingTicket, setPendingTicket, pendingTicketCategory, setPendingTicketCategory, beginTopicTest, beginTest, savedTopicTests,
   } = quiz;
 
@@ -83,7 +83,6 @@ export function useTestActions({
     }
     if (interruptedTest && interruptedTest.mode !== "topic") {
       setPendingTopic(topic);
-      setPendingMode(null);
       setPendingTicket(null);
       setPendingTicketCategory(null);
       return;
@@ -153,13 +152,6 @@ export function useTestActions({
   }
 
   function requestMode(mode: "random" | "mistakes") {
-    if (interruptedTest && interruptedTest.mode !== "topic") {
-      setPendingTopic(null);
-      setPendingMode(mode);
-      setPendingTicket(null);
-      setPendingTicketCategory(null);
-      return;
-    }
     void startMode(mode);
   }
 
@@ -167,13 +159,10 @@ export function useTestActions({
     const nextTopic = pendingTopic;
     const nextTicket = pendingTicket;
     const nextTicketCategory = pendingTicketCategory;
-    const nextMode = pendingMode;
     removeStorage(CURRENT_TEST_KEY);
     quiz.setInterruptedTest(null);
     if (nextTopic) void loadTopic(nextTopic);
     else if (nextTicket !== null && nextTicketCategory) void startTicket(nextTicketCategory, nextTicket);
-    else if (nextMode === "saved") void startSavedTest();
-    else if (nextMode === "random" || nextMode === "mistakes") void startMode(nextMode);
   }
 
   async function openTickets(category?: TicketCategory) {
@@ -209,7 +198,6 @@ export function useTestActions({
   function requestTicket(category: TicketCategory, ticketNumber: number) {
     if (interruptedTest && interruptedTest.mode !== "topic") {
       setPendingTopic(null);
-      setPendingMode(null);
       setPendingTicket(ticketNumber);
       setPendingTicketCategory(category);
       return;
@@ -267,13 +255,6 @@ export function useTestActions({
   function requestSavedTest() {
     if (!savedQuestions.length) {
       setView("saved");
-      return;
-    }
-    if (interruptedTest && interruptedTest.mode !== "topic") {
-      setPendingTopic(null);
-      setPendingMode("saved");
-      setPendingTicket(null);
-      setPendingTicketCategory(null);
       return;
     }
     void startSavedTest();

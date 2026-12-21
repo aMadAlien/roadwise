@@ -4,22 +4,20 @@ import type { RandomCategory, SavedTopicTest } from "../types";
 
 interface ResumeTestModalProps {
   test: SavedTopicTest;
-  forMode: boolean;
   onResume: () => void;
   onStartNew: () => void;
   onCancel: () => void;
 }
 
-export function ResumeTestModal({ test, forMode, onResume, onStartNew, onCancel }: ResumeTestModalProps) {
-  const titleId = forMode ? "resume-mode-title" : "resume-title";
+export function ResumeTestModal({ test, onResume, onStartNew, onCancel }: ResumeTestModalProps) {
   return (
     <div className="client-modal-backdrop">
-      <section className="client-modal" role="dialog" aria-modal="true" aria-labelledby={titleId}>
+      <section className="client-modal" role="dialog" aria-modal="true" aria-labelledby="resume-title">
         <p className="client-eyebrow">Незавершений тест</p>
-        <h2 id={titleId}>{forMode ? "Продовжити чи почати інший?" : "Продовжити чи почати новий?"}</h2>
+        <h2 id="resume-title">Продовжити чи почати новий?</h2>
         <p>
           Залишився {getTestLabel(test)}.
-          {!forMode && " Початок нового тесту замінить збережений прогрес."}
+          {" Початок нового тесту замінить збережений прогрес."}
         </p>
         <div className="client-modal-actions">
           <button className="client-primary" type="button" onClick={onResume}>Продовжити</button>
