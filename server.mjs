@@ -69,6 +69,7 @@ const telegramLoginChallenges = new Map();
 let databasePool = null;
 let instructorPrisma = null;
 let instructorApiHandler = null;
+let schoolApiHandler = null;
 
 function loadAnalytics() {
   try {
@@ -2015,7 +2016,7 @@ function versionHtmlAssetReferences(html) {
       return match;
     }
     if (assetUrl.origin !== "http://roadwise.local" || !assetExtensions.has(path.extname(assetUrl.pathname).toLowerCase())) return match;
-    if (assetUrl.pathname.startsWith("/assets/") || assetUrl.pathname.startsWith("/test/assets/")) return match;
+    if (assetUrl.pathname.startsWith("/assets/") || assetUrl.pathname.startsWith("/dist-test/assets/")) return match;
 
     let relativePath;
     try {
@@ -2182,6 +2183,14 @@ const server = http.createServer(async (request, response) => {
     sendJson(response, 503, { error: "Сервіс інструкторів тимчасово недоступний." });
     return;
   }
+  if (schoolApiHandler && await schoolApiHandler(request, response, {
+    prisma: instructorPrisma, sendJson, reportCriticalError,
+    allowAdminFailure: allowInstructorAdminFailure, adminKey: process.env.INSTRUCTOR_ADMIN_KEY
+  })) return;
+  if (requestPath.startsWith("/api/schools") || requestPath.startsWith("/api/admin/schools") || requestPath.startsWith("/api/memberships")) {
+    sendJson(response, 503, { error: "Сервіс автошкіл тимчасово недоступний." });
+    return;
+  }
   if (handleSeoRequest(request, response, requestPath)) return;
   if (request.method === "OPTIONS" && (requestPath === "/api/questions/by-ids" || requestPath === "/api/report-question" || requestPath === "/api/feedback" || requestPath === "/api/analytics/event" || requestPath === "/api/visitor-thanks" || requestPath === "/api/targeted-feedback" || requestPath === "/api/targeted-feedback-dismiss" || requestPath === "/api/leaderboard/name" || requestPath === "/api/leaderboard/score" || requestPath === "/api/auth/challenge" || requestPath === "/api/auth/telegram" || requestPath === "/api/auth/logout" || requestPath === "/api/account/data" || requestPath === "/api/account/data/sync")) {
     response.writeHead(204, response.corsHeaders);
@@ -2313,12 +2322,14 @@ async function startServer() {
     databasePool = pool;
     try {
       await databasePool.query("SELECT 1");
-      const [{ PrismaClient }, { handleInstructors }] = await Promise.all([
+      const [{ PrismaClient }, { handleInstructors }, { handleSchools }] = await Promise.all([
         import("@prisma/client"),
-        import("./instructors-api.mjs")
+        import("./instructors-api.mjs"),
+        import("./schools-api.mjs")
       ]);
       instructorPrisma = new PrismaClient();
       instructorApiHandler = handleInstructors;
+      schoolApiHandler = handleSchools;
       console.log("PostgreSQL: connected");
     } catch (error) {
       console.error("PostgreSQL connection failed:", error);

@@ -1,0 +1,114 @@
+import assert from "node:assert/strict";
+import { Readable } from "node:stream";
+import { test } from "node:test";
+import { handleSchools, validateSchool } from "../schools-api.mjs";
+
+const validSchool = {
+  name: "Автошкола Roadwise", shortDescription: "", description: "", city: "Київ",
+  address: "Хрещатик, 1", phone: "+380501234567", email: "", website: "", socialUrls: [],
+  categories: ["B"], theoryFormat: "MIXED", theoryPrice: null, practicePrice: 900,
+  duration: "", transmissions: ["Автомат"], individualSchedule: false
+};
+const config = (prisma, extra = {}) => ({
+  prisma, sendJson: (response, status, payload) => { response.status = status; response.payload = payload; },
+  reportCriticalError: () => {}, adminKey: "a".repeat(40), ...extra
+});
+const bodyRequest = (url, method, value, telegramUser) => {
+  const request = new Request(`http://localhost${url}`, {
+    method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(value)
+  });
+  return Object.assign(Readable.fromWeb(request.body), {
+    method, url, headers: Object.fromEntries(request.headers), telegramUser
+  });
+};
+
+test("school form validates required data and rejects unsafe external URLs", () => {
+  assert.equal(validateSchool(validSchool, true).name, validSchool.name);
+  assert.throws(() => validateSchool({ ...validSchool, categories: [] }, true), /категорії/);
+  assert.throws(() => validateSchool({ ...validSchool, website: "javascript:alert(1)" }, true), /HTTPS/);
+  assert.throws(() => validateSchool({ ...validSchool, theoryFormat: "UNKNOWN" }, true), /формат/);
+});
+
+test("school creation requires a Telegram account and stores submissions privately for review", async () => {
+  const denied = {};
+  await handleSchools(bodyRequest("/api/schools", "POST", { action: "submit", school: validSchool }), denied,
+    config({ drivingSchool: {} }));
+  assert.equal(denied.status, 401);
+
+  const saved = {};
+  let data;
+  await handleSchools(bodyRequest("/api/schools", "POST", { action: "submit", school: validSchool },
+    { telegramId: "123456789" }), saved, config({
+    drivingSchool: { create: async (query) => {
+      data = query.data;
+      return { ...query.data, id: "school-id", slug: "school-123", createdAt: new Date(), updatedAt: new Date(), images: [] };
+    } }
+  }));
+  assert.equal(saved.status, 201);
+  assert.equal(data.moderationStatus, undefined);
+  assert.equal(data.publicationStatus, "HIDDEN");
+  assert.equal(data.ownerTelegramId, 123456789n);
+});
+
+test("public school search exposes only approved published schools", async () => {
+  let query;
+  const response = {};
+  await handleSchools({ method: "GET", url: "/api/schools?city=%D0%9A%D0%B8%D1%97%D0%B2&category=B", headers: {} }, response, config({
+    drivingSchool: { findMany: async (value) => {
+      query = value;
+      return [{ id: "private-id", slug: "school-one", ...validSchool, moderationStatus: "APPROVED",
+        publicationStatus: "PUBLISHED", createdAt: new Date(), updatedAt: new Date(), images: [] }];
+    } }
+  }));
+  assert.equal(response.status, 200);
+  assert.equal(query.where.moderationStatus, "APPROVED");
+  assert.equal(query.where.publicationStatus, "PUBLISHED");
+  assert.equal(query.where.categories.has, "B");
+  assert.equal(response.payload.schools[0].id, undefined);
+});
+
+test("school changes require ownership and membership requests require authority", async () => {
+  const response = {};
+  await handleSchools(bodyRequest("/api/schools/123e4567-e89b-12d3-a456-426614174000", "PUT", { action: "save", school: validSchool }),
+    response, config({ drivingSchool: {} }, { telegramUser: null }));
+  assert.equal(response.status, 401);
+});
+
+test("school membership requires approval from the party receiving the request", async () => {
+  const school = { id: "school-id", slug: "school-one", ownerTelegramId: 222n };
+  const instructor = { id: "instructor-id", slug: "instructor-one", firstName: "Олена", lastName: "Коваль", ownerTelegramId: 111n };
+  let created;
+  const prisma = {
+    drivingSchool: { findFirst: async () => school },
+    instructor: { findFirst: async () => instructor },
+    schoolMembership: {
+      findUnique: async () => null,
+      create: async (args) => { created = args.data; }
+    }
+  };
+  const requested = {};
+  await handleSchools(bodyRequest("/api/memberships", "POST", {
+    requestedBy: "INSTRUCTOR", schoolSlug: school.slug, instructorSlug: instructor.slug
+  }, { telegramId: "111" }), requested, config(prisma));
+  assert.equal(requested.status, 201);
+  assert.equal(created.status, undefined);
+  assert.equal(created.requestedBy, "INSTRUCTOR");
+
+  const pending = { id: "123e4567-e89b-12d3-a456-426614174000", status: "PENDING", requestedBy: "INSTRUCTOR",
+    school: { ownerTelegramId: 222n }, instructor: { ownerTelegramId: 111n } };
+  prisma.schoolMembership.findUnique = async () => pending;
+  prisma.schoolMembership.updateMany = async ({ where, data }) => {
+    assert.equal(where.status, "PENDING");
+    assert.equal(data.status, "ACCEPTED");
+    return { count: 1 };
+  };
+  const requesterAttempt = {};
+  await handleSchools(bodyRequest(`/api/memberships/${pending.id}`, "PATCH", { status: "ACCEPTED" },
+    { telegramId: "111" }), requesterAttempt, config(prisma));
+  assert.equal(requesterAttempt.status, 403);
+
+  const accepted = {};
+  await handleSchools(bodyRequest(`/api/memberships/${pending.id}`, "PATCH", { status: "ACCEPTED" },
+    { telegramId: "222" }), accepted, config(prisma));
+  assert.equal(accepted.status, 200);
+});

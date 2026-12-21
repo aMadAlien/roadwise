@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { getAdminInstructors, setInstructorStatus, type AdminInstructor, type AdminInstructorPage, type InstructorStatus } from "../services/instructorService";
+import { claimInstructor, getAdminInstructors, setInstructorStatus, type AdminInstructor, type AdminInstructorPage, type InstructorStatus } from "../services/instructorService";
 import { setInstructorMetadata } from "../routes";
 
 const statuses: { value: InstructorStatus; label: string }[] = [
@@ -122,6 +122,21 @@ export function InstructorAdminPage() {
     }
   }
 
+  async function claim(instructor: AdminInstructor) {
+    const telegramId = window.prompt("Вкажи Telegram ID власника. Перевір особу перед прив’язкою:");
+    if (!telegramId) return;
+    setBusy(true);
+    setError("");
+    try {
+      await claimInstructor(token, instructor.id, telegramId);
+      setRevision((value) => value + 1);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Не вдалося призначити власника.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   function logout() {
     setToken("");
     setPassword("");
@@ -158,6 +173,7 @@ export function InstructorAdminPage() {
               </div>
               {expanded === instructor.id && <InstructorDetails instructor={instructor} token={token} />}
               <div className="ins-admin-actions">
+                {!instructor.ownerTelegramId && <button className="ins-button ins-button--outline" disabled={busy} type="button" onClick={() => void claim(instructor)}>Прив’язати власника</button>}
                 {instructor.status !== "APPROVED" && <button className="ins-button ins-button--primary" disabled={busy} type="button" onClick={() => void update(instructor, "APPROVED")}>{instructor.status === "DEACTIVATED" ? "Активувати" : "Схвалити"}</button>}
                 {instructor.status === "APPROVED" && <button className="ins-button ins-button--outline" disabled={busy} type="button" onClick={() => void update(instructor, "DEACTIVATED")}>Деактивувати</button>}
                 {instructor.status === "PENDING" && <button className="ins-button ins-button--outline" disabled={busy} type="button" onClick={() => void update(instructor, "REJECTED")}>Відхилити</button>}

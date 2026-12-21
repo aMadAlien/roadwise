@@ -3,6 +3,7 @@ import { InstructorCTA } from "../components/InstructorCTA";
 import { instructorPath, setInstructorMetadata } from "../routes";
 import { getInstructorBySlug } from "../services/instructorService";
 import type { Instructor } from "../types";
+import { SchoolInvite } from "./SchoolPages";
 
 export function InstructorProfilePage({ slug }: { slug: string }) {
   const [instructor, setInstructor] = useState<Instructor | null>(null);
@@ -51,6 +52,7 @@ export function InstructorProfilePage({ slug }: { slug: string }) {
             <p className="ins-profile-location"><span aria-hidden="true">⌖</span> {instructor.city} · {instructor.districts.join(", ")}</p>
             <div className="ins-card-tags">{instructor.categories.map((category) => <span key={category}>Категорія {category}</span>)}<span>{instructor.transmission}</span></div>
             <p className="ins-experience">{instructor.experienceYears} {instructor.experienceYears === 1 ? "рік" : instructor.experienceYears >= 2 && instructor.experienceYears <= 4 ? "роки" : "років"} досвіду</p>
+            {instructor.schools?.map((school) => <p key={school.slug}>Автошкола: <a href={instructorPath(`/instructors/schools/${school.slug}`)}>{school.name}</a></p>)}
           </div>
           <aside className="ins-contact-card">
             <p className="ins-eyebrow">Заняття</p>
@@ -78,6 +80,7 @@ export function InstructorProfilePage({ slug }: { slug: string }) {
           </div>
           <aside className="ins-profile-aside"><span className="ins-aside-icon" aria-hidden="true">✦</span><h2>Перший крок — знайомство</h2><p>Домовся про зручний час і обговори з інструктором свій досвід та цілі навчання.</p><a className="ins-button ins-button--primary" href={`tel:${instructor.phone}`}>Зв’язатися напряму</a></aside>
         </div>
+        <SchoolInvite instructorSlug={slug} />
         <InstructorCTA />
       </div>
     </main>

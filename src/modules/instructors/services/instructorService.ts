@@ -19,6 +19,7 @@ export interface AdminInstructor extends Omit<Instructor, "email"> {
   status: InstructorStatus;
   email: string | null;
   updatedAt: string;
+  ownerTelegramId: string | null;
 }
 
 export interface AdminInstructorPage {
@@ -56,6 +57,25 @@ export async function getInstructorBySlug(slug: string, signal?: AbortSignal): P
 
 export async function createInstructor(form: FormData): Promise<void> {
   await responseJson(await fetch("/api/instructors", { method: "POST", body: form }));
+}
+
+export async function getOwnInstructor(signal?: AbortSignal): Promise<AdminInstructor | null> {
+  const response = await fetch("/api/instructors/me", { cache: "no-store", signal });
+  if (response.status === 404) return null;
+  const data = await responseJson(response) as { instructor: AdminInstructor };
+  return data.instructor;
+}
+
+export async function updateOwnInstructor(form: FormData): Promise<void> {
+  await responseJson(await fetch("/api/instructors/me", { method: "PUT", body: form }));
+}
+
+export async function claimInstructor(key: string, id: string, telegramId: string): Promise<void> {
+  await responseJson(await fetch(`/api/admin/instructors/${encodeURIComponent(id)}/claim`, {
+    method: "PUT",
+    headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ telegramId })
+  }));
 }
 
 export async function getAdminInstructors(key: string, status: InstructorStatus, page: number, signal?: AbortSignal): Promise<AdminInstructorPage> {

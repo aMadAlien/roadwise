@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import type { InstructorCategory, Transmission } from "../types";
 import { instructorPath, setInstructorMetadata } from "../routes";
-import { createInstructor } from "../services/instructorService";
+import { createInstructor, getOwnInstructor, updateOwnInstructor, type AdminInstructor } from "../services/instructorService";
+import { InstructorLogin, useInstructorAuth } from "../components/InstructorAuth";
 
 interface RegistrationValues {
   firstName: string;
@@ -55,7 +56,11 @@ function useObjectUrls(files: File[]) {
 }
 
 export function InstructorRegistrationPage() {
+  const { session } = useInstructorAuth();
   const [values, setValues] = useState(emptyValues);
+  const [existing, setExisting] = useState<AdminInstructor | null>(null);
+  const [existingPhotos, setExistingPhotos] = useState<string[]>([]);
+  const [loadingProfile, setLoadingProfile] = useState(true);
   const [selectedCategories, setSelectedCategories] = useState<InstructorCategory[]>([]);
   const [portrait, setPortrait] = useState<File | null>(null);
   const [carPhotos, setCarPhotos] = useState<File[]>([]);
@@ -65,6 +70,30 @@ export function InstructorRegistrationPage() {
   const submittingRef = useRef(false);
   const portraitUrl = useObjectUrl(portrait);
   const carPhotoUrls = useObjectUrls(carPhotos);
+
+  useEffect(() => {
+    if (!session?.authenticated) return;
+    const controller = new AbortController();
+    setLoadingProfile(true);
+    void getOwnInstructor(controller.signal).then((instructor) => {
+      if (!instructor) return;
+      setExisting(instructor);
+      setExistingPhotos([instructor.portraitUrl, ...instructor.carPhotoUrls].filter(Boolean));
+      setSelectedCategories(instructor.categories);
+      setValues({
+        firstName: instructor.firstName, lastName: instructor.lastName, phone: instructor.phone,
+        email: instructor.email || "", city: instructor.city, districts: instructor.districts.join(", "),
+        experienceYears: String(instructor.experienceYears), carMake: instructor.carMake,
+        carModel: instructor.carModel, carYear: String(instructor.carYear), transmission: instructor.transmission,
+        price: String(instructor.price), durationMinutes: String(instructor.durationMinutes),
+        description: instructor.description, telegramUrl: instructor.telegramUrl || "",
+        viberUrl: instructor.viberUrl || "", consent: true
+      });
+    }).catch((error: unknown) => {
+      if (!controller.signal.aborted) setErrors(error instanceof Error ? error.message : "Не вдалося завантажити анкету.");
+    }).finally(() => { if (!controller.signal.aborted) setLoadingProfile(false); });
+    return () => controller.abort();
+  }, [session?.authenticated]);
 
   useEffect(() => {
     setInstructorMetadata(
@@ -107,10 +136,18 @@ export function InstructorRegistrationPage() {
     const formData = new FormData();
     for (const [key, value] of Object.entries(values)) formData.append(key, String(value));
     formData.append("categories", JSON.stringify(selectedCategories));
+    if (existing) {
+      const replaced = new Set([
+        ...(portrait && existing.portraitUrl ? [existing.portraitUrl] : []),
+        ...(carPhotos.length ? existing.carPhotoUrls : [])
+      ]);
+      formData.append("retainedImageIds", JSON.stringify(existingPhotos.filter((url) => !replaced.has(url)).map((url) => url.split("/").pop())));
+    }
     if (portrait) formData.append("portrait", portrait);
     for (const photo of carPhotos) formData.append("carPhotos", photo);
     try {
-      await createInstructor(formData);
+      if (existing) await updateOwnInstructor(formData);
+      else await createInstructor(formData);
       setSubmitted(true);
     } catch (error: unknown) {
       setErrors(error instanceof Error ? error.message : "Не вдалося надіслати анкету. Спробуй пізніше.");
@@ -119,6 +156,9 @@ export function InstructorRegistrationPage() {
       setSubmitting(false);
     }
   }
+
+  if (!session?.authenticated) return <main className="ins-main ins-content"><InstructorLogin /></main>;
+  if (loadingProfile) return <main className="ins-main ins-content" role="status">Завантажуємо анкету…</main>;
 
   return (
     <main className="ins-main ins-registration-page">
@@ -164,10 +204,18 @@ export function InstructorRegistrationPage() {
                 <label className="ins-field">Посилання на Telegram <span className="ins-optional">необов’язково</span><input type="url" value={values.telegramUrl} onChange={(event) => set("telegramUrl", event.target.value)} placeholder="https://t.me/username" /></label>
                 <label className="ins-field">Посилання на Viber <span className="ins-optional">необов’язково</span><input type="url" value={values.viberUrl} onChange={(event) => set("viberUrl", event.target.value)} placeholder="https://..." /></label>
               </div>
+              {existingPhotos.length > 0 && <div>
+                <p>Збережені фотографії</p>
+                {existingPhotos.map((url) => <label className="ins-check" key={url}>
+                  <input type="checkbox" checked onChange={() => setExistingPhotos((photos) => photos.filter((photo) => photo !== url))} />
+                  <span><img src={url} alt="Збережена фотографія" width="100" /> Зберегти фото</span>
+                </label>)}
+              </div>}
               <label className="ins-consent"><input required type="checkbox" checked={values.consent} onChange={(event) => set("consent", event.target.checked)} /><span>Погоджуюся на обробку персональних даних і публікацію наданої інформації у профілі інструктора.</span></label>
               {errors && <p className="ins-form-error" role="alert">{errors}</p>}
-              {submitted && <p className="ins-form-notice" role="status">Анкету надіслано на модерацію. Після схвалення вона з’явиться в каталозі.</p>}
-              <button className="ins-button ins-button--primary ins-submit" type="submit" disabled={submitting || submitted}>{submitting ? "Надсилаємо…" : submitted ? "Анкету надіслано" : "Надіслати анкету"} <span aria-hidden="true">→</span></button>
+              {existing && <p>Статус анкети: {existing.status}</p>}
+              {submitted && <p className="ins-form-notice" role="status">{existing ? "Анкету оновлено." : "Анкету надіслано на модерацію. Після схвалення вона з’явиться в каталозі."}</p>}
+              <button className="ins-button ins-button--primary ins-submit" type="submit" disabled={submitting || submitted}>{submitting ? "Надсилаємо…" : submitted ? "Збережено" : existing ? "Зберегти зміни" : "Надіслати анкету"} <span aria-hidden="true">→</span></button>
             </section>
           </form>
           <aside className="ins-preview" aria-label="Попередній перегляд профілю">

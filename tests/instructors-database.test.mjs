@@ -17,10 +17,10 @@ function responseStub() {
   };
 }
 
-async function callApi(method, url, { body, headers = {}, admin = false } = {}) {
+async function callApi(method, url, { body, headers = {}, admin = false, telegramUser } = {}) {
   const response = responseStub();
   const request = body instanceof Request
-    ? Object.assign(Readable.fromWeb(body.body), { method, url, headers: Object.fromEntries(body.headers) })
+    ? Object.assign(Readable.fromWeb(body.body), { method, url, headers: Object.fromEntries(body.headers), telegramUser })
     : { method, url, headers: { ...headers, ...(admin ? { authorization: `Bearer ${adminKey}` } : {}) }, ...(body ? { async *[Symbol.asyncIterator]() { yield Buffer.from(body); } } : {}) };
   await handleInstructors(request, response, {
     prisma, sendJson: (res, status, payload) => { res.status = status; res.payload = payload; },
@@ -33,8 +33,10 @@ test("instructor submission, moderation, publication, profile and photo work aga
   skip: !(process.env.RUN_INSTRUCTOR_DB_TESTS === "1" && prisma) && "Run via npm run test:instructors:db"
 }, async () => {
   const city = `Roadwise Test ${randomUUID()}`;
+  const telegramId = (BigInt(Date.now()) * 1000n + BigInt(Math.floor(Math.random() * 1000))).toString();
   let instructorId;
   try {
+    await prisma.$executeRaw`INSERT INTO users (telegram_id, first_name) VALUES (${telegramId}, 'DB test')`;
     const form = new FormData();
     const fields = {
       firstName: "Тест", lastName: "Інструктор", phone: "+380501234567", email: "",
@@ -48,7 +50,7 @@ test("instructor submission, moderation, publication, profile and photo work aga
     const png = await sharp({ create: { width: 4, height: 4, channels: 3, background: "#35a26e" } }).png().toBuffer();
     form.append("portrait", new Blob([png], { type: "image/png" }), "portrait.png");
     const request = new Request("http://localhost/api/instructors", { method: "POST", body: form });
-    const created = await callApi("POST", "/api/instructors", { body: request });
+    const created = await callApi("POST", "/api/instructors", { body: request, telegramUser: { telegramId } });
     assert.equal(created.status, 201);
     instructorId = created.payload.id;
 
@@ -99,6 +101,7 @@ test("instructor submission, moderation, publication, profile and photo work aga
     assert.equal(response.status, 200);
   } finally {
     if (instructorId) await prisma.instructor.deleteMany({ where: { id: instructorId } });
+    await prisma.$executeRaw`DELETE FROM users WHERE telegram_id = ${telegramId}`;
   }
 });
 

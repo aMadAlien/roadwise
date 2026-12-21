@@ -63,7 +63,7 @@ body.instructors-mode {
 .ins-header-cta span { color: var(--ins-gold); font-size: 17px; }
 
 .ins-main { min-height: 70vh; }
-.ins-content { width: min(100% - 64px, 1200px); margin: 0 auto; }
+.ins-content { width: min(100% - 64px, 1200px); margin: 30px auto 0; }
 .ins-admin { padding-top: 48px; padding-bottom: 80px; }
 .ins-admin h1 { margin: 0; font-family: "Arsenal", sans-serif; font-size: clamp(30px, 5vw, 48px); }
 .ins-admin-heading, .ins-admin-card-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; }

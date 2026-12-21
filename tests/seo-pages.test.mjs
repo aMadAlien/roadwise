@@ -106,6 +106,12 @@ test("the root and instructor routes serve the React app", async () => {
   const admin = await fetch(`${baseUrl}/instructors/admin`);
   assert.equal(admin.status, 200);
   assert.match(await admin.text(), /instructor-page-loader/);
+  for (const pathname of ["/instructors/profile", "/instructors/schools", "/instructors/schools/mine",
+    "/instructors/schools/new", "/instructors/schools/admin", "/instructors/memberships"]) {
+    const response = await fetch(`${baseUrl}${pathname}`);
+    assert.equal(response.status, 200, pathname);
+    assert.match(await response.text(), /id="root"/, pathname);
+  }
 });
 
 test("only public static files are served", async () => {

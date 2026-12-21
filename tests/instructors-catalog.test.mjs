@@ -121,11 +121,15 @@ test("submission stores validated fields and assigns pending status itself", asy
     Object.assign(Readable.fromWeb(request.body), {
       method: "POST",
       url: "/api/instructors",
-      headers: Object.fromEntries(request.headers)
+      headers: Object.fromEntries(request.headers),
+      telegramUser: { telegramId: "123456789" }
     }),
     response,
     {
-      prisma: { instructor: { create: async (args) => { created = args.data; return { id: "test-id" }; } } },
+      prisma: { instructor: {
+        findUnique: async () => null,
+        create: async (args) => { created = args.data; return { id: "test-id" }; }
+      } },
       sendJson: (res, status, payload) => { res.status = status; res.payload = payload; },
       reportCriticalError: () => {}, allowSubmission: () => true, adminKey: ""
     }
@@ -148,11 +152,15 @@ test("submission decodes and stores uploaded photos as optimized JPEGs", async (
   const response = {};
   await handleInstructors(
     Object.assign(Readable.fromWeb(request.body), {
-      method: "POST", url: "/api/instructors", headers: Object.fromEntries(request.headers)
+      method: "POST", url: "/api/instructors", headers: Object.fromEntries(request.headers),
+      telegramUser: { telegramId: "123456789" }
     }),
     response,
     {
-      prisma: { instructor: { create: async (args) => { created = args.data; return { id: "test-id" }; } } },
+      prisma: { instructor: {
+        findUnique: async () => null,
+        create: async (args) => { created = args.data; return { id: "test-id" }; }
+      } },
       sendJson: (res, status) => { res.status = status; },
       reportCriticalError: () => {}, allowSubmission: () => true, adminKey: ""
     }
@@ -161,6 +169,56 @@ test("submission decodes and stores uploaded photos as optimized JPEGs", async (
   assert.equal(created.images.create[0].kind, "portrait");
   assert.ok(Buffer.isBuffer(created.images.create[0].content));
   assert.deepEqual(await sharp(created.images.create[0].content).metadata().then(({ format }) => format), "jpeg");
+});
+
+test("instructor submission requires Telegram ownership and prevents multiple profiles", async () => {
+  const form = new FormData();
+  for (const [key, value] of Object.entries(validFields)) form.append(key, value);
+  const createRequest = () => new Request("http://localhost/api/instructors", { method: "POST", body: form });
+  const response = {};
+  const config = {
+    prisma: { instructor: { findUnique: async () => null, create: async () => ({ id: "created" }) } },
+    sendJson: (res, status, payload) => { res.status = status; res.payload = payload; },
+    reportCriticalError: () => {}, allowSubmission: () => true, adminKey: ""
+  };
+  const request = await createRequest();
+  await handleInstructors(Object.assign(Readable.fromWeb(request.body), {
+    method: "POST", url: "/api/instructors", headers: Object.fromEntries(request.headers)
+  }), response, config);
+  assert.equal(response.status, 401);
+
+  const duplicateResponse = {};
+  const duplicate = await createRequest();
+  const duplicateConfig = {
+    ...config,
+    prisma: { instructor: { findUnique: async () => ({ id: "existing" }), create: async () => assert.fail("duplicate profile created") } }
+  };
+  await handleInstructors(Object.assign(Readable.fromWeb(duplicate.body), {
+    method: "POST", url: "/api/instructors", headers: Object.fromEntries(duplicate.headers),
+    telegramUser: { telegramId: "123456789" }
+  }), duplicateResponse, duplicateConfig);
+  assert.equal(duplicateResponse.status, 409);
+});
+
+test("admin can attach an existing unowned instructor to a Telegram account exactly once", async () => {
+  const response = {};
+  let where;
+  const adminKey = "a".repeat(40);
+  await handleInstructors({
+    method: "PUT", url: "/api/admin/instructors/123e4567-e89b-12d3-a456-426614174000/claim",
+    headers: { authorization: `Bearer ${adminKey}` },
+    async *[Symbol.asyncIterator]() { yield Buffer.from('{"telegramId":"123456789"}'); }
+  }, response, {
+    prisma: {
+      $queryRaw: async () => [{ "?column?": 1 }],
+      instructor: { updateMany: async (query) => { where = query; return { count: 1 }; } }
+    },
+    sendJson: (res, status, payload) => { res.status = status; res.payload = payload; },
+    reportCriticalError: () => {}, adminKey
+  });
+  assert.equal(response.status, 200);
+  assert.equal(where.where.ownerTelegramId, null);
+  assert.equal(where.data.ownerTelegramId, 123456789n);
 });
 
 test("moderation endpoints require the admin key and only accept status changes", async () => {

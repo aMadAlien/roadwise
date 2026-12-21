@@ -9,7 +9,7 @@ const maxRequestSize = 16 * 1024 * 1024;
 const allowedFields = new Set([
   "firstName", "lastName", "phone", "email", "city", "districts", "categories",
   "experienceYears", "carMake", "carModel", "carYear", "transmission", "price",
-  "durationMinutes", "description", "telegramUrl", "viberUrl", "consent"
+  "durationMinutes", "description", "telegramUrl", "viberUrl", "consent", "retainedImageIds"
 ]);
 
 class InputError extends Error {
@@ -169,26 +169,43 @@ async function readRegistration(request) {
       throw new InputError("Не вдалося прочитати фотографію. Використайте JPEG, PNG або WebP.");
     }
   }
-  return { data, images };
+  let retainedImageIds = [];
+  if (fields.retainedImageIds !== undefined) {
+    try {
+      retainedImageIds = JSON.parse(fields.retainedImageIds);
+    } catch {
+      throw new InputError("Некоректний список фотографій.");
+    }
+    if (!Array.isArray(retainedImageIds) || retainedImageIds.length > 5 ||
+        retainedImageIds.some((id) => typeof id !== "string" || !/^[a-f0-9-]{36}$/i.test(id)) ||
+        new Set(retainedImageIds).size !== retainedImageIds.length) {
+      throw new InputError("Некоректний список фотографій.");
+    }
+  }
+  return { data, images, retainedImageIds };
 }
 
 const publicSelect = {
   slug: true, firstName: true, lastName: true, city: true, districts: true,
   categories: true, transmission: true, price: true, durationMinutes: true,
   experienceYears: true, carMake: true, carModel: true, carYear: true,
-  createdAt: true, description: true, phone: true, telegramUrl: true, viberUrl: true,
-  images: { select: { id: true, kind: true, position: true }, orderBy: { position: "asc" } }
+  createdAt: true, description: true, phone: true, telegramUrl: true, viberUrl: true, ownerTelegramId: true,
+  images: { select: { id: true, kind: true, position: true }, orderBy: { position: "asc" } },
+  memberships: { where: { status: "ACCEPTED", school: { moderationStatus: "APPROVED", publicationStatus: "PUBLISHED" } },
+    select: { school: { select: { slug: true, name: true } } } }
 };
 
-function publicInstructor(item, admin = false) {
-  const prefix = admin ? "/api/admin/instructors/images/" : "/api/instructors/images/";
-  const { images, id, status, email, updatedAt, ...publicData } = item;
+function publicInstructor(item, admin = false, owner = false) {
+  const prefix = owner ? "/api/instructors/my-images/" : admin ? "/api/admin/instructors/images/" : "/api/instructors/images/";
+  const { images, memberships, id, status, email, updatedAt, ...publicData } = item;
   const result = {
     ...publicData,
+    schools: (memberships || []).map((membership) => membership.school),
     portraitUrl: images.find((image) => image.kind === "portrait") ? `${prefix}${images.find((image) => image.kind === "portrait").id}` : "",
     carPhotoUrls: images.filter((image) => image.kind === "car").map((image) => `${prefix}${image.id}`)
   };
-  if (admin) Object.assign(result, { id, status, email, updatedAt });
+  if (admin || owner) Object.assign(result, { id, status, email, updatedAt,
+    ...(admin ? { ownerTelegramId: item.ownerTelegramId?.toString() || null } : {}) });
   return result;
 }
 
@@ -262,12 +279,22 @@ export async function handleInstructors(request, response, { prisma, sendJson, r
   }
   try {
     if (!isAdmin && pathname === "/api/instructors" && request.method === "POST") {
+      if (!request.telegramUser) {
+        sendJson(response, 401, { error: "Увійдіть через Telegram, щоб створити анкету." });
+        return true;
+      }
       if (!allowSubmission(request, response)) return true;
       const { data, images } = await readRegistration(request);
+      const ownerTelegramId = BigInt(request.telegramUser.telegramId);
+      if (await prisma.instructor.findUnique({ where: { ownerTelegramId }, select: { id: true } })) {
+        sendJson(response, 409, { error: "У вас уже є анкета інструктора." });
+        return true;
+      }
       const counts = { portrait: 0, car: 0 };
       const created = await prisma.instructor.create({
         data: {
           ...data,
+          ownerTelegramId,
           slug: `instructor-${crypto.randomBytes(12).toString("hex")}`,
           status: "PENDING",
           images: { create: images.map((image) => ({ ...image, position: counts[image.kind]++ })) }
@@ -275,6 +302,66 @@ export async function handleInstructors(request, response, { prisma, sendJson, r
         select: { id: true }
       });
       sendJson(response, 201, { id: created.id, message: "Анкету надіслано на модерацію." });
+      return true;
+    }
+    if (!isAdmin && pathname === "/api/instructors/me" && ["GET", "PUT"].includes(request.method)) {
+      if (!request.telegramUser) {
+        sendJson(response, 401, { error: "Увійдіть через Telegram." });
+        return true;
+      }
+      const ownerTelegramId = BigInt(request.telegramUser.telegramId);
+      const instructor = await prisma.instructor.findUnique({
+        where: { ownerTelegramId },
+        select: { ...publicSelect, id: true, status: true, email: true, updatedAt: true }
+      });
+      if (!instructor) {
+        sendJson(response, 404, { error: "Анкету не знайдено." });
+        return true;
+      }
+      if (request.method === "GET") {
+        sendJson(response, 200, { instructor: publicInstructor(instructor, false, true) });
+        return true;
+      }
+      const { data, images, retainedImageIds } = await readRegistration(request);
+      const retained = instructor.images.filter((image) => retainedImageIds.includes(image.id));
+      if (retained.length !== retainedImageIds.length ||
+          retained.filter((image) => image.kind === "portrait").length + images.filter((image) => image.kind === "portrait").length > 1 ||
+          retained.filter((image) => image.kind === "car").length + images.filter((image) => image.kind === "car").length > 4) {
+        throw new InputError("Перевірте список фотографій.");
+      }
+      const counts = {
+        portrait: Math.max(-1, ...retained.filter((image) => image.kind === "portrait").map((image) => image.position)) + 1,
+        car: Math.max(-1, ...retained.filter((image) => image.kind === "car").map((image) => image.position)) + 1
+      };
+      await prisma.instructor.update({
+        where: { ownerTelegramId },
+        data: {
+          ...data,
+          ...(instructor.status === "REJECTED" ? { status: "PENDING" } : {}),
+          images: {
+            deleteMany: { id: { notIn: retainedImageIds } },
+            create: images.map((image) => ({ ...image, position: counts[image.kind]++ }))
+          }
+        }
+      });
+      sendJson(response, 200, { message: "Анкету оновлено." });
+      return true;
+    }
+    const ownerImageMatch = pathname.match(/^\/api\/instructors\/my-images\/([a-f0-9-]+)$/i);
+    if (!isAdmin && ownerImageMatch && request.method === "GET") {
+      if (!request.telegramUser) {
+        sendJson(response, 401, { error: "Увійдіть через Telegram." });
+        return true;
+      }
+      const image = await prisma.instructorImage.findFirst({
+        where: { id: ownerImageMatch[1], instructor: { ownerTelegramId: BigInt(request.telegramUser.telegramId) } },
+        select: { content: true }
+      });
+      if (!image) sendJson(response, 404, { error: "Фото не знайдено." });
+      else {
+        response.writeHead(200, { "Content-Type": "image/jpeg", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" });
+        response.end(image.content);
+      }
       return true;
     }
     if (!isAdmin && pathname === "/api/instructors" && request.method === "GET") {
@@ -319,6 +406,24 @@ export async function handleInstructors(request, response, { prisma, sendJson, r
       return true;
     }
     const adminMatch = pathname.match(/^\/api\/admin\/instructors\/([a-f0-9-]+)$/i);
+    const claimMatch = pathname.match(/^\/api\/admin\/instructors\/([a-f0-9-]+)\/claim$/i);
+    if (isAdmin && claimMatch && request.method === "PUT") {
+      const payload = await readJson(request);
+      if (!payload || Object.keys(payload).length !== 1 || typeof payload.telegramId !== "string" ||
+          !/^[1-9]\d{0,19}$/.test(payload.telegramId)) {
+        throw new InputError("Вкажіть коректний Telegram ID.");
+      }
+      const telegramId = BigInt(payload.telegramId);
+      const users = await prisma.$queryRaw`SELECT 1 FROM users WHERE telegram_id = ${telegramId} LIMIT 1`;
+      if (!users.length) throw new InputError("Обліковий запис Telegram не знайдено.", 404);
+      const result = await prisma.instructor.updateMany({
+        where: { id: claimMatch[1], ownerTelegramId: null },
+        data: { ownerTelegramId: telegramId }
+      });
+      if (!result.count) sendJson(response, 409, { error: "Анкету не знайдено або власник уже призначений." });
+      else sendJson(response, 200, { message: "Власника анкети призначено." });
+      return true;
+    }
     if (isAdmin && adminMatch && request.method === "PATCH") {
       const payload = await readJson(request);
       if (!payload || Object.keys(payload).length !== 1 || !["APPROVED", "REJECTED", "PENDING", "DEACTIVATED"].includes(payload.status)) {

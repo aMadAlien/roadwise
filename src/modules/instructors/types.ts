@@ -23,6 +23,7 @@ export interface Instructor {
   email?: string;
   telegramUrl?: string;
   viberUrl?: string;
+  schools?: { slug: string; name: string }[];
 }
 
 export type InstructorSort = "recommended" | "price-asc" | "price-desc" | "newest";

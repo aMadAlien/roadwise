@@ -14,9 +14,33 @@ enum InstructorStatus {
   DEACTIVATED
 }
 
+enum SchoolModerationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum PublicationStatus {
+  DRAFT
+  PUBLISHED
+  HIDDEN
+}
+
+enum MembershipStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+}
+
+enum MembershipRequester {
+  INSTRUCTOR
+  SCHOOL
+}
+
 model Instructor {
   id              String           @id @default(uuid())
   slug            String           @unique
+  ownerTelegramId BigInt?          @unique
   status          InstructorStatus @default(PENDING)
   firstName       String
   lastName        String
@@ -38,10 +62,68 @@ model Instructor {
   createdAt       DateTime         @default(now())
   updatedAt       DateTime         @updatedAt
   images          InstructorImage[]
+  memberships     SchoolMembership[]
 
   @@index([status, createdAt])
   @@index([status, city])
   @@index([status, price])
+}
+
+model DrivingSchool {
+  id                 String                 @id @default(uuid())
+  slug               String                 @unique
+  ownerTelegramId    BigInt
+  moderationStatus   SchoolModerationStatus @default(PENDING)
+  publicationStatus  PublicationStatus      @default(DRAFT)
+  name               String
+  shortDescription   String?
+  description        String?
+  city               String
+  address            String
+  phone              String
+  email              String?
+  website            String?
+  socialUrls         String[]
+  categories         String[]
+  theoryFormat       String
+  theoryPrice        Int?
+  practicePrice      Int?
+  duration           String?
+  transmissions      String[]
+  individualSchedule Boolean                @default(false)
+  createdAt          DateTime               @default(now())
+  updatedAt          DateTime               @updatedAt
+  images             SchoolImage[]
+  memberships        SchoolMembership[]
+
+  @@index([moderationStatus, publicationStatus, city])
+  @@index([ownerTelegramId])
+}
+
+model SchoolImage {
+  id       String        @id @default(uuid())
+  schoolId String
+  school   DrivingSchool @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  kind     String
+  position Int
+  content  Bytes         @db.ByteA
+
+  @@unique([schoolId, kind, position])
+}
+
+model SchoolMembership {
+  id           String              @id @default(uuid())
+  instructorId String
+  schoolId     String
+  instructor   Instructor          @relation(fields: [instructorId], references: [id], onDelete: Cascade)
+  school       DrivingSchool       @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  status       MembershipStatus    @default(PENDING)
+  requestedBy  MembershipRequester
+  createdAt    DateTime            @default(now())
+  updatedAt    DateTime            @updatedAt
+
+  @@unique([instructorId, schoolId])
+  @@index([schoolId, status])
 }
 
 model InstructorImage {

@@ -5,7 +5,8 @@ const migrations = [
   { version: "002_add_telegram_sessions", file: "002_add_telegram_sessions.sql" },
   { version: "003_add_user_storage", file: "003_add_user_storage.sql" },
   { version: "004_add_instructors", file: "../prisma/migrations/20261216000000_instructors/migration.sql" },
-  { version: "005_instructor_deactivated", file: "../prisma/migrations/20261216010000_instructor_deactivated/migration.sql" }
+  { version: "005_instructor_deactivated", file: "../prisma/migrations/20261216010000_instructor_deactivated/migration.sql" },
+  { version: "006_schools_and_ownership", file: "../prisma/migrations/20261217000000_schools_and_ownership/migration.sql" }
 ];
 
 async function migrate(pool) {

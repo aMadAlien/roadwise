@@ -23,6 +23,7 @@ export function InstructorCard({ instructor }: { instructor: Instructor }) {
         <div className="ins-card-tags">
           {instructor.categories.map((category) => <span key={category}>Категорія {category}</span>)}
           <span>{instructor.durationMinutes} хв</span>
+          {instructor.schools?.map((school) => <a key={school.slug} href={instructorPath(`/instructors/schools/${school.slug}`)}>Автошкола: {school.name}</a>)}
         </div>
         <p className="ins-card-description">{instructor.description}</p>
         <a className="ins-button ins-button--outline ins-card-link" href={instructorPath(`/instructor/${instructor.slug}`)}>
