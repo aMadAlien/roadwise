@@ -254,12 +254,40 @@ export async function handleSchools(request, response, { prisma, sendJson, repor
     }
     if (admin && pathname === "/api/admin/schools" && request.method === "GET") {
       const status = url.searchParams.get("status") || "PENDING";
-      if (!["PENDING", "APPROVED", "REJECTED"].includes(status)) throw new InputError("Некоректний статус.");
-      const schools = await prisma.drivingSchool.findMany({
-        where: { moderationStatus: status, ...(status === "PENDING" ? { publicationStatus: "HIDDEN" } : {}) },
-        select: { ...publicSchool, moderationStatus: true, publicationStatus: true }, orderBy: { createdAt: "asc" }, take: 100
+      const statuses = ["PENDING", "APPROVED", "REJECTED"];
+      if (status !== "ALL" && !statuses.includes(status)) throw new InputError("Некоректний статус.");
+      const page = url.searchParams.has("page") ? Number(url.searchParams.get("page")) : 1;
+      if (!Number.isSafeInteger(page) || page < 1 || page > 1000000) throw new InputError("Некоректна сторінка.");
+      const sort = url.searchParams.get("sort") || "newest";
+      const orders = {
+        newest: [{ createdAt: "desc" }, { id: "desc" }],
+        oldest: [{ createdAt: "asc" }, { id: "asc" }],
+        "name-asc": [{ name: "asc" }, { id: "asc" }],
+        "name-desc": [{ name: "desc" }, { id: "desc" }],
+        "theory-price-asc": [{ theoryPrice: "asc" }, { id: "asc" }],
+        "theory-price-desc": [{ theoryPrice: "desc" }, { id: "desc" }],
+        "practice-price-asc": [{ practicePrice: "asc" }, { id: "asc" }],
+        "practice-price-desc": [{ practicePrice: "desc" }, { id: "desc" }]
+      };
+      if (!Object.hasOwn(orders, sort)) throw new InputError("Некоректне сортування.");
+      const limit = 20;
+      const where = status === "ALL" ? {} : { moderationStatus: status };
+      const [schools, groups] = await Promise.all([
+        prisma.drivingSchool.findMany({
+          where, select: { ...publicSchool, moderationStatus: true, publicationStatus: true },
+          orderBy: orders[sort], skip: (page - 1) * limit, take: limit
+        }),
+        prisma.drivingSchool.groupBy({ by: ["moderationStatus"], _count: { _all: true } })
+      ]);
+      const counts = { ALL: 0, PENDING: 0, APPROVED: 0, REJECTED: 0 };
+      for (const group of groups) {
+        counts[group.moderationStatus] = group._count._all;
+        counts.ALL += group._count._all;
+      }
+      sendJson(response, 200, {
+        schools: schools.map((school) => schoolResult(school, false, true)),
+        page, limit, total: counts[status], counts
       });
-      sendJson(response, 200, { schools: schools.map((school) => schoolResult(school, false, true)) });
       return true;
     }
     const moderate = pathname.match(/^\/api\/admin\/schools\/([a-f0-9-]{36})$/i);
@@ -267,7 +295,7 @@ export async function handleSchools(request, response, { prisma, sendJson, repor
       const body = await json(request);
       if (!body || !["APPROVED", "REJECTED"].includes(body.status)) throw new InputError("Некоректний статус.");
       const result = await prisma.drivingSchool.updateMany({
-        where: { id: moderate[1], moderationStatus: "PENDING", publicationStatus: "HIDDEN" },
+        where: { id: moderate[1], moderationStatus: { in: ["PENDING", "REJECTED"] } },
         data: { moderationStatus: body.status, publicationStatus: body.status === "APPROVED" ? "PUBLISHED" : "HIDDEN" }
       });
       if (!result.count) throw new InputError("Анкету не знайдено або вже перевірено.", 404);

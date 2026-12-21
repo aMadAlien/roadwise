@@ -67,6 +67,46 @@ test("public school search exposes only approved published schools", async () =>
   assert.equal(response.payload.schools[0].id, undefined);
 });
 
+test("school moderation lists all statuses with counts, sorting and pagination and can reapprove rejected schools", async () => {
+  const calls = [];
+  const prisma = {
+    drivingSchool: {
+      findMany: async (query) => { calls.push(query); return []; },
+      groupBy: async () => [
+        { moderationStatus: "PENDING", _count: { _all: 3 } },
+        { moderationStatus: "APPROVED", _count: { _all: 21 } },
+        { moderationStatus: "REJECTED", _count: { _all: 2 } }
+      ],
+      updateMany: async (query) => { calls.push(query); return { count: 1 }; }
+    }
+  };
+  const headers = { authorization: `Bearer ${"a".repeat(40)}` };
+  const all = {};
+  await handleSchools({ method: "GET", url: "/api/admin/schools?status=ALL&page=2&sort=practice-price-desc", headers }, all, config(prisma));
+  assert.equal(all.status, 200);
+  assert.deepEqual(calls[0].where, {});
+  assert.deepEqual(calls[0].orderBy, [{ practicePrice: "desc" }, { id: "desc" }]);
+  assert.equal(calls[0].skip, 20);
+  assert.equal(calls[0].take, 20);
+  assert.equal(all.payload.total, 26);
+  assert.deepEqual(all.payload.counts, { ALL: 26, PENDING: 3, APPROVED: 21, REJECTED: 2 });
+
+  const rejected = {};
+  await handleSchools({ method: "GET", url: "/api/admin/schools?status=REJECTED&page=1&sort=name-asc", headers }, rejected, config(prisma));
+  assert.deepEqual(calls[1].where, { moderationStatus: "REJECTED" });
+  assert.deepEqual(calls[1].orderBy, [{ name: "asc" }, { id: "asc" }]);
+
+  const reapproved = {};
+  await handleSchools({
+    method: "PATCH", url: "/api/admin/schools/123e4567-e89b-12d3-a456-426614174000",
+    headers: { authorization: `Bearer ${"a".repeat(40)}`, "content-type": "application/json" },
+    async *[Symbol.asyncIterator]() { yield Buffer.from('{"status":"APPROVED"}'); }
+  }, reapproved, config(prisma));
+  assert.equal(reapproved.status, 200);
+  assert.deepEqual(calls[2].where.moderationStatus, { in: ["PENDING", "REJECTED"] });
+  assert.equal(calls[2].data.publicationStatus, "PUBLISHED");
+});
+
 test("school changes require ownership and membership requests require authority", async () => {
   const response = {};
   await handleSchools(bodyRequest("/api/schools/123e4567-e89b-12d3-a456-426614174000", "PUT", { action: "save", school: validSchool }),

@@ -70,6 +70,7 @@ body.instructors-mode {
 .ins-admin-login { display: grid; max-width: 420px; gap: 16px; margin-top: 32px; }
 .ins-admin-tabs, .ins-admin-actions, .ins-admin-pagination { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 24px; }
 .ins-admin-sort { max-width: 260px; margin-top: 20px; }
+.ins-admin-school-actions { margin-top: 20px; }
 .ins-admin-card { margin-top: 16px; padding: 22px; border: 1px solid var(--ins-border); border-radius: 16px; background: var(--ins-surface); }
 .ins-admin-card h2 { margin: 0; font-size: 19px; }
 .ins-admin-card p, .ins-admin-details { color: var(--ins-muted); line-height: 1.6; overflow-wrap: anywhere; }

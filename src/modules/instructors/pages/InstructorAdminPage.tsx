@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { claimInstructor, getAdminInstructors, setInstructorStatus, type AdminInstructor, type AdminInstructorPage, type AdminInstructorSort, type AdminInstructorStatus, type InstructorStatus } from "../services/instructorService";
-import { setInstructorMetadata } from "../routes";
+import { instructorPath, setInstructorMetadata } from "../routes";
 
 const statuses: { value: AdminInstructorStatus; label: string }[] = [
   { value: "ALL", label: "Всі" },
@@ -160,7 +160,10 @@ export function InstructorAdminPage() {
     <main className="ins-main ins-content ins-admin">
       <div className="ins-admin-heading">
         <div><p className="ins-eyebrow">Roadwise</p><h1>Модерація інструкторів</h1></div>
-        {token && <button className="ins-button ins-button--outline" type="button" onClick={logout}>Вийти</button>}
+        <div className="ins-admin-actions">
+          <a className="ins-button ins-button--outline" href={instructorPath("/instructors/schools/admin")}>Модерація автошкіл</a>
+          {/* {token && <button className="ins-button ins-button--outline" type="button" onClick={logout}>Вийти</button>} */}
+        </div>
       </div>
       {!token ? (
         <form className="ins-admin-login" onSubmit={(event) => void login(event)}>

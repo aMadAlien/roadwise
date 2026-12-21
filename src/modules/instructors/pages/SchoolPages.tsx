@@ -15,6 +15,17 @@ type School = Omit<SchoolData, "shortDescription" | "description" | "email" | "w
   logoUrl: string; photoUrls: string[]; moderationStatus?: string; publicationStatus?: string;
   instructors?: { slug: string; firstName: string; lastName: string; city: string }[];
 };
+type SchoolModerationStatus = "PENDING" | "APPROVED" | "REJECTED" | "ALL";
+type SchoolAdminSort = "newest" | "oldest" | "name-asc" | "name-desc" |
+  "theory-price-asc" | "theory-price-desc" | "practice-price-asc" | "practice-price-desc";
+type SchoolAdminResult = {
+  schools: School[]; total: number; page: number; limit: number;
+  counts: Record<SchoolModerationStatus, number>;
+};
+function isSchoolAdminSort(value: string): value is SchoolAdminSort {
+  return ["newest", "oldest", "name-asc", "name-desc", "theory-price-asc", "theory-price-desc",
+    "practice-price-asc", "practice-price-desc"].includes(value);
+}
 type Membership = {
   id: string; status: string; requestedBy: string; canRespond: boolean;
   school: { slug: string; name: string };
@@ -356,39 +367,90 @@ export function SchoolInvite({ instructorSlug }: { instructorSlug: string }) {
 export function SchoolAdmin() {
   const [key, setKey] = useState("");
   const [token, setToken] = useState("");
+  const [status, setStatus] = useState<SchoolModerationStatus>("PENDING");
+  const [sort, setSort] = useState<SchoolAdminSort>("newest");
+  const [page, setPage] = useState(1);
   const [schools, setSchools] = useState<School[]>([]);
+  const [total, setTotal] = useState(0);
+  const [counts, setCounts] = useState<SchoolAdminResult["counts"] | null>(null);
   const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
   const [revision, setRevision] = useState(0);
   useEffect(() => {
     if (!token) return;
     const controller = new AbortController();
-    void request<{ schools: School[] }>("/api/admin/schools?status=PENDING", { headers: { Authorization: `Bearer ${token}` }, signal: controller.signal })
-      .then((data) => setSchools(data.schools))
-      .catch((err: unknown) => { if (!controller.signal.aborted) setError(message(err)); });
+    const params = new URLSearchParams({ status, page: String(page), sort });
+    setLoading(true);
+    setError("");
+    void request<SchoolAdminResult>(`/api/admin/schools?${params}`, { headers: { Authorization: `Bearer ${token}` }, signal: controller.signal })
+      .then((data) => { setSchools(data.schools); setTotal(data.total); setCounts(data.counts); })
+      .catch((err: unknown) => { if (!controller.signal.aborted) setError(message(err)); })
+      .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
-  }, [token, revision]);
-  async function moderate(id: string, status: string) {
+  }, [token, status, page, sort, revision]);
+  async function moderate(id: string, nextStatus: "APPROVED" | "REJECTED") {
     setError("");
     try {
       await request(`/api/admin/schools/${id}`, {
-        ...send("PATCH", { status }), headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }
+        ...send("PATCH", { status: nextStatus }), headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }
       });
-      setRevision((value) => value + 1);
+      if (status !== "ALL" && schools.length === 1 && page > 1) setPage((value) => value - 1);
+      else setRevision((value) => value + 1);
     } catch (err) { setError(message(err)); }
   }
-  return <main className="ins-main ins-content"><h1>Модерація автошкіл</h1>
-    {!token ? <form onSubmit={(e) => { e.preventDefault(); setToken(key); setKey(""); }}><label className="ins-field">Пароль адміністратора<input type="password" value={key} onChange={(e) => setKey(e.target.value)} required /></label><button className="ins-button ins-button--primary">Увійти</button></form>
-      : <><button type="button" className="ins-button ins-button--outline" onClick={() => { setToken(""); setSchools([]); }}>Вийти</button>
-        {schools.map((school) => <article className="ins-admin-card" key={school.id}>
-          <h2>{school.name}</h2><p>{school.city} · {school.address} · {school.phone}</p>
-          <p>{school.shortDescription}</p><p>{school.description}</p><p>Категорії: {school.categories.join(", ")} · {formatLabels[school.theoryFormat]}</p>
-          <p>{school.email} {school.website} {school.socialUrls.join(" ")}</p>
-          <p>Ціни: {school.theoryPrice ?? "—"} / {school.practicePrice ?? "—"} · {school.duration}</p>
-          {school.logoUrl && <img src={school.logoUrl} alt="Логотип автошколи" width="100" />}
-          {school.photoUrls.map((url) => <img key={url} src={url} alt="Фото автошколи" width="140" />)}
-          <button type="button" className="ins-button ins-button--primary" onClick={() => void moderate(school.id, "APPROVED")}>Схвалити</button>{" "}
-          <button type="button" className="ins-button ins-button--outline" onClick={() => void moderate(school.id, "REJECTED")}>Відхилити</button>
-        </article>)}</>}
+  return <main className="ins-main ins-content ins-admin">
+    <div className="ins-admin-heading"><h1>Модерація автошкіл</h1>
+      <a className="ins-button ins-button--outline" href={instructorPath("/instructors/admin")}>Модерація інструкторів</a>
+    </div>
+    {!token ? <form className="ins-admin-login" onSubmit={(e) => { e.preventDefault(); setToken(key); setKey(""); }}>
+      <label className="ins-field">Пароль адміністратора<input type="password" autoComplete="current-password" value={key} onChange={(e) => setKey(e.target.value)} required /></label>
+      <button className="ins-button ins-button--primary">Увійти</button>
+    </form> : <>
+      <div className="ins-admin-heading ins-admin-school-actions">
+        {/* <button type="button" className="ins-button ins-button--outline" onClick={() => { setToken(""); setSchools([]); setCounts(null); }}>Вийти</button> */}
+
+        <div className="ins-admin-tabs" aria-label="Статус автошкіл">
+          {([
+            ["ALL", "Всі"], ["PENDING", "На модерації"], ["APPROVED", "Схвалені"], ["REJECTED", "Відхилені"]
+          ] as const).map(([value, label]) => <button key={value} type="button"
+            className={`ins-button ${status === value ? "ins-button--primary" : "ins-button--outline"}`}
+            aria-pressed={status === value} onClick={() => {
+              if (status !== value) { setStatus(value); setPage(1); setSchools([]); }
+            }}>{label}{counts && ` (${counts[value]})`}</button>)}
+        </div>
+        <label className="ins-field ins-admin-sort">Сортування<select value={sort} onChange={(event) => {
+          const value = event.target.value;
+          if (isSchoolAdminSort(value)) {
+            setSort(value); setPage(1); setSchools([]);
+          }
+        }}>
+          <option value="newest">Спочатку нові</option><option value="oldest">Спочатку старі</option>
+          <option value="name-asc">Назва: А–Я</option><option value="name-desc">Назва: Я–А</option>
+          <option value="theory-price-asc">Теорія: від нижчої ціни</option><option value="theory-price-desc">Теорія: від вищої ціни</option>
+          <option value="practice-price-asc">Практика: від нижчої ціни</option><option value="practice-price-desc">Практика: від вищої ціни</option>
+        </select></label>
+      </div>
+      {loading && <p role="status">Завантажуємо автошколи…</p>}
+      {!loading && !error && !schools.length && <p>Автошкіл із цим статусом немає.</p>}
+      {!loading && schools.map((school) => <article className="ins-admin-card" key={school.id}>
+        <h2>{school.name}</h2><p>{school.city} · {school.address} · {school.phone}</p>
+        <p>Статус: {school.moderationStatus === "PENDING" ? "На модерації" : school.moderationStatus === "APPROVED" ? "Схвалена" : "Відхилена"} · {school.publicationStatus === "PUBLISHED" ? "Опублікована" : "Прихована"}</p>
+        <p>{school.shortDescription}</p><p>{school.description}</p><p>Категорії: {school.categories.join(", ")} · {formatLabels[school.theoryFormat]}</p>
+        <p>{school.email} {school.website} {school.socialUrls.join(" ")}</p>
+        <p>Ціни: теорія {school.theoryPrice ?? "—"} / практика {school.practicePrice ?? "—"} · {school.duration}</p>
+        {school.logoUrl && <img src={school.logoUrl} alt="Логотип автошколи" width="100" />}
+        {school.photoUrls.map((url) => <img key={url} src={url} alt="Фото автошколи" width="140" />)}
+        {(school.moderationStatus === "PENDING" || school.moderationStatus === "REJECTED") && <>
+          <button type="button" className="ins-button ins-button--primary" onClick={() => void moderate(school.id, "APPROVED")}>{school.moderationStatus === "REJECTED" ? "Схвалити повторно" : "Схвалити"}</button>{" "}
+          {school.moderationStatus === "PENDING" && <button type="button" className="ins-button ins-button--outline" onClick={() => void moderate(school.id, "REJECTED")}>Відхилити</button>}
+        </>}
+      </article>)}
+      {total > 20 && <div className="ins-admin-pagination">
+        <button type="button" className="ins-button ins-button--outline" disabled={page === 1 || loading} onClick={() => setPage((value) => value - 1)}>Назад</button>
+        <span>Сторінка {page} з {Math.ceil(total / 20)}</span>
+        <button type="button" className="ins-button ins-button--outline" disabled={page * 20 >= total || loading} onClick={() => setPage((value) => value + 1)}>Далі</button>
+      </div>}
+    </>}
     {error && <p role="alert">{error}</p>}
   </main>;
 }
