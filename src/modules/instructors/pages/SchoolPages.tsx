@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { instructorPath } from "../routes";
 import { InstructorLogin, useInstructorAuth } from "../components/InstructorAuth";
 import { PhoneInput } from "../components/PhoneInput";
+import { statusLabel } from "../statusLabels";
 
 type SchoolData = {
   name: string; shortDescription: string; description: string; city: string; address: string;
@@ -126,7 +127,7 @@ export function Memberships() {
     {!items.length && <p>Заявок і зв’язків поки немає.</p>}
     {items.map((item) => <article className="ins-admin-card" key={item.id}>
       <p>{item.instructor.firstName} {item.instructor.lastName} · {item.school.name}</p>
-      <p>{item.status === "ACCEPTED" ? "Підтверджено" : item.status === "REJECTED" ? "Відхилено" : "Очікує підтвердження"}</p>
+      <p>{item.status === "PENDING" ? "Очікує підтвердження" : statusLabel(item.status)}</p>
       {item.canRespond && <><button className="ins-button ins-button--primary" type="button" onClick={() => void act(item.id, "ACCEPTED")}>Підтвердити</button>{" "}
         <button className="ins-button ins-button--outline" type="button" onClick={() => void act(item.id, "REJECTED")}>Відхилити</button>{" "}</>}
       <button className="ins-button ins-button--outline" type="button" onClick={() => void act(item.id)}>Видалити</button>
@@ -155,7 +156,7 @@ export function MySchools() {
       {error && <p role="alert">{error}</p>}
       <div className="flex flex-col gap-3 mb-5">
         {schools.map((school) => <article className="ins-admin-card" key={school.id}>
-          <h2>{school.name || "Чернетка"}</h2><p>Модерація: {school.moderationStatus} · Публікація: {school.publicationStatus}</p>
+          <h2>{school.name || statusLabel("DRAFT")}</h2><p>Модерація: {statusLabel(school.moderationStatus || "")} · Публікація: {statusLabel(school.publicationStatus || "")}</p>
           <a className="ins-button ins-button--outline" href={instructorPath(`/instructors/schools/edit/${school.id}`)}>Редагувати</a>
         </article>)}
       </div>
@@ -275,7 +276,7 @@ export function SchoolEditor({ id }: { id?: string }) {
         <p><strong>{form.name || "Назва автошколи"}</strong> · {form.city || "Місто"} · {form.address || "Адреса"}</p>
         <p>{form.shortDescription}</p><p>Категорії: {form.categories.join(", ") || "не обрано"} · {formatLabels[form.theoryFormat] || "Формат не обрано"}</p>
         <p>Обов’язкові: назва, місто, адреса, телефон, категорії та формат навчання.</p>
-        {school && <p>Модерація: {school.moderationStatus} · Публікація: {school.publicationStatus}</p>}
+        {school && <p>Модерація: {statusLabel(school.moderationStatus || "")} · Публікація: {statusLabel(school.publicationStatus || "")}</p>}
         {error && <p className="ins-form-error" role="alert">{error}</p>}
         {notice && <p className="ins-form-notice" role="status">{notice}</p>}
         <button className="ins-button ins-button--primary mt-4" type="submit" disabled={busy}>Зберегти та надіслати</button>{" "}
@@ -399,7 +400,8 @@ export function SchoolAdmin() {
     } catch (err) { setError(message(err)); }
   }
   return <main className="ins-main ins-content ins-admin">
-    <div className="ins-admin-heading"><h1>Модерація автошкіл</h1>
+    <div className="ins-admin-heading">
+      <h1>Модерація автошкіл</h1>
       <a className="ins-button ins-button--outline" href={instructorPath("/instructors/admin")}>Модерація інструкторів</a>
     </div>
     {!token ? <form className="ins-admin-login" onSubmit={(e) => { e.preventDefault(); setToken(key); setKey(""); }}>
@@ -434,7 +436,7 @@ export function SchoolAdmin() {
       {!loading && !error && !schools.length && <p>Автошкіл із цим статусом немає.</p>}
       {!loading && schools.map((school) => <article className="ins-admin-card" key={school.id}>
         <h2>{school.name}</h2><p>{school.city} · {school.address} · {school.phone}</p>
-        <p>Статус: {school.moderationStatus === "PENDING" ? "На модерації" : school.moderationStatus === "APPROVED" ? "Схвалена" : "Відхилена"} · {school.publicationStatus === "PUBLISHED" ? "Опублікована" : "Прихована"}</p>
+        <p>Статус: {statusLabel(school.moderationStatus || "")} · {statusLabel(school.publicationStatus || "")}</p>
         <p>{school.shortDescription}</p><p>{school.description}</p><p>Категорії: {school.categories.join(", ")} · {formatLabels[school.theoryFormat]}</p>
         <p>{school.email} {school.website} {school.socialUrls.join(" ")}</p>
         <p>Ціни: теорія {school.theoryPrice ?? "—"} / практика {school.practicePrice ?? "—"} · {school.duration}</p>

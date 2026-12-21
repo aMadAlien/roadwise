@@ -4,6 +4,7 @@ import { instructorPath, setInstructorMetadata } from "../routes";
 import { createInstructor, getOwnInstructor, updateOwnInstructor, type AdminInstructor } from "../services/instructorService";
 import { InstructorLogin, useInstructorAuth } from "../components/InstructorAuth";
 import { PhoneInput } from "../components/PhoneInput";
+import { statusLabel } from "../statusLabels";
 
 interface RegistrationValues {
   firstName: string;
@@ -167,8 +168,8 @@ export function InstructorRegistrationPage() {
         <a className="ins-back-link" href={instructorPath("/instructors")}>← До каталогу інструкторів</a>
         <header className="ins-register-heading">
           <p className="ins-eyebrow">Знайди своїх учнів</p>
-          <h1>Створи профіль <span>інструктора</span></h1>
-          <p>Розкажи про свій досвід, автомобіль і умови занять. Базове розміщення профілю передбачається безкоштовним.</p>
+          <h1>Профіль <span>інструктора</span></h1>
+          <p>Розкажи про свій досвід, автомобіль і умови занять. Розміщення профілю передбачається безкоштовним.</p>
         </header>
         {!existing && !submitted && <p className="ins-form-notice mb-5" role="note">
           Профіль інструктора ще не створено. Заповни й надішли форму — профіль буде створено для твого Telegram-акаунта та передано на модерацію. Після схвалення він з’явиться в каталозі.
@@ -217,7 +218,7 @@ export function InstructorRegistrationPage() {
               </div>}
               <label className="ins-consent"><input required type="checkbox" checked={values.consent} onChange={(event) => set("consent", event.target.checked)} /><span>Погоджуюся на обробку персональних даних і публікацію наданої інформації у профілі інструктора.</span></label>
               {errors && <p className="ins-form-error" role="alert">{errors}</p>}
-              {existing && <p>Статус анкети: {existing.status}</p>}
+              {existing && <p>Статус анкети: {statusLabel(existing.status)}</p>}
               {submitted && <p className="ins-form-notice" role="status">{existing ? "Анкету оновлено." : "Анкету надіслано на модерацію. Після схвалення вона з’явиться в каталозі."}</p>}
               <button className="ins-button ins-button--primary ins-submit" type="submit" disabled={submitting || submitted}>{submitting ? "Надсилаємо…" : submitted ? "Збережено" : existing ? "Зберегти зміни" : "Надіслати анкету"} <span aria-hidden="true">→</span></button>
             </section>

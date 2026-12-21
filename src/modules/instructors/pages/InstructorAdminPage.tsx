@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { claimInstructor, getAdminInstructors, setInstructorStatus, type AdminInstructor, type AdminInstructorPage, type AdminInstructorSort, type AdminInstructorStatus, type InstructorStatus } from "../services/instructorService";
 import { instructorPath, setInstructorMetadata } from "../routes";
+import { statusLabel } from "../statusLabels";
 
 const statuses: { value: AdminInstructorStatus; label: string }[] = [
   { value: "ALL", label: "Всі" },
@@ -195,7 +196,7 @@ export function InstructorAdminPage() {
           {!loading && result?.instructors.map((instructor) => (
             <article key={instructor.id} className="ins-admin-card">
               <div className="ins-admin-card-heading">
-                <div><h2>{instructor.firstName} {instructor.lastName}</h2><p>{instructor.city} · {instructor.price} грн / {instructor.durationMinutes} хв{status === "ALL" && ` · ${statuses.find((item) => item.value === instructor.status)?.label}`}</p></div>
+                <div><h2>{instructor.firstName} {instructor.lastName}</h2><p>{instructor.city} · {instructor.price} грн / {instructor.durationMinutes} хв{status === "ALL" && ` · ${statusLabel(instructor.status)}`}</p></div>
                 <button className="ins-button ins-button--outline" type="button" aria-expanded={expanded === instructor.id} onClick={() => setExpanded(expanded === instructor.id ? "" : instructor.id)}>{expanded === instructor.id ? "Згорнути" : "Переглянути"}</button>
               </div>
               {expanded === instructor.id && <InstructorDetails instructor={instructor} token={token} />}
