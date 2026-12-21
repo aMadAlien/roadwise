@@ -49,6 +49,28 @@ test("summary shows active users and visitors with a current streak of at least 
   assert.match(html, /Поточний стрік від 2 днів<\/span><strong>1<\/strong>/);
 });
 
+test("overview includes the total Telegram-connected account count", () => {
+  context.renderSummary({
+    visitors: [], totalUniqueVisitors: 10, totalPageViews: 20,
+    totalTestsCompleted: 4, totalTestStarts: 5, completionRate: 80,
+    telegramUserCount: 7, telegramStatusAvailable: true
+  });
+  assert.match(elements.get("#summary-cards").innerHTML, /Користувачі з Telegram<\/span><strong>7<\/strong>/);
+});
+
+test("daily activity shows returning-visitor percentage instead of page views", () => {
+  context.renderDays({
+    daily: {
+      "2026-03-02": { repeatVisitors: 1, uniqueVisitors: 4, views: 17 },
+      "2026-03-01": { repeatVisitors: 0, uniqueVisitors: 0, views: 0 }
+    }
+  });
+  const html = elements.get("#days-table").innerHTML;
+  assert.match(html, /<td>25%<\/td>\s*<td>4<\/td>/);
+  assert.match(html, /<td>—<\/td>\s*<td>0<\/td>/);
+  assert.doesNotMatch(html, /<td>17<\/td>/);
+});
+
 test("monthly summary renders month totals across calendar month boundaries", () => {
   context.renderMonthly({
     daily: {

@@ -70,7 +70,7 @@ test("completed tests are recorded per visitor and leaderboard scores are saved 
     const base = `http://127.0.0.1:${port}`;
     server = spawn(process.execPath, ["--import", pathToFileURL(telegramMockPath).href, "server.mjs"], {
       cwd: directory,
-      env: { ...process.env, PORT: String(port), ANALYTICS_KEY: "test-key", TELEGRAM_BOT_TOKEN: "test-token", TELEGRAM_CHAT_ID: "test-chat", TELEGRAM_WEBHOOK_URL: "", TELEGRAM_WEBHOOK_SECRET: "" },
+      env: { ...process.env, PORT: String(port), DATABASE_URL: "", ANALYTICS_KEY: "test-key", TELEGRAM_BOT_TOKEN: "test-token", TELEGRAM_CHAT_ID: "test-chat", TELEGRAM_WEBHOOK_URL: "", TELEGRAM_WEBHOOK_SECRET: "" },
       stdio: ["ignore", "pipe", "pipe"]
     });
     let output = "";
@@ -235,7 +235,13 @@ test("completed tests are recorded per visitor and leaderboard scores are saved 
     const outsiderId = (11).toString(16).padStart(32, "0");
     const outsiderResponse = await fetch(`${base}/api/leaderboard`, { headers: { Cookie: `roadwise_visitor=${outsiderId}` } });
     assert.equal((await outsiderResponse.json()).profile.rank, 11);
+    assert.equal((await post(firstId, { event: "page_view" })).status, 204);
+    assert.equal((await post(secondId, { event: "page_view" })).status, 204);
     const data = await (await fetch(`${base}/api/analytics`, { headers: { "x-analytics-key": "test-key" } })).json();
+    const today = new Date().toISOString().slice(0, 10);
+    assert.equal(data.daily[today].uniqueVisitors, 2);
+    assert.equal(data.daily[today].repeatVisitors, 1);
+    assert.equal(data.telegramUserCount, null);
     const first = data.visitors.find((visitor) => visitor.id === firstId);
     const second = data.visitors.find((visitor) => visitor.id === secondId);
     assert.deepEqual(first.completedTests.map(({ mode, topic, category, ticket }) => ({ mode, topic, category, ticket })), [

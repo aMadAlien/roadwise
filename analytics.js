@@ -70,6 +70,8 @@ function renderSummary(data) {
   const cards = [
     ["Унікальні користувачі", data.totalUniqueVisitors, "За весь період"],
     ["Постійні користувачі", repeatVisitors, "Активність у 2+ різні дні"],
+    ["Користувачі з Telegram", data.telegramUserCount ?? "—",
+      data.telegramStatusAvailable === false ? "База даних недоступна" : "Усього Telegram-акаунтів"],
     ["Перегляди сторінок", data.totalPageViews, "Усього"],
     ["Завершення тестів", `${formatNumber(data.totalTestsCompleted)} / ${formatNumber(data.totalTestStarts)}`, `Завершення від розпочатих: ${data.completionRate}%`],
     ["Активні за 7 днів", weeklyActiveVisitors, "2+ дні поспіль і 5+ завершених тестів за останні 7 календарних днів (UTC); за наявними даними"],
@@ -223,7 +225,7 @@ function renderDays(data) {
     ? days.map(([date, activity]) => `
       <tr>
         <td>${escapeHtml(dayLabel(date))}</td>
-        <td>${formatNumber(activity.views)}</td>
+        <td>${activity.uniqueVisitors ? formatPercent((activity.repeatVisitors || 0) / activity.uniqueVisitors * 100) : "—"}</td>
         <td>${formatNumber(activity.uniqueVisitors)}</td>
         <td>${formatNumber(activity.newVisitors)}</td>
         <td>${formatNumber(activity.testStarts)}</td>
