@@ -40,7 +40,7 @@ export function isInstructorRoute(pathname: string) {
 
 export function InstructorPlatform({ onReady }: { onReady: () => void }) {
   const route = instructorRoute(instructorPagePath(window.location.pathname));
-  const { session } = useInstructorAuth();
+  // const { session } = useInstructorAuth();
 
   useEffect(() => {
     document.body.classList.add("instructors-mode");
@@ -64,12 +64,7 @@ export function InstructorPlatform({ onReady }: { onReady: () => void }) {
 
           <InstructorHeaderLinks />
         </nav>
-        {
-          session?.authenticated ?
-            <a className="ins-header-cta" href={instructorPath("/instructors/profile")}>Мій профіль <span aria-hidden="true">↗</span></a>
-            :
-            <a className="ins-header-cta" href={instructorPath("/instructors/register")}>Створити профіль <span aria-hidden="true">↗</span></a>
-        }
+        <AuthenticatedHeaderLinks />
 
       </header>
       {route.page === "catalog" && <InstructorCatalogPage onReady={onReady} />}
@@ -101,5 +96,16 @@ const InstructorHeaderLinks = () => {
       {/* <a className={route.page === "profile" ? "is-active" : ""} href={instructorPath("/instructors/profile")}>Мій профіль</a> */}
       <a className={route.page === "memberships" ? "is-active" : ""} href={instructorPath("/instructors/memberships")}>Заявки</a>
     </>
+  );
+};
+
+const AuthenticatedHeaderLinks = () => {
+  const { session } = useInstructorAuth();
+
+  if (!session?.authenticated) return (
+    <a className="ins-header-cta" href={instructorPath("/instructors/register")}>Створити профіль <span aria-hidden="true">↗</span></a>
+  );
+  return (
+    <a className="ins-header-cta" href={instructorPath("/instructors/profile")}>Мій профіль <span aria-hidden="true">↗</span></a>
   );
 };

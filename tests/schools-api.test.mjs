@@ -57,7 +57,7 @@ test("public school search exposes only approved published schools", async () =>
     drivingSchool: { findMany: async (value) => {
       query = value;
       return [{ id: "private-id", slug: "school-one", ...validSchool, moderationStatus: "APPROVED",
-        publicationStatus: "PUBLISHED", createdAt: new Date(), updatedAt: new Date(), images: [] }];
+        publicationStatus: "PUBLISHED", moderationNote: "private reason", createdAt: new Date(), updatedAt: new Date(), images: [] }];
     } }
   }));
   assert.equal(response.status, 200);
@@ -65,6 +65,7 @@ test("public school search exposes only approved published schools", async () =>
   assert.equal(query.where.publicationStatus, "PUBLISHED");
   assert.equal(query.where.categories.has, "B");
   assert.equal(response.payload.schools[0].id, undefined);
+  assert.equal(response.payload.schools[0].moderationNote, undefined);
 });
 
 test("school moderation lists all statuses with counts, sorting and pagination and can reapprove rejected schools", async () => {
@@ -112,6 +113,46 @@ test("school changes require ownership and membership requests require authority
   await handleSchools(bodyRequest("/api/schools/123e4567-e89b-12d3-a456-426614174000", "PUT", { action: "save", school: validSchool }),
     response, config({ drivingSchool: {} }, { telegramUser: null }));
   assert.equal(response.status, 401);
+});
+
+test("school moderation comments can be saved privately without changing status", async () => {
+  const response = {};
+  let update;
+  const adminKey = "a".repeat(40);
+  await handleSchools({
+    method: "PATCH", url: "/api/admin/schools/123e4567-e89b-12d3-a456-426614174000",
+    headers: { authorization: `Bearer ${adminKey}`, "content-type": "application/json" },
+    async *[Symbol.asyncIterator]() { yield Buffer.from('{"moderationNote":"Додайте адресу школи."}'); }
+  }, response, config({ drivingSchool: { updateMany: async (query) => { update = query; return { count: 1 }; } } }));
+  assert.equal(response.status, 200);
+  assert.deepEqual(update.where, { id: "123e4567-e89b-12d3-a456-426614174000" });
+  assert.deepEqual(update.data, { moderationNote: "Додайте адресу школи." });
+
+  const emptyReason = {};
+  await handleSchools({
+    method: "PATCH", url: "/api/admin/schools/123e4567-e89b-12d3-a456-426614174000",
+    headers: { authorization: `Bearer ${adminKey}`, "content-type": "application/json" },
+    async *[Symbol.asyncIterator]() { yield Buffer.from('{"status":"REJECTED","moderationNote":"  "}'); }
+  }, emptyReason, config({ drivingSchool: { updateMany: async () => assert.fail("school rejected without a reason") } }));
+  assert.equal(emptyReason.status, 400);
+});
+
+test("school owner can read private moderation feedback", async () => {
+  const response = {};
+  let query;
+  await handleSchools({
+    method: "GET", url: "/api/schools/mine", headers: {}, telegramUser: { telegramId: "123456789" }
+  }, response, config({
+    drivingSchool: { findMany: async (value) => {
+      query = value;
+      return [{ id: "school-id", slug: "school-one", ...validSchool, moderationStatus: "REJECTED",
+        publicationStatus: "HIDDEN", moderationNote: "Додайте адресу школи.", createdAt: new Date(),
+        updatedAt: new Date(), images: [] }];
+    } }
+  }));
+  assert.equal(response.status, 200);
+  assert.equal(query.select.moderationNote, true);
+  assert.equal(response.payload.schools[0].moderationNote, "Додайте адресу школи.");
 });
 
 test("school membership requires approval from the party receiving the request", async () => {

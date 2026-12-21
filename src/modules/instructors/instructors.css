@@ -71,6 +71,7 @@ body.instructors-mode {
 .ins-admin-tabs, .ins-admin-actions, .ins-admin-pagination { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 24px; }
 .ins-admin-sort { max-width: 260px; margin-top: 20px; }
 .ins-admin-school-actions { margin-top: 20px; }
+.ins-admin-note { max-width: 720px; margin: 16px 0 10px; }
 .ins-admin-card { margin-top: 16px; padding: 22px; border: 1px solid var(--ins-border); border-radius: 16px; background: var(--ins-surface); }
 .ins-admin-card h2 { margin: 0; font-size: 19px; }
 .ins-admin-card p, .ins-admin-details { color: var(--ins-muted); line-height: 1.6; overflow-wrap: anywhere; }
@@ -248,7 +249,7 @@ body.instructors-mode {
 .ins-contact-card .ins-button { min-height: 39px; font-size: 12px; }
 .ins-profile-columns { display: grid; grid-template-columns: minmax(0, 1fr) 280px; align-items: start; gap: 20px; margin-top: 22px; }
 .ins-profile-details { display: grid; gap: 14px; }
-.ins-profile-section { padding: 20px; border: 1px solid var(--ins-border); border-radius: 15px; background: var(--ins-surface); }
+.ins-profile-section { margin-top: 20px; padding: 20px; border: 1px solid var(--ins-border); border-radius: 15px; background: var(--ins-surface); }
 .ins-profile-section .ins-eyebrow { margin-bottom: 6px; }
 .ins-profile-section h2 { margin: 0 0 9px; font-family: Arsenal, sans-serif; font-size: 24px; }
 .ins-profile-section > p:not(.ins-eyebrow) { margin: 0; color: var(--ins-muted); font-size: 12px; line-height: 1.8; }
@@ -284,7 +285,7 @@ body.instructors-mode {
 .ins-consent { display: flex; align-items: flex-start; gap: 10px; margin-top: 18px; color: var(--ins-muted); font-size: 12px; line-height: 1.6; cursor: pointer; }
 .ins-consent input { width: 16px; height: 16px; flex: 0 0 auto; margin: 1px 0 0; accent-color: #68a87b; }
 .ins-form-error,
-.ins-form-notice { margin: 12px 0 0; padding: 10px 12px; border-radius: 9px; font-size: 11px; line-height: 1.6; }
+.ins-form-notice { margin: 12px 0 20px; padding: 10px 12px; border-radius: 9px; font-size: 11px; line-height: 1.6; }
 .ins-form-error { border: 1px solid #8e5551; background: rgb(185 74 81 / 12%); color: #ffa9a3; }
 .ins-form-notice { border: 1px solid #64704f; background: rgb(242 207 128 / 7%); color: #e4d8b8; }
 .ins-submit { margin-top: 17px; }

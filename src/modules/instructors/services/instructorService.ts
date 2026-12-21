@@ -22,6 +22,7 @@ export interface AdminInstructor extends Omit<Instructor, "email"> {
   email: string | null;
   updatedAt: string;
   ownerTelegramId: string | null;
+  moderationNote: string | null;
 }
 
 export interface AdminInstructorPage {
@@ -89,11 +90,13 @@ export async function getAdminInstructors(key: string, status: AdminInstructorSt
   return await responseJson(response) as AdminInstructorPage;
 }
 
-export async function setInstructorStatus(key: string, id: string, status: InstructorStatus): Promise<void> {
+export async function updateInstructorModeration(
+  key: string, id: string, update: { status?: InstructorStatus; moderationNote?: string }
+): Promise<void> {
   await responseJson(await fetch(`/api/admin/instructors/${encodeURIComponent(id)}`, {
     method: "PATCH",
     headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ status })
+    body: JSON.stringify(update)
   }));
 }
 

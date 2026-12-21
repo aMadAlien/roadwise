@@ -71,7 +71,7 @@ test("public catalog only queries approved instructors and omits private email",
         if (query.distinct) return [{ city: "Київ" }];
         if (query.skip !== undefined) return [{
           slug: "olena-koval", firstName: "Олена", lastName: "Коваль", email: "private@example.com",
-          ownerTelegramId: 123456789n, images: [], districts: ["Подільський"], categories: ["B"]
+          ownerTelegramId: 123456789n, moderationNote: "private reason", images: [], districts: ["Подільський"], categories: ["B"]
         }];
         if (query.select?.districts) return [{ districts: ["Подільський"] }];
         return [{
@@ -93,6 +93,7 @@ test("public catalog only queries approved instructors and omits private email",
   assert.equal(calls[1].where.status, "APPROVED");
   assert.equal(response.payload.instructors[0].email, undefined);
   assert.equal(response.payload.instructors[0].ownerTelegramId, undefined);
+  assert.equal(response.payload.instructors[0].moderationNote, undefined);
   assert.doesNotThrow(() => JSON.stringify(response.payload));
   assert.equal(response.payload.total, 1);
 });
@@ -243,6 +244,53 @@ test("moderation endpoints require the admin key and only accept status changes"
   );
   assert.equal(authorizedResponse.status, 200);
   assert.deepEqual(authorizedResponse.payload, { status: "APPROVED" });
+});
+
+test("instructor moderator notes are private and can be saved with a rejection", async () => {
+  const response = {};
+  let update;
+  const adminKey = "a".repeat(40);
+  const config = {
+    prisma: { instructor: { updateMany: async (query) => { update = query; return { count: 1 }; } } },
+    sendJson: (res, status, payload) => { res.status = status; res.payload = payload; },
+    reportCriticalError: () => {}, adminKey
+  };
+  const missingNote = {};
+  await handleInstructors({
+    method: "PATCH", url: "/api/admin/instructors/123e4567-e89b-12d3-a456-426614174000",
+    headers: { authorization: `Bearer ${adminKey}` },
+    async *[Symbol.asyncIterator]() { yield Buffer.from('{"status":"REJECTED"}'); }
+  }, missingNote, config);
+  assert.equal(missingNote.status, 400);
+  assert.equal(update, undefined);
+
+  await handleInstructors({
+    method: "PATCH", url: "/api/admin/instructors/123e4567-e89b-12d3-a456-426614174000",
+    headers: { authorization: `Bearer ${adminKey}` },
+    async *[Symbol.asyncIterator]() { yield Buffer.from(JSON.stringify({ status: "REJECTED", moderationNote: "  Додайте фото автомобіля.  " })); }
+  }, response, config);
+  assert.equal(response.status, 200);
+  assert.deepEqual(update.data, { status: "REJECTED", moderationNote: "Додайте фото автомобіля." });
+});
+
+test("instructor owner can read moderator note while public results cannot", async () => {
+  const response = {};
+  let query;
+  const adminKey = "a".repeat(40);
+  await handleInstructors({
+    method: "GET", url: "/api/instructors/me", headers: {}, telegramUser: { telegramId: "123456789" }
+  }, response, {
+    prisma: { instructor: { findUnique: async (value) => {
+      query = value;
+      return { id: "instructor-id", slug: "instructor-one", status: "REJECTED", email: null, updatedAt: new Date(),
+        moderationNote: "Додайте фото автомобіля.", ownerTelegramId: 123456789n, images: [], memberships: [] };
+    } } },
+    sendJson: (res, status, payload) => { res.status = status; res.payload = payload; },
+    reportCriticalError: () => {}, allowSubmission: () => true, adminKey
+  });
+  assert.equal(response.status, 200);
+  assert.equal(query.select.moderationNote, true);
+  assert.equal(response.payload.instructor.moderationNote, "Додайте фото автомобіля.");
 });
 
 test("admin can paginate deactivated instructors and deactivate an approved instructor", async () => {

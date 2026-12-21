@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { claimInstructor, getAdminInstructors, setInstructorStatus, type AdminInstructor, type AdminInstructorPage, type AdminInstructorSort, type AdminInstructorStatus, type InstructorStatus } from "../services/instructorService";
+import { claimInstructor, getAdminInstructors, updateInstructorModeration, type AdminInstructor, type AdminInstructorPage, type AdminInstructorSort, type AdminInstructorStatus, type InstructorStatus } from "../services/instructorService";
 import { instructorPath, setInstructorMetadata } from "../routes";
 import { statusLabel } from "../statusLabels";
 
@@ -67,6 +67,7 @@ export function InstructorAdminPage() {
   const [page, setPage] = useState(1);
   const [result, setResult] = useState<AdminInstructorPage | null>(null);
   const [counts, setCounts] = useState<AdminInstructorPage["counts"] | null>(null);
+  const [notes, setNotes] = useState<Record<string, string>>({});
   const [expanded, setExpanded] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -114,12 +115,15 @@ export function InstructorAdminPage() {
     }
   }
 
-  async function update(instructor: AdminInstructor, next: InstructorStatus) {
+  async function update(instructor: AdminInstructor, next?: InstructorStatus) {
     if (busy) return;
     setBusy(true);
     setError("");
     try {
-      await setInstructorStatus(token, instructor.id, next);
+      await updateInstructorModeration(token, instructor.id, {
+        ...(next ? { status: next } : {}),
+        moderationNote: notes[instructor.id] ?? instructor.moderationNote ?? ""
+      });
       setExpanded("");
       if (status !== "ALL" && result && result.instructors.length === 1 && page > 1) setPage(page - 1);
       else setRevision((value) => value + 1);
@@ -150,6 +154,7 @@ export function InstructorAdminPage() {
     setPassword("");
     setResult(null);
     setCounts(null);
+    setNotes({});
     setExpanded("");
     setPage(1);
     setStatus("PENDING");
@@ -200,11 +205,19 @@ export function InstructorAdminPage() {
                 <button className="ins-button ins-button--outline" type="button" aria-expanded={expanded === instructor.id} onClick={() => setExpanded(expanded === instructor.id ? "" : instructor.id)}>{expanded === instructor.id ? "Згорнути" : "Переглянути"}</button>
               </div>
               {expanded === instructor.id && <InstructorDetails instructor={instructor} token={token} />}
+              <label className="ins-field ins-admin-note">Приватний коментар власнику<textarea
+                maxLength={1000} rows={3}
+                value={notes[instructor.id] ?? instructor.moderationNote ?? ""}
+                onChange={(event) => setNotes((current) => ({ ...current, [instructor.id]: event.target.value }))}
+                placeholder="Поясни, що потрібно виправити. Коментар бачить лише власник і адміністратори."
+              /></label>
+              <button className="ins-button ins-button--outline" type="button" disabled={busy}
+                onClick={() => void update(instructor)}>Зберегти коментар</button>
               <div className="ins-admin-actions">
                 {!instructor.ownerTelegramId && <button className="ins-button ins-button--outline" disabled={busy} type="button" onClick={() => void claim(instructor)}>Прив’язати власника</button>}
                 {instructor.status !== "APPROVED" && <button className="ins-button ins-button--primary" disabled={busy} type="button" onClick={() => void update(instructor, "APPROVED")}>{instructor.status === "DEACTIVATED" ? "Активувати" : "Схвалити"}</button>}
                 {instructor.status === "APPROVED" && <button className="ins-button ins-button--outline" disabled={busy} type="button" onClick={() => void update(instructor, "DEACTIVATED")}>Деактивувати</button>}
-                {instructor.status === "PENDING" && <button className="ins-button ins-button--outline" disabled={busy} type="button" onClick={() => void update(instructor, "REJECTED")}>Відхилити</button>}
+                {instructor.status === "PENDING" && <button className="ins-button ins-button--outline" disabled={busy} type="button" onClick={() => void update(instructor, "REJECTED")}>Відхилити з коментарем</button>}
               </div>
             </article>
           ))}

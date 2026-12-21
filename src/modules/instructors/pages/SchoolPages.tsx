@@ -14,6 +14,7 @@ type School = Omit<SchoolData, "shortDescription" | "description" | "email" | "w
   id: string; slug: string; shortDescription: string | null; description: string | null;
   email: string | null; website: string | null; duration: string | null;
   logoUrl: string; photoUrls: string[]; moderationStatus?: string; publicationStatus?: string;
+  moderationNote?: string | null;
   instructors?: { slug: string; firstName: string; lastName: string; city: string }[];
 };
 type SchoolModerationStatus = "PENDING" | "APPROVED" | "REJECTED" | "ALL";
@@ -157,6 +158,7 @@ export function MySchools() {
       <div className="flex flex-col gap-3 mb-5">
         {schools.map((school) => <article className="ins-admin-card" key={school.id}>
           <h2>{school.name || statusLabel("DRAFT")}</h2><p>Модерація: {statusLabel(school.moderationStatus || "")} · Публікація: {statusLabel(school.publicationStatus || "")}</p>
+          {school.moderationNote && <p className="ins-form-notice" role="note"><strong>Коментар модератора:</strong> {school.moderationNote}</p>}
           <a className="ins-button ins-button--outline" href={instructorPath(`/instructors/schools/edit/${school.id}`)}>Редагувати</a>
         </article>)}
       </div>
@@ -277,6 +279,7 @@ export function SchoolEditor({ id }: { id?: string }) {
         <p>{form.shortDescription}</p><p>Категорії: {form.categories.join(", ") || "не обрано"} · {formatLabels[form.theoryFormat] || "Формат не обрано"}</p>
         <p>Обов’язкові: назва, місто, адреса, телефон, категорії та формат навчання.</p>
         {school && <p>Модерація: {statusLabel(school.moderationStatus || "")} · Публікація: {statusLabel(school.publicationStatus || "")}</p>}
+        {school?.moderationNote && <p className="ins-form-notice" role="note"><strong>Коментар модератора:</strong> {school.moderationNote}</p>}
         {error && <p className="ins-form-error" role="alert">{error}</p>}
         {notice && <p className="ins-form-notice" role="status">{notice}</p>}
         <button className="ins-button ins-button--primary mt-4" type="submit" disabled={busy}>Зберегти та надіслати</button>{" "}
@@ -372,6 +375,7 @@ export function SchoolAdmin() {
   const [sort, setSort] = useState<SchoolAdminSort>("newest");
   const [page, setPage] = useState(1);
   const [schools, setSchools] = useState<School[]>([]);
+  const [notes, setNotes] = useState<Record<string, string>>({});
   const [total, setTotal] = useState(0);
   const [counts, setCounts] = useState<SchoolAdminResult["counts"] | null>(null);
   const [error, setError] = useState("");
@@ -389,11 +393,14 @@ export function SchoolAdmin() {
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
   }, [token, status, page, sort, revision]);
-  async function moderate(id: string, nextStatus: "APPROVED" | "REJECTED") {
+  async function moderate(school: School, nextStatus?: "APPROVED" | "REJECTED") {
     setError("");
     try {
-      await request(`/api/admin/schools/${id}`, {
-        ...send("PATCH", { status: nextStatus }), headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }
+      await request(`/api/admin/schools/${school.id}`, {
+        ...send("PATCH", {
+          ...(nextStatus ? { status: nextStatus } : {}),
+          moderationNote: notes[school.id] ?? school.moderationNote ?? ""
+        }), headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }
       });
       if (status !== "ALL" && schools.length === 1 && page > 1) setPage((value) => value - 1);
       else setRevision((value) => value + 1);
@@ -442,9 +449,16 @@ export function SchoolAdmin() {
         <p>Ціни: теорія {school.theoryPrice ?? "—"} / практика {school.practicePrice ?? "—"} · {school.duration}</p>
         {school.logoUrl && <img src={school.logoUrl} alt="Логотип автошколи" width="100" />}
         {school.photoUrls.map((url) => <img key={url} src={url} alt="Фото автошколи" width="140" />)}
+        <label className="ins-field ins-admin-note">Приватний коментар власнику<textarea
+          maxLength={1000} rows={3}
+          value={notes[school.id] ?? school.moderationNote ?? ""}
+          onChange={(event) => setNotes((current) => ({ ...current, [school.id]: event.target.value }))}
+          placeholder="Поясни, що потрібно виправити. Коментар бачить лише власник і адміністратори."
+        /></label>
+        <button type="button" className="ins-button ins-button--outline" onClick={() => void moderate(school)}>Зберегти коментар</button>
         {(school.moderationStatus === "PENDING" || school.moderationStatus === "REJECTED") && <>
-          <button type="button" className="ins-button ins-button--primary" onClick={() => void moderate(school.id, "APPROVED")}>{school.moderationStatus === "REJECTED" ? "Схвалити повторно" : "Схвалити"}</button>{" "}
-          {school.moderationStatus === "PENDING" && <button type="button" className="ins-button ins-button--outline" onClick={() => void moderate(school.id, "REJECTED")}>Відхилити</button>}
+          <button type="button" className="ins-button ins-button--primary" onClick={() => void moderate(school, "APPROVED")}>{school.moderationStatus === "REJECTED" ? "Схвалити повторно" : "Схвалити"}</button>{" "}
+          {school.moderationStatus === "PENDING" && <button type="button" className="ins-button ins-button--outline" onClick={() => void moderate(school, "REJECTED")}>Відхилити з коментарем</button>}
         </>}
       </article>)}
       {total > 20 && <div className="ins-admin-pagination">

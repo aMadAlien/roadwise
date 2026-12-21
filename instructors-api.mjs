@@ -197,7 +197,7 @@ const publicSelect = {
 
 function publicInstructor(item, admin = false, owner = false) {
   const prefix = owner ? "/api/instructors/my-images/" : admin ? "/api/admin/instructors/images/" : "/api/instructors/images/";
-  const { images, memberships, id, status, email, updatedAt, ownerTelegramId, ...publicData } = item;
+  const { images, memberships, id, status, email, updatedAt, ownerTelegramId, moderationNote, ...publicData } = item;
   const result = {
     ...publicData,
     schools: (memberships || []).map((membership) => membership.school),
@@ -205,6 +205,7 @@ function publicInstructor(item, admin = false, owner = false) {
     carPhotoUrls: images.filter((image) => image.kind === "car").map((image) => `${prefix}${image.id}`)
   };
   if (admin || owner) Object.assign(result, { id, status, email, updatedAt,
+    moderationNote: moderationNote || null,
     ...(admin ? { ownerTelegramId: item.ownerTelegramId?.toString() || null } : {}) });
   return result;
 }
@@ -312,7 +313,7 @@ export async function handleInstructors(request, response, { prisma, sendJson, r
       const ownerTelegramId = BigInt(request.telegramUser.telegramId);
       const instructor = await prisma.instructor.findUnique({
         where: { ownerTelegramId },
-        select: { ...publicSelect, id: true, status: true, email: true, updatedAt: true }
+        select: { ...publicSelect, id: true, status: true, email: true, updatedAt: true, moderationNote: true }
       });
       if (!instructor) {
         sendJson(response, 404, { error: "Анкету не знайдено." });
@@ -410,7 +411,8 @@ export async function handleInstructors(request, response, { prisma, sendJson, r
       if (!Object.hasOwn(orders, sort)) throw new InputError("Некоректне сортування.");
       const limit = 20;
       const [items, groups] = await Promise.all([prisma.instructor.findMany({
-        where: status === "ALL" ? {} : { status }, select: { ...publicSelect, id: true, status: true, email: true, updatedAt: true },
+        where: status === "ALL" ? {} : { status },
+        select: { ...publicSelect, id: true, status: true, email: true, updatedAt: true, moderationNote: true },
         orderBy: orders[sort], skip: (page - 1) * limit, take: limit
       }), prisma.instructor.groupBy({ by: ["status"], _count: { _all: true } })]);
       const counts = { ALL: 0, PENDING: 0, APPROVED: 0, REJECTED: 0, DEACTIVATED: 0 };
@@ -442,10 +444,22 @@ export async function handleInstructors(request, response, { prisma, sendJson, r
     }
     if (isAdmin && adminMatch && request.method === "PATCH") {
       const payload = await readJson(request);
-      if (!payload || Object.keys(payload).length !== 1 || !["APPROVED", "REJECTED", "PENDING", "DEACTIVATED"].includes(payload.status)) {
+      if (!payload || typeof payload !== "object" || Array.isArray(payload) ||
+          Object.keys(payload).some((key) => !["status", "moderationNote"].includes(key)) ||
+          !Object.keys(payload).length ||
+          (payload.status !== undefined && !["APPROVED", "REJECTED", "PENDING", "DEACTIVATED"].includes(payload.status)) ||
+          (payload.moderationNote !== undefined && (typeof payload.moderationNote !== "string" ||
+            payload.moderationNote.trim().length > 1000 || /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(payload.moderationNote)))) {
         throw new InputError("Некоректний статус.");
       }
-      const result = await prisma.instructor.updateMany({ where: { id: adminMatch[1] }, data: { status: payload.status } });
+      if (payload.status === "REJECTED" && !payload.moderationNote?.trim()) {
+        throw new InputError("Додайте приватний коментар із причиною відхилення.");
+      }
+      const data = {
+        ...(payload.status ? { status: payload.status } : {}),
+        ...(payload.moderationNote !== undefined ? { moderationNote: payload.moderationNote.trim() || null } : {})
+      };
+      const result = await prisma.instructor.updateMany({ where: { id: adminMatch[1] }, data });
       if (!result.count) sendJson(response, 404, { error: "Анкету не знайдено." });
       else sendJson(response, 200, { status: payload.status });
       return true;

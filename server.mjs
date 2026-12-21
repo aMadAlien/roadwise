@@ -519,29 +519,41 @@ async function publicAnalytics() {
   const authenticatedVisitors = new Set();
   const visitorIds = Object.keys(analytics.visitors);
   let telegramStatusAvailable = Boolean(databasePool);
-  if (databasePool && visitorIds.length) {
+  let telegramUserCount = null;
+  if (databasePool) {
     try {
       const result = await databasePool.query(
-        "SELECT visitor_id FROM users WHERE visitor_id = ANY($1::text[])",
+        `SELECT COUNT(*)::int AS total,
+          COALESCE(array_agg(visitor_id) FILTER (WHERE visitor_id = ANY($1::text[])), ARRAY[]::text[]) AS visitor_ids
+         FROM users`,
         [visitorIds]
       );
-      for (const row of result.rows) authenticatedVisitors.add(row.visitor_id);
+      telegramUserCount = result.rows[0]?.total ?? 0;
+      for (const visitorId of result.rows[0]?.visitor_ids || []) authenticatedVisitors.add(visitorId);
     } catch (error) {
       telegramStatusAvailable = false;
       void reportCriticalError(error, "analytics-telegram-status");
     }
   }
-  const daily = Object.fromEntries(Object.entries(analytics.daily).map(([date, value]) => [date, {
-    views: value.views,
-    uniqueVisitors: (value.visitors || []).length,
-    newVisitors: value.newVisitors || 0,
-    returningVisitors: value.returningVisitors || 0,
-    testStarts: value.testStarts || 0,
-    testsCompleted: value.testsCompleted || 0,
-    questionsAnswered: value.questionsAnswered || 0,
-    modes: value.modes || {},
-    topics: value.topics || {}
-  }]));
+  const daily = Object.fromEntries(Object.entries(analytics.daily).map(([date, value]) => {
+    const dayVisitors = value.visitors || [];
+    const repeatVisitors = dayVisitors.filter((visitorId) => {
+      const firstSeen = analytics.visitors[visitorId]?.firstSeen;
+      return typeof firstSeen === "string" && firstSeen.slice(0, 10) < date;
+    }).length;
+    return [date, {
+      views: value.views,
+      uniqueVisitors: dayVisitors.length,
+      repeatVisitors,
+      newVisitors: value.newVisitors || 0,
+      returningVisitors: value.returningVisitors || 0,
+      testStarts: value.testStarts || 0,
+      testsCompleted: value.testsCompleted || 0,
+      questionsAnswered: value.questionsAnswered || 0,
+      modes: value.modes || {},
+      topics: value.topics || {}
+    }];
+  }));
   const visitorDates = new Map();
   for (const [date, value] of Object.entries(analytics.daily)) {
     for (const visitorId of value.visitors || []) {
@@ -599,6 +611,7 @@ async function publicAnalytics() {
     totalRatings: analytics.totalRatings,
     ratings: analytics.ratings,
     telegramStatusAvailable,
+    telegramUserCount,
     completionRate: analytics.totalTestStarts ? Math.round((analytics.totalTestsCompleted / analytics.totalTestStarts) * 100) : 0,
     daily,
     visitors

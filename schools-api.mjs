@@ -111,12 +111,13 @@ async function json(request) {
 }
 
 function schoolResult(school, owner = false, admin = false) {
-  const { images, ...data } = school;
+  const { images, moderationNote, ...data } = school;
   const prefix = admin ? "/api/admin/schools/images/" : "/api/schools/images/";
   return {
     ...data,
     logoUrl: images.find((image) => image.kind === "logo") ? `${prefix}${images.find((image) => image.kind === "logo").id}` : "",
     photoUrls: images.filter((image) => image.kind === "gallery").map((image) => `${prefix}${image.id}`),
+    ...(owner || admin ? { moderationNote: moderationNote || null } : {}),
     ...(owner || admin ? {} : { id: undefined })
   };
 }
@@ -171,7 +172,7 @@ export async function handleSchools(request, response, { prisma, sendJson, repor
     if (pathname === "/api/schools/mine" && request.method === "GET") {
       const schools = await prisma.drivingSchool.findMany({
         where: { ownerTelegramId: ownerId(request) },
-        select: { ...publicSchool, moderationStatus: true, publicationStatus: true }
+        select: { ...publicSchool, moderationStatus: true, publicationStatus: true, moderationNote: true }
       });
       sendJson(response, 200, { schools: schools.map((school) => schoolResult(school, true)) });
       return true;
@@ -184,7 +185,7 @@ export async function handleSchools(request, response, { prisma, sendJson, repor
       const school = await prisma.drivingSchool.create({
         data: { ...data, ownerTelegramId, slug: `school-${crypto.randomBytes(12).toString("hex")}`,
           publicationStatus: body.action === "submit" ? "HIDDEN" : "DRAFT" },
-        select: { ...publicSchool, moderationStatus: true, publicationStatus: true }
+        select: { ...publicSchool, moderationStatus: true, publicationStatus: true, moderationNote: true }
       });
       sendJson(response, 201, { school: schoolResult(school, true) });
       return true;
@@ -204,7 +205,7 @@ export async function handleSchools(request, response, { prisma, sendJson, repor
       const school = await prisma.drivingSchool.update({
         where: { id: previous.id }, data: { ...data, publicationStatus,
           ...(body.action === "submit" && previous.moderationStatus === "REJECTED" ? { moderationStatus: "PENDING" } : {}) },
-        select: { ...publicSchool, moderationStatus: true, publicationStatus: true }
+        select: { ...publicSchool, moderationStatus: true, publicationStatus: true, moderationNote: true }
       });
       sendJson(response, 200, { school: schoolResult(school, true) });
       return true;
@@ -274,7 +275,7 @@ export async function handleSchools(request, response, { prisma, sendJson, repor
       const where = status === "ALL" ? {} : { moderationStatus: status };
       const [schools, groups] = await Promise.all([
         prisma.drivingSchool.findMany({
-          where, select: { ...publicSchool, moderationStatus: true, publicationStatus: true },
+          where, select: { ...publicSchool, moderationStatus: true, publicationStatus: true, moderationNote: true },
           orderBy: orders[sort], skip: (page - 1) * limit, take: limit
         }),
         prisma.drivingSchool.groupBy({ by: ["moderationStatus"], _count: { _all: true } })
@@ -293,10 +294,27 @@ export async function handleSchools(request, response, { prisma, sendJson, repor
     const moderate = pathname.match(/^\/api\/admin\/schools\/([a-f0-9-]{36})$/i);
     if (admin && moderate && request.method === "PATCH") {
       const body = await json(request);
-      if (!body || !["APPROVED", "REJECTED"].includes(body.status)) throw new InputError("Некоректний статус.");
+      if (!body || typeof body !== "object" || Array.isArray(body) ||
+          Object.keys(body).some((key) => !["status", "moderationNote"].includes(key)) ||
+          !Object.keys(body).length ||
+          (body.status !== undefined && !["APPROVED", "REJECTED"].includes(body.status)) ||
+          (body.moderationNote !== undefined && (typeof body.moderationNote !== "string" ||
+            body.moderationNote.trim().length > 1000 || /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(body.moderationNote)))) {
+        throw new InputError("Некоректний коментар або статус.");
+      }
+      if (body.status === "REJECTED" && !body.moderationNote?.trim()) {
+        throw new InputError("Додайте приватний коментар із причиною відхилення.");
+      }
+      const data = {
+        ...(body.status ? {
+          moderationStatus: body.status,
+          publicationStatus: body.status === "APPROVED" ? "PUBLISHED" : "HIDDEN"
+        } : {}),
+        ...(body.moderationNote !== undefined ? { moderationNote: body.moderationNote.trim() || null } : {})
+      };
       const result = await prisma.drivingSchool.updateMany({
-        where: { id: moderate[1], moderationStatus: { in: ["PENDING", "REJECTED"] } },
-        data: { moderationStatus: body.status, publicationStatus: body.status === "APPROVED" ? "PUBLISHED" : "HIDDEN" }
+        where: { id: moderate[1], ...(body.status ? { moderationStatus: { in: ["PENDING", "REJECTED"] } } : {}) },
+        data
       });
       if (!result.count) throw new InputError("Анкету не знайдено або вже перевірено.", 404);
       sendJson(response, 200, { status: body.status });

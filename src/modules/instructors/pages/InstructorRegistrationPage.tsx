@@ -171,7 +171,7 @@ export function InstructorRegistrationPage() {
           <h1>Профіль <span>інструктора</span></h1>
           <p>Розкажи про свій досвід, автомобіль і умови занять. Розміщення профілю передбачається безкоштовним.</p>
         </header>
-        {!existing && !submitted && <p className="ins-form-notice mb-5" role="note">
+        {!existing && !submitted && <p className="ins-form-notice" role="note">
           Профіль інструктора ще не створено. Заповни й надішли форму — профіль буде створено для твого Telegram-акаунта та передано на модерацію. Після схвалення він з’явиться в каталозі.
         </p>}
         <div className="ins-register-layout">
@@ -219,6 +219,7 @@ export function InstructorRegistrationPage() {
               <label className="ins-consent"><input required type="checkbox" checked={values.consent} onChange={(event) => set("consent", event.target.checked)} /><span>Погоджуюся на обробку персональних даних і публікацію наданої інформації у профілі інструктора.</span></label>
               {errors && <p className="ins-form-error" role="alert">{errors}</p>}
               {existing && <p>Статус анкети: {statusLabel(existing.status)}</p>}
+              {existing?.moderationNote && <p className="ins-form-notice" role="note"><strong>Коментар модератора:</strong> {existing.moderationNote}</p>}
               {submitted && <p className="ins-form-notice" role="status">{existing ? "Анкету оновлено." : "Анкету надіслано на модерацію. Після схвалення вона з’явиться в каталозі."}</p>}
               <button className="ins-button ins-button--primary ins-submit" type="submit" disabled={submitting || submitted}>{submitting ? "Надсилаємо…" : submitted ? "Збережено" : existing ? "Зберегти зміни" : "Надіслати анкету"} <span aria-hidden="true">→</span></button>
             </section>
