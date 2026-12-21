@@ -3,6 +3,7 @@ import type { InstructorCategory, Transmission } from "../types";
 import { instructorPath, setInstructorMetadata } from "../routes";
 import { createInstructor, getOwnInstructor, updateOwnInstructor, type AdminInstructor } from "../services/instructorService";
 import { InstructorLogin, useInstructorAuth } from "../components/InstructorAuth";
+import { PhoneInput } from "../components/PhoneInput";
 
 interface RegistrationValues {
   firstName: string;
@@ -111,7 +112,7 @@ export function InstructorRegistrationPage() {
   const readImage = (event: ChangeEvent<HTMLInputElement>, target: "portrait" | "car") => {
     const files = Array.from(event.target.files || []);
     if (files.length > (target === "portrait" ? 1 : 4) ||
-        files.some((file) => !["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 3 * 1024 * 1024)) {
+      files.some((file) => !["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 3 * 1024 * 1024)) {
       setErrors("Додай до чотирьох фото автомобіля у форматі JPEG, PNG або WebP, до 3 МБ кожне.");
       event.target.value = "";
       return;
@@ -169,6 +170,9 @@ export function InstructorRegistrationPage() {
           <h1>Створи профіль <span>інструктора</span></h1>
           <p>Розкажи про свій досвід, автомобіль і умови занять. Базове розміщення профілю передбачається безкоштовним.</p>
         </header>
+        {!existing && !submitted && <p className="ins-form-notice mb-5" role="note">
+          Профіль інструктора ще не створено. Заповни й надішли форму — профіль буде створено для твого Telegram-акаунта та передано на модерацію. Після схвалення він з’явиться в каталозі.
+        </p>}
         <div className="ins-register-layout">
           <form className="ins-register-form" onSubmit={submit}>
             <section className="ins-form-section">
@@ -176,10 +180,10 @@ export function InstructorRegistrationPage() {
               <div className="ins-form-grid">
                 <label className="ins-field">Ім’я<input required maxLength={50} autoComplete="given-name" value={values.firstName} onChange={(event) => set("firstName", event.target.value)} placeholder="Наприклад, Олена" /></label>
                 <label className="ins-field">Прізвище<input required maxLength={50} autoComplete="family-name" value={values.lastName} onChange={(event) => set("lastName", event.target.value)} placeholder="Наприклад, Коваль" /></label>
-                <label className="ins-field">Номер телефону<input required type="tel" autoComplete="tel" pattern="[\+0-9\s()\-]{10,20}" value={values.phone} onChange={(event) => set("phone", event.target.value)} placeholder="+380 00 000 00 00" /></label>
+                <label className="ins-field">Номер телефону<PhoneInput required value={values.phone} onChange={(value) => set("phone", value)} /></label>
                 <label className="ins-field">Email <span className="ins-optional">необов’язково</span><input type="email" autoComplete="email" value={values.email} onChange={(event) => set("email", event.target.value)} placeholder="name@example.com" /></label>
                 <label className="ins-field">Місто<input required maxLength={80} autoComplete="address-level2" value={values.city} onChange={(event) => set("city", event.target.value)} placeholder="Місто проведення занять" /></label>
-                <label className="ins-field">Райони роботи<input required maxLength={160} value={values.districts} onChange={(event) => set("districts", event.target.value)} placeholder="Наприклад, центр, Поділ" /><small>Переліч через кому.</small></label>
+                <label className="ins-field">Райони роботи<span className="ins-optional">Переліч через кому.</span><input required maxLength={160} value={values.districts} onChange={(event) => set("districts", event.target.value)} placeholder="Наприклад, центр, Поділ" /></label>
                 <label className="ins-field">Досвід роботи, років<input required type="number" min="0" max="60" value={values.experienceYears} onChange={(event) => set("experienceYears", event.target.value)} placeholder="5" /></label>
               </div>
             </section>

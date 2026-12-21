@@ -197,7 +197,7 @@ const publicSelect = {
 
 function publicInstructor(item, admin = false, owner = false) {
   const prefix = owner ? "/api/instructors/my-images/" : admin ? "/api/admin/instructors/images/" : "/api/instructors/images/";
-  const { images, memberships, id, status, email, updatedAt, ...publicData } = item;
+  const { images, memberships, id, status, email, updatedAt, ownerTelegramId, ...publicData } = item;
   const result = {
     ...publicData,
     schools: (memberships || []).map((membership) => membership.school),
@@ -395,14 +395,30 @@ export async function handleInstructors(request, response, { prisma, sendJson, r
     }
     if (isAdmin && pathname === "/api/admin/instructors" && request.method === "GET") {
       const status = url.searchParams.get("status") || "PENDING";
-      if (!["PENDING", "APPROVED", "REJECTED", "DEACTIVATED"].includes(status)) throw new InputError("Некоректний статус.");
+      const statuses = ["PENDING", "APPROVED", "REJECTED", "DEACTIVATED"];
+      if (status !== "ALL" && !statuses.includes(status)) throw new InputError("Некоректний статус.");
       const page = url.searchParams.has("page") ? number(url.searchParams.get("page"), "сторінка", 1, 1000000) : 1;
+      const sort = url.searchParams.get("sort") || "newest";
+      const orders = {
+        newest: [{ createdAt: "desc" }, { id: "desc" }],
+        oldest: [{ createdAt: "asc" }, { id: "asc" }],
+        "name-asc": [{ lastName: "asc" }, { firstName: "asc" }, { id: "asc" }],
+        "name-desc": [{ lastName: "desc" }, { firstName: "desc" }, { id: "desc" }],
+        "price-asc": [{ price: "asc" }, { id: "asc" }],
+        "price-desc": [{ price: "desc" }, { id: "desc" }]
+      };
+      if (!Object.hasOwn(orders, sort)) throw new InputError("Некоректне сортування.");
       const limit = 20;
-      const [items, total] = await Promise.all([prisma.instructor.findMany({
-        where: { status }, select: { ...publicSelect, id: true, status: true, email: true, updatedAt: true },
-        orderBy: [{ createdAt: "desc" }, { id: "desc" }], skip: (page - 1) * limit, take: limit
-      }), prisma.instructor.count({ where: { status } })]);
-      sendJson(response, 200, { instructors: items.map((item) => publicInstructor(item, true)), page, limit, total });
+      const [items, groups] = await Promise.all([prisma.instructor.findMany({
+        where: status === "ALL" ? {} : { status }, select: { ...publicSelect, id: true, status: true, email: true, updatedAt: true },
+        orderBy: orders[sort], skip: (page - 1) * limit, take: limit
+      }), prisma.instructor.groupBy({ by: ["status"], _count: { _all: true } })]);
+      const counts = { ALL: 0, PENDING: 0, APPROVED: 0, REJECTED: 0, DEACTIVATED: 0 };
+      for (const group of groups) {
+        counts[group.status] = group._count._all;
+        counts.ALL += group._count._all;
+      }
+      sendJson(response, 200, { instructors: items.map((item) => publicInstructor(item, true)), page, limit, total: counts[status], counts });
       return true;
     }
     const adminMatch = pathname.match(/^\/api\/admin\/instructors\/([a-f0-9-]+)$/i);
@@ -445,7 +461,10 @@ export async function handleInstructors(request, response, { prisma, sendJson, r
   } catch (error) {
     if (error instanceof InputError) sendJson(response, error.status, { error: error.message });
     else {
-      console.error("Instructor API error:", error?.name, error?.code || "");
+      const validationDetail = error?.name === "PrismaClientValidationError"
+        ? error.message.match(/Unknown argument `[^`]+`|Unknown field `[^`]+`|Argument `[^`]+` is missing|Invalid value for argument `[^`]+`/)?.[0] || ""
+        : "";
+      console.error("Instructor API error:", request.method, pathname, error?.name, error?.code || "", validationDetail);
       void reportCriticalError(new Error("Instructor API request failed"), "instructors-api");
       sendJson(response, 500, { error: "Не вдалося обробити запит. Спробуйте пізніше." });
     }

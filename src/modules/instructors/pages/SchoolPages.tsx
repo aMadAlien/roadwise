@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { instructorPath } from "../routes";
 import { InstructorLogin, useInstructorAuth } from "../components/InstructorAuth";
+import { PhoneInput } from "../components/PhoneInput";
 
 type SchoolData = {
   name: string; shortDescription: string; description: string; city: string; address: string;
@@ -134,15 +135,22 @@ export function MySchools() {
     return () => controller.abort();
   }, [session?.authenticated]);
   if (!session?.authenticated) return <main className="ins-main ins-content"><InstructorLogin /></main>;
-  return <main className="ins-main ins-content"><h1>Мої автошколи</h1>
-    <a className="ins-button ins-button--primary" href={instructorPath("/instructors/schools/new")}>Додати автошколу</a>
-    {error && <p role="alert">{error}</p>}
-    {schools.map((school) => <article className="ins-admin-card" key={school.id}>
-      <h2>{school.name || "Чернетка"}</h2><p>Модерація: {school.moderationStatus} · Публікація: {school.publicationStatus}</p>
-      <a className="ins-button ins-button--outline" href={instructorPath(`/instructors/schools/edit/${school.id}`)}>Редагувати</a>
-    </article>)}
-    <Memberships />
-  </main>;
+  return (
+    <main className="ins-main ins-content">
+      <div className="flex gap-8 justify-between items-center mb-6">
+        <h1>Мої автошколи</h1>
+        <a className="ins-button ins-button--primary" href={instructorPath("/instructors/schools/new")}>Додати автошколу</a>
+      </div>
+      {error && <p role="alert">{error}</p>}
+      <div className="flex flex-col gap-3 mb-5">
+        {schools.map((school) => <article className="ins-admin-card" key={school.id}>
+          <h2>{school.name || "Чернетка"}</h2><p>Модерація: {school.moderationStatus} · Публікація: {school.publicationStatus}</p>
+          <a className="ins-button ins-button--outline" href={instructorPath(`/instructors/schools/edit/${school.id}`)}>Редагувати</a>
+        </article>)}
+      </div>
+      <Memberships />
+    </main>
+  );
 }
 
 export function SchoolEditor({ id }: { id?: string }) {
@@ -216,7 +224,7 @@ export function SchoolEditor({ id }: { id?: string }) {
         <label className="ins-field">Назва<input maxLength={120} value={form.name} onChange={(e) => set("name", e.target.value)} /></label>
         <label className="ins-field">Місто<input maxLength={80} value={form.city} onChange={(e) => set("city", e.target.value)} /></label>
         <label className="ins-field">Адреса<input maxLength={250} value={form.address} onChange={(e) => set("address", e.target.value)} /></label>
-        <label className="ins-field">Телефон<input type="tel" value={form.phone} onChange={(e) => set("phone", e.target.value)} /></label>
+        <label className="ins-field">Телефон<PhoneInput required value={form.phone} onChange={(value) => set("phone", value)} /></label>
         <label className="ins-field">Email<input type="email" value={form.email} onChange={(e) => set("email", e.target.value)} /></label>
         <label className="ins-field">Сайт (HTTPS)<input type="url" value={form.website} onChange={(e) => set("website", e.target.value)} /></label>
         <label className="ins-field ins-field--full">Соціальні мережі (по одному HTTPS-посиланню в рядку)<textarea value={socials} onChange={(e) => setSocials(e.target.value)} /></label>
@@ -231,7 +239,7 @@ export function SchoolEditor({ id }: { id?: string }) {
           <label className="ins-field">Вартість практики, грн<input type="number" min="0" max="10000000" value={form.practicePrice ?? ""} onChange={(e) => set("practicePrice", e.target.value === "" ? null : Number(e.target.value))} /></label>
           <label className="ins-field">Тривалість навчання<input maxLength={100} value={form.duration} onChange={(e) => set("duration", e.target.value)} /></label>
         </div>
-        <fieldset className="ins-form-fieldset"><legend>Тип КПП</legend><div className="ins-form-categories">{["Механіка", "Автомат"].map((item) => <label className="ins-check" key={item}><input type="checkbox" checked={form.transmissions.includes(item)} onChange={() => toggle("transmissions", item)} /><span>{item}</span></label>)}</div></fieldset>
+        <fieldset className="ins-form-fieldset mt-1"><legend>Тип КПП</legend><div className="ins-form-categories">{["Механіка", "Автомат"].map((item) => <label className="ins-check" key={item}><input type="checkbox" checked={form.transmissions.includes(item)} onChange={() => toggle("transmissions", item)} /><span>{item}</span></label>)}</div></fieldset>
         <label className="ins-check"><input type="checkbox" checked={form.individualSchedule} onChange={(e) => set("individualSchedule", e.target.checked)} /><span>Індивідуальний графік</span></label>
       </section>
       <section className="ins-form-section"><h2>3. Логотип і галерея</h2><p>JPEG, PNG або WebP, до 3 МБ кожне; до чотирьох фото галереї.</p>
@@ -243,7 +251,7 @@ export function SchoolEditor({ id }: { id?: string }) {
           }
           setError(""); setLogo(file);
         }} /></label>
-        <label className="ins-field">Фото автошколи, класів або автомобілів<input type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={(e) => {
+        <label className="ins-field mt-2">Фото автошколи, класів або автомобілів<input type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={(e) => {
           const selected = Array.from(e.target.files || []);
           if (selected.length + (school?.photoUrls.length || 0) > 4 || selected.some((file) =>
             file.size > 3 * 1024 * 1024 || !["image/jpeg", "image/png", "image/webp"].includes(file.type))) {
@@ -259,7 +267,7 @@ export function SchoolEditor({ id }: { id?: string }) {
         {school && <p>Модерація: {school.moderationStatus} · Публікація: {school.publicationStatus}</p>}
         {error && <p className="ins-form-error" role="alert">{error}</p>}
         {notice && <p className="ins-form-notice" role="status">{notice}</p>}
-        <button className="ins-button ins-button--primary" type="submit" disabled={busy}>Зберегти та надіслати</button>{" "}
+        <button className="ins-button ins-button--primary mt-4" type="submit" disabled={busy}>Зберегти та надіслати</button>{" "}
         <button className="ins-button ins-button--outline" type="button" disabled={busy} onClick={() => void save("draft")}>Зберегти чернетку</button>{" "}
         {school?.moderationStatus === "APPROVED" && <button className="ins-button ins-button--outline" type="button" disabled={busy} onClick={() => void save(school.publicationStatus === "PUBLISHED" ? "hide" : "publish")}>{school.publicationStatus === "PUBLISHED" ? "Приховати" : "Опублікувати"}</button>}
       </section>

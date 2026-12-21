@@ -1,8 +1,9 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { claimInstructor, getAdminInstructors, setInstructorStatus, type AdminInstructor, type AdminInstructorPage, type InstructorStatus } from "../services/instructorService";
+import { claimInstructor, getAdminInstructors, setInstructorStatus, type AdminInstructor, type AdminInstructorPage, type AdminInstructorSort, type AdminInstructorStatus, type InstructorStatus } from "../services/instructorService";
 import { setInstructorMetadata } from "../routes";
 
-const statuses: { value: InstructorStatus; label: string }[] = [
+const statuses: { value: AdminInstructorStatus; label: string }[] = [
+  { value: "ALL", label: "Всі" },
   { value: "PENDING", label: "На модерації" },
   { value: "APPROVED", label: "Активні" },
   { value: "DEACTIVATED", label: "Деактивовані" },
@@ -60,9 +61,11 @@ function InstructorDetails({ instructor, token }: { instructor: AdminInstructor;
 export function InstructorAdminPage() {
   const [password, setPassword] = useState("");
   const [token, setToken] = useState("");
-  const [status, setStatus] = useState<InstructorStatus>("PENDING");
+  const [status, setStatus] = useState<AdminInstructorStatus>("PENDING");
+  const [sort, setSort] = useState<AdminInstructorSort>("newest");
   const [page, setPage] = useState(1);
   const [result, setResult] = useState<AdminInstructorPage | null>(null);
+  const [counts, setCounts] = useState<AdminInstructorPage["counts"] | null>(null);
   const [expanded, setExpanded] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -83,11 +86,14 @@ export function InstructorAdminPage() {
     const controller = new AbortController();
     setLoading(true);
     setError("");
-    void getAdminInstructors(token, status, page, controller.signal).then(setResult).catch((err: unknown) => {
+    void getAdminInstructors(token, status, page, sort, controller.signal).then((data) => {
+      setResult(data);
+      setCounts(data.counts);
+    }).catch((err: unknown) => {
       if (!controller.signal.aborted) setError(err instanceof Error ? err.message : "Не вдалося завантажити анкети.");
     }).finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
-  }, [token, status, page, revision]);
+  }, [token, status, page, sort, revision]);
 
   async function login(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -95,8 +101,9 @@ export function InstructorAdminPage() {
     setBusy(true);
     setError("");
     try {
-      const data = await getAdminInstructors(password, "PENDING", 1);
+      const data = await getAdminInstructors(password, "PENDING", 1, "newest");
       setResult(data);
+      setCounts(data.counts);
       setToken(password);
       setPassword("");
     } catch (err: unknown) {
@@ -113,7 +120,7 @@ export function InstructorAdminPage() {
     try {
       await setInstructorStatus(token, instructor.id, next);
       setExpanded("");
-      if (result && result.instructors.length === 1 && page > 1) setPage(page - 1);
+      if (status !== "ALL" && result && result.instructors.length === 1 && page > 1) setPage(page - 1);
       else setRevision((value) => value + 1);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Не вдалося змінити статус.");
@@ -141,9 +148,11 @@ export function InstructorAdminPage() {
     setToken("");
     setPassword("");
     setResult(null);
+    setCounts(null);
     setExpanded("");
     setPage(1);
     setStatus("PENDING");
+    setSort("newest");
     setError("");
   }
 
@@ -161,14 +170,29 @@ export function InstructorAdminPage() {
       ) : (
         <>
           <div className="ins-admin-tabs" aria-label="Статус анкет">
-            {statuses.map((item) => <button key={item.value} type="button" className={`ins-button ${status === item.value ? "ins-button--primary" : "ins-button--outline"}`} aria-pressed={status === item.value} onClick={() => { setStatus(item.value); setPage(1); setResult(null); setExpanded(""); }}>{item.label}</button>)}
+            {statuses.map((item) => <button key={item.value} type="button" className={`ins-button ${status === item.value ? "ins-button--primary" : "ins-button--outline"}`} aria-pressed={status === item.value} onClick={() => { if (status !== item.value) { setStatus(item.value); setPage(1); setResult(null); setExpanded(""); } }}>{item.label}{counts && ` (${counts[item.value]})`}</button>)}
           </div>
+          <label className="ins-field ins-admin-sort">Сортування
+            <select value={sort} onChange={(event) => {
+              const value = event.target.value;
+              if (value === "newest" || value === "oldest" || value === "name-asc" || value === "name-desc" || value === "price-asc" || value === "price-desc") {
+                setSort(value); setPage(1); setResult(null); setExpanded("");
+              }
+            }}>
+              <option value="newest">Спочатку нові</option>
+              <option value="oldest">Спочатку старі</option>
+              <option value="name-asc">Прізвище: А–Я</option>
+              <option value="name-desc">Прізвище: Я–А</option>
+              <option value="price-asc">Ціна: від нижчої</option>
+              <option value="price-desc">Ціна: від вищої</option>
+            </select>
+          </label>
           {loading && <p role="status">Завантажуємо анкети…</p>}
           {!loading && !error && result?.instructors.length === 0 && <p>Анкет із цим статусом немає.</p>}
           {!loading && result?.instructors.map((instructor) => (
             <article key={instructor.id} className="ins-admin-card">
               <div className="ins-admin-card-heading">
-                <div><h2>{instructor.firstName} {instructor.lastName}</h2><p>{instructor.city} · {instructor.price} грн / {instructor.durationMinutes} хв</p></div>
+                <div><h2>{instructor.firstName} {instructor.lastName}</h2><p>{instructor.city} · {instructor.price} грн / {instructor.durationMinutes} хв{status === "ALL" && ` · ${statuses.find((item) => item.value === instructor.status)?.label}`}</p></div>
                 <button className="ins-button ins-button--outline" type="button" aria-expanded={expanded === instructor.id} onClick={() => setExpanded(expanded === instructor.id ? "" : instructor.id)}>{expanded === instructor.id ? "Згорнути" : "Переглянути"}</button>
               </div>
               {expanded === instructor.id && <InstructorDetails instructor={instructor} token={token} />}

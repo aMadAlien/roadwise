@@ -13,6 +13,8 @@ export interface InstructorPage {
 }
 
 export type InstructorStatus = "PENDING" | "APPROVED" | "REJECTED" | "DEACTIVATED";
+export type AdminInstructorStatus = InstructorStatus | "ALL";
+export type AdminInstructorSort = "newest" | "oldest" | "name-asc" | "name-desc" | "price-asc" | "price-desc";
 
 export interface AdminInstructor extends Omit<Instructor, "email"> {
   id: string;
@@ -27,6 +29,7 @@ export interface AdminInstructorPage {
   total: number;
   page: number;
   limit: number;
+  counts: Record<AdminInstructorStatus, number>;
 }
 
 async function responseJson(response: Response) {
@@ -78,8 +81,8 @@ export async function claimInstructor(key: string, id: string, telegramId: strin
   }));
 }
 
-export async function getAdminInstructors(key: string, status: InstructorStatus, page: number, signal?: AbortSignal): Promise<AdminInstructorPage> {
-  const params = new URLSearchParams({ status, page: String(page) });
+export async function getAdminInstructors(key: string, status: AdminInstructorStatus, page: number, sort: AdminInstructorSort, signal?: AbortSignal): Promise<AdminInstructorPage> {
+  const params = new URLSearchParams({ status, page: String(page), sort });
   const response = await fetch(`/api/admin/instructors?${params}`, {
     headers: { Authorization: `Bearer ${key}` }, cache: "no-store", signal
   });

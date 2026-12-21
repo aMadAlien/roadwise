@@ -71,12 +71,12 @@ test("public catalog only queries approved instructors and omits private email",
         if (query.distinct) return [{ city: "Київ" }];
         if (query.skip !== undefined) return [{
           slug: "olena-koval", firstName: "Олена", lastName: "Коваль", email: "private@example.com",
-          images: [], districts: ["Подільський"], categories: ["B"]
+          ownerTelegramId: 123456789n, images: [], districts: ["Подільський"], categories: ["B"]
         }];
         if (query.select?.districts) return [{ districts: ["Подільський"] }];
         return [{
           slug: "olena-koval", firstName: "Олена", lastName: "Коваль", email: "private@example.com",
-          images: [], districts: ["Подільський"], categories: ["B"]
+          ownerTelegramId: 123456789n, images: [], districts: ["Подільський"], categories: ["B"]
         }];
       },
       count: async (query) => { calls.push(query); return 1; }
@@ -92,6 +92,8 @@ test("public catalog only queries approved instructors and omits private email",
   assert.equal(calls[0].where.status, "APPROVED");
   assert.equal(calls[1].where.status, "APPROVED");
   assert.equal(response.payload.instructors[0].email, undefined);
+  assert.equal(response.payload.instructors[0].ownerTelegramId, undefined);
+  assert.doesNotThrow(() => JSON.stringify(response.payload));
   assert.equal(response.payload.total, 1);
 });
 
@@ -248,7 +250,7 @@ test("admin can paginate deactivated instructors and deactivate an approved inst
   const config = {
     prisma: { instructor: {
       findMany: async (query) => { calls.push(query); return []; },
-      count: async (query) => { calls.push(query); return 41; },
+      groupBy: async (query) => { calls.push(query); return [{ status: "DEACTIVATED", _count: { _all: 41 } }]; },
       updateMany: async (query) => { calls.push(query); return { count: 1 }; }
     } },
     sendJson: (res, status, payload) => { res.status = status; res.payload = payload; },
@@ -261,6 +263,7 @@ test("admin can paginate deactivated instructors and deactivate an approved inst
   assert.deepEqual(calls[0].where, { status: "DEACTIVATED" });
   assert.equal(calls[0].skip, 20);
   assert.equal(list.payload.total, 41);
+  assert.deepEqual(list.payload.counts, { ALL: 41, PENDING: 0, APPROVED: 0, REJECTED: 0, DEACTIVATED: 41 });
   const changed = {};
   await handleInstructors({
     method: "PATCH", url: "/api/admin/instructors/123e4567-e89b-12d3-a456-426614174000", headers,
@@ -268,6 +271,42 @@ test("admin can paginate deactivated instructors and deactivate an approved inst
   }, changed, config);
   assert.equal(changed.status, 200);
   assert.equal(calls[2].data.status, "DEACTIVATED");
+});
+
+test("admin all tab paginates and sorts all statuses with independent counts", async () => {
+  const calls = [];
+  const config = {
+    prisma: { instructor: {
+      findMany: async (query) => { calls.push(query); return []; },
+      groupBy: async () => [
+        { status: "PENDING", _count: { _all: 2 } },
+        { status: "APPROVED", _count: { _all: 23 } }
+      ]
+    } },
+    sendJson: (res, status, payload) => { res.status = status; res.payload = payload; },
+    reportCriticalError: () => {}, adminKey: "a".repeat(40)
+  };
+  const headers = { authorization: `Bearer ${config.adminKey}` };
+  const orders = {
+    newest: [{ createdAt: "desc" }, { id: "desc" }],
+    oldest: [{ createdAt: "asc" }, { id: "asc" }],
+    "name-asc": [{ lastName: "asc" }, { firstName: "asc" }, { id: "asc" }],
+    "name-desc": [{ lastName: "desc" }, { firstName: "desc" }, { id: "desc" }]
+  };
+  for (const [sort, orderBy] of Object.entries(orders)) {
+    const response = {};
+    await handleInstructors({ method: "GET", url: `/api/admin/instructors?status=ALL&page=2&sort=${sort}`, headers }, response, config);
+    assert.equal(response.status, 200);
+    assert.deepEqual(calls.at(-1).where, {});
+    assert.equal(calls.at(-1).skip, 20);
+    assert.equal(calls.at(-1).take, 20);
+    assert.deepEqual(calls.at(-1).orderBy, orderBy);
+    assert.equal(response.payload.total, 25);
+    assert.deepEqual(response.payload.counts, { ALL: 25, PENDING: 2, APPROVED: 23, REJECTED: 0, DEACTIVATED: 0 });
+  }
+  const invalid = {};
+  await handleInstructors({ method: "GET", url: "/api/admin/instructors?status=ALL&sort=invalid", headers }, invalid, config);
+  assert.equal(invalid.status, 400);
 });
 
 test("admin photographs require authentication", async () => {

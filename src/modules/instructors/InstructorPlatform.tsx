@@ -60,10 +60,8 @@ export function InstructorPlatform({ onReady }: { onReady: () => void }) {
         <nav className="ins-nav" aria-label="Навігація платформи">
           <a className={route.page === "catalog" ? "is-active" : ""} href={instructorPath("/instructors")}>Інструктори</a>
           <a className={route.page === "schools" ? "is-active" : ""} href={instructorPath("/instructors/schools")}>Автошколи</a>
-          <a className={route.page === "register" ? "is-active" : ""} href={instructorPath("/instructors/register")}>Для інструкторів</a>
 
-          <InstructorBackLink href={instructorPath("/instructors/profile")}>Мій профіль</InstructorBackLink>
-          <InstructorBackLink href={instructorPath("/instructors/memberships")}>Заявки</InstructorBackLink>
+          <InstructorHeaderLinks />
         </nav>
         <a className="ins-header-cta" href={instructorPath("/instructors/register")}>Створити профіль <span aria-hidden="true">↗</span></a>
       </header>
@@ -84,13 +82,17 @@ export function InstructorPlatform({ onReady }: { onReady: () => void }) {
 }
 
 
-const InstructorBackLink = ({ href, children }: { href: string; children: React.ReactNode }) => {
+const InstructorHeaderLinks = () => {
   const { session } = useInstructorAuth();
+  const route = instructorRoute(instructorPagePath(window.location.pathname));
 
-  if (!session?.authenticated) return null;
+  if (!session?.authenticated) return (
+    <a className={route.page === "register" ? "is-active" : ""} href={instructorPath("/instructors/register")}>Для інструкторів</a>
+  );
   return (
-    <a className="ins-back-link" href={href}>
-      {children}
-    </a>
+    <>
+      <a className={route.page === "profile" ? "is-active" : ""} href={instructorPath("/instructors/profile")}>Мій профіль</a>
+      <a className={route.page === "memberships" ? "is-active" : ""} href={instructorPath("/instructors/memberships")}>Заявки</a>
+    </>
   );
 };

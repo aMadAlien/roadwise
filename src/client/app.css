@@ -319,7 +319,7 @@ a {
   border-radius: 20px;
   background: #449e48;
   color: #fff;
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 700;
 }
 
@@ -345,7 +345,7 @@ a {
   min-width: 15px;
   height: 15px;
   padding: 0 3px;
-  font-size: 9px;
+  font-size: 11px;
 }
 
 .client-sidebar-bottom {

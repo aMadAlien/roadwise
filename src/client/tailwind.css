@@ -7,4 +7,4 @@
 @import "./app.css" layer(components);
 @import "./holiday-theme.css" layer(components);
 @import "tailwindcss/utilities.css" layer(utilities) source(none);
-@source ".";
+@source "..";

@@ -11,6 +11,7 @@
     "build:client": "tsc --noEmit -p tsconfig.client.json && vite build",
     "build:client:test": "tsc --noEmit -p tsconfig.client.json && vite build --base /test/ --outDir dist-test",
     "prepare:deploy": "npm run build:client && npm run build:client:test && node scripts/prepare-deploy.mjs",
+    "restart pm2": "pm2 startOrRestart ecosystem.config.cjs --update-env",
     "parse:questions": "node parse-questions.mjs",
     "parse": "tsx src/parser.ts",
     "import:answers": "tsx src/import-answers.ts",
