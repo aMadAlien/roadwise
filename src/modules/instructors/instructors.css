@@ -401,7 +401,7 @@ body.instructors-mode {
   .ins-contact-card .ins-eyebrow { grid-column: 1 / -1; }
   .ins-contact-card > strong { font-size: 25px; }
   .ins-contact-card > span { grid-column: 1 / -1; margin-top: -8px; }
-  .ins-profile-section { padding: 16px; }
+  .ins-profile-section { padding: 16px; margin-top: 20px; }
   .ins-profile-section h2 { font-size: 21px; }
   .ins-register-heading { margin-top: 0; }
   .ins-register-heading h1 { font-size: 40px; }
