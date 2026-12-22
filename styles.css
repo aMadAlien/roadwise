@@ -11,6 +11,25 @@
     --yellow: #ffb733;
     --red: #e64444;
 }
+
+/* Chrome, Safari, Edge, Opera */
+input::-webkit-outer-spin-button,
+input::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+}
+
+/* Firefox */
+input[type="number"] {
+    -moz-appearance: textfield;
+}
+
+select {
+    appearance: value;
+    -webkit-appearance: value; /* Safari and Chrome */
+    -moz-appearance: value; /* Firefox */
+}
+
 * {
     box-sizing: border-box;
 }
@@ -29,7 +48,8 @@ body {
     left: 0;
     top: 42%;
 }
-.express-widget[hidden], .express-panel[hidden] {
+.express-widget[hidden],
+.express-panel[hidden] {
     display: none;
 }
 .express-tab {
@@ -54,9 +74,20 @@ body {
     animation: express-wiggle 5s ease-in-out infinite;
 }
 @keyframes express-wiggle {
-    0%, 88%, 100% { transform: translateX(-20px); }
-    91%, 97% { transform: translateX(0px); box-shadow: 1px 4px 12px #39a46dc6; }
-    94% { transform: translateX(-6px); box-shadow: 1px 4px 12px #38675884; }
+    0%,
+    88%,
+    100% {
+        transform: translateX(-20px);
+    }
+    91%,
+    97% {
+        transform: translateX(0px);
+        box-shadow: 1px 4px 12px #39a46dc6;
+    }
+    94% {
+        transform: translateX(-6px);
+        box-shadow: 1px 4px 12px #38675884;
+    }
 }
 .express-panel {
     position: fixed;
@@ -73,8 +104,14 @@ body {
     animation: express-slide-in 250ms ease-out;
 }
 @keyframes express-slide-in {
-    from { transform: translate(-24px, -50%); opacity: 0; }
-    to { transform: translate(0, -50%); opacity: 1; }
+    from {
+        transform: translate(-24px, -50%);
+        opacity: 0;
+    }
+    to {
+        transform: translate(0, -50%);
+        opacity: 1;
+    }
 }
 .express-panel::before {
     content: "";
@@ -88,11 +125,25 @@ body {
     border-bottom: 2px solid var(--mint-dark);
     transform: translateY(-50%) rotate(45deg);
 }
-#express-content { max-height: calc(min(80vh, 700px) - 56px); overflow-y: auto; }
-.express-panel h2 { margin: 8px 26px 12px 0; font-family: "Arsenal", sans-serif; font-size: 25px; }
-.express-panel p { line-height: 1.5; }
-.express-meta { color: var(--mint-dark); font-weight: 700; }
-.express-error { color: var(--red); }
+#express-content {
+    max-height: calc(min(80vh, 700px) - 56px);
+    overflow-y: auto;
+}
+.express-panel h2 {
+    margin: 8px 26px 12px 0;
+    font-family: "Arsenal", sans-serif;
+    font-size: 25px;
+}
+.express-panel p {
+    line-height: 1.5;
+}
+.express-meta {
+    color: var(--mint-dark);
+    font-weight: 700;
+}
+.express-error {
+    color: var(--red);
+}
 .express-close {
     position: absolute;
     right: 16px;
@@ -102,22 +153,50 @@ body {
     font-size: 28px;
     cursor: pointer;
 }
-.express-button, .express-decline, .express-answer {
+.express-button,
+.express-decline,
+.express-answer {
     border: 0;
     border-radius: 12px;
     padding: 12px 16px;
     font: inherit;
     cursor: pointer;
 }
-.express-button { background: var(--mint-dark); color: white; font-weight: 700; }
-.express-decline { margin-left: 8px; background: transparent; color: var(--muted); }
-.express-answers { display: grid; gap: 8px; }
-.express-answer { background: #edf6ed; text-align: left; }
-.express-answer:hover { background: var(--line); }
-.express-image { display: block; max-width: 100%; max-height: 200px; margin: 12px auto; object-fit: contain; }
+.express-button {
+    background: var(--mint-dark);
+    color: white;
+    font-weight: 700;
+}
+.express-decline {
+    margin-left: 8px;
+    background: transparent;
+    color: var(--muted);
+}
+.express-answers {
+    display: grid;
+    gap: 8px;
+}
+.express-answer {
+    background: #edf6ed;
+    text-align: left;
+}
+.express-answer:hover {
+    background: var(--line);
+}
+.express-image {
+    display: block;
+    max-width: 100%;
+    max-height: 200px;
+    margin: 12px auto;
+    object-fit: contain;
+}
 @media (prefers-reduced-motion: reduce) {
-    .express-tab.is-wiggling { animation: none; }
-    .express-panel { animation: none; }
+    .express-tab.is-wiggling {
+        animation: none;
+    }
+    .express-panel {
+        animation: none;
+    }
 }
 .seo-content {
     max-width: 900px;
@@ -247,7 +326,7 @@ button {
     display: grid;
     place-items: center;
     padding: 0;
-    margin-top: 20px;    
+    margin-top: 20px;
     border: 1px solid var(--line);
     border-radius: 8px;
     background: var(--white);
@@ -1029,13 +1108,13 @@ button {
 }
 
 .leaderboard-name-initial:after {
-    content: '';
+    content: "";
     position: absolute;
     top: -10px;
     left: 50%;
     width: 120%;
     height: 30px;
-    background: url('/images/design/crown.svg') no-repeat center;
+    background: url("/images/design/crown.svg") no-repeat center;
     background-size: contain;
     transform: translateY(-11%) translateX(-69%) rotate(-17deg);
     pointer-events: none;
@@ -1566,7 +1645,7 @@ button {
 }
 @media (max-width: 800px) {
     .sidebar {
-        width: 64px; 
+        width: 64px;
         padding: 22px 12px;
         align-items: center;
     }
@@ -2768,9 +2847,14 @@ body.version-announcement-open {
     background: linear-gradient(135deg, #ffb800 0%, #ff7a00 100%);
     color: #17231f;
     box-shadow: 0 10px 28px rgba(255, 145, 0, 0.32);
-    font: 800 15px Arsenal, sans-serif;
+    font:
+        800 15px Arsenal,
+        sans-serif;
     cursor: pointer;
-    transition: transform 0.18s ease, box-shadow 0.18s ease, filter 0.18s ease;
+    transition:
+        transform 0.18s ease,
+        box-shadow 0.18s ease,
+        filter 0.18s ease;
 }
 .hero-button:hover {
     transform: translateY(-3px) scale(1.02);

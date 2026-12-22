@@ -115,7 +115,7 @@ export function InstructorCatalogPage({ onReady }: { onReady: () => void }) {
           <div className="ins-art-caption"><strong>Твій маршрут</strong><small>починається тут</small></div>
           <div className="ins-art-spark ins-art-spark--one">✦</div>
           <div className="ins-art-spark ins-art-spark--two">✧</div>
-          <img src="/images/instructors/man.png" alt=""
+          <img className="max-w-[450px] w-full" src="/images/instructors/man.png" alt=""
             style={{ maskImage: "linear-gradient(#000 70%, #0000 100%)" }} />
         </div>
       </section>
