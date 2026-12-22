@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { instructorPath } from "../routes";
 import { InstructorLogin, useInstructorAuth } from "../components/InstructorAuth";
+import { InstructorDropdown, type InstructorDropdownOption } from "../components/InstructorDropdown";
 import { PhoneInput } from "../components/PhoneInput";
 import { statusLabel } from "../statusLabels";
 
@@ -40,6 +41,17 @@ const emptySchool: SchoolData = {
 };
 const formatLabels: Record<string, string> = { ONLINE: "Онлайн", OFFLINE: "Офлайн", MIXED: "Змішаний" };
 const options = ["A", "B", "C", "D", "BE"];
+const formatOptions: InstructorDropdownOption<string>[] = Object.entries(formatLabels).map(([value, label]) => ({ value, label }));
+const schoolSortOptions: InstructorDropdownOption<SchoolAdminSort>[] = [
+  { value: "newest", label: "Спочатку нові" },
+  { value: "oldest", label: "Спочатку старі" },
+  { value: "name-asc", label: "Назва: А–Я" },
+  { value: "name-desc", label: "Назва: Я–А" },
+  { value: "theory-price-asc", label: "Теорія: від нижчої ціни" },
+  { value: "theory-price-desc", label: "Теорія: від вищої ціни" },
+  { value: "practice-price-asc", label: "Практика: від нижчої ціни" },
+  { value: "practice-price-desc", label: "Практика: від вищої ціни" }
+];
 
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
   const response = await fetch(url, { cache: "no-store", ...init });
@@ -89,8 +101,7 @@ export function SchoolCatalog() {
       <a className="ins-button ins-button--primary" href={instructorPath("/instructors/schools/mine")}>Мої автошколи</a></div>
     <div className="ins-form-grid">
       <label className="ins-field">Місто<input value={city} onChange={(event) => setCity(event.target.value)} /></label>
-      <label className="ins-field">Категорія<select value={category} onChange={(event) => setCategory(event.target.value)}>
-        <option value="">Усі категорії</option>{options.map((item) => <option key={item}>{item}</option>)}</select></label>
+      <InstructorDropdown label="Категорія" placeholder="Усі категорії" options={options.map((item) => ({ value: item, label: item }))} value={category} onChange={setCategory} />
     </div>
     {loading ? <p role="status">Завантажуємо автошколи…</p> : error ? <p role="alert">{error}</p> :
       schools.length ? <div className="ins-grid">{schools.map((school) => <article className="ins-admin-card" key={school.slug}>
@@ -248,7 +259,7 @@ export function SchoolEditor({ id }: { id?: string }) {
       <section className="ins-form-section"><h2>2. Умови навчання</h2>
         <fieldset className="ins-form-fieldset"><legend>Категорії</legend><div className="ins-form-categories">{options.map((item) => <label className="ins-check" key={item}><input type="checkbox" checked={form.categories.includes(item)} onChange={() => toggle("categories", item)} /><span>{item}</span></label>)}</div></fieldset>
         <div className="ins-form-grid">
-          <label className="ins-field">Формат теорії<select value={form.theoryFormat} onChange={(e) => set("theoryFormat", e.target.value)}><option value="">Оберіть формат</option>{Object.entries(formatLabels).map(([key, label]) => <option value={key} key={key}>{label}</option>)}</select></label>
+          <InstructorDropdown label="Формат теорії" placeholder="Оберіть формат" options={formatOptions} value={form.theoryFormat} onChange={(value) => set("theoryFormat", value)} />
           <label className="ins-field">Вартість теорії, грн<input type="number" min="0" max="10000000" value={form.theoryPrice ?? ""} onChange={(e) => set("theoryPrice", e.target.value === "" ? null : Number(e.target.value))} /></label>
           <label className="ins-field">Вартість практики, грн<input type="number" min="0" max="10000000" value={form.practicePrice ?? ""} onChange={(e) => set("practicePrice", e.target.value === "" ? null : Number(e.target.value))} /></label>
           <label className="ins-field">Тривалість навчання<input maxLength={100} value={form.duration} onChange={(e) => set("duration", e.target.value)} /></label>
@@ -362,9 +373,7 @@ export function SchoolInvite({ instructorSlug }: { instructorSlug: string }) {
     } catch (err) { setMessageText(message(err)); }
   }
   if (!schools.length) return messageText ? <p role="alert">{messageText}</p> : null;
-  return <div><label className="ins-field">Автошкола<select value={selected} onChange={(e) => setSelected(e.target.value)}>
-    <option value="">Оберіть автошколу</option>{schools.map((school) => <option value={school.slug} key={school.id}>{school.name}</option>)}
-  </select></label><button className="ins-button ins-button--outline" disabled={!selected} type="button" onClick={() => void invite()}>Запросити інструктора до автошколи</button>
+  return <div><InstructorDropdown label="Автошкола" placeholder="Оберіть автошколу" options={schools.map((school) => ({ value: school.slug, label: school.name }))} value={selected} onChange={setSelected} /><button className="ins-button ins-button--outline" disabled={!selected} type="button" onClick={() => void invite()}>Запросити інструктора до автошколи</button>
     {messageText && <p role="status">{messageText}</p>}</div>;
 }
 
@@ -427,17 +436,11 @@ export function SchoolAdmin() {
               if (status !== value) { setStatus(value); setPage(1); setSchools([]); }
             }}>{label}{counts && ` (${counts[value]})`}</button>)}
         </div>
-        <label className="ins-field ins-admin-sort">Сортування<select value={sort} onChange={(event) => {
-          const value = event.target.value;
+        <InstructorDropdown className="ins-admin-sort" label="Сортування" placeholder="Оберіть порядок" options={schoolSortOptions} value={sort} onChange={(value) => {
           if (isSchoolAdminSort(value)) {
             setSort(value); setPage(1); setSchools([]);
           }
-        }}>
-          <option value="newest">Спочатку нові</option><option value="oldest">Спочатку старі</option>
-          <option value="name-asc">Назва: А–Я</option><option value="name-desc">Назва: Я–А</option>
-          <option value="theory-price-asc">Теорія: від нижчої ціни</option><option value="theory-price-desc">Теорія: від вищої ціни</option>
-          <option value="practice-price-asc">Практика: від нижчої ціни</option><option value="practice-price-desc">Практика: від вищої ціни</option>
-        </select></label>
+        }} allowEmpty={false} />
       </div>
       {loading && <p role="status">Завантажуємо автошколи…</p>}
       {!loading && !error && !schools.length && <p>Автошкіл із цим статусом немає.</p>}

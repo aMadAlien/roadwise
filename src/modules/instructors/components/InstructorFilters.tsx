@@ -1,5 +1,6 @@
 import type { FormEvent } from "react";
 import type { InstructorCategory, InstructorFilters as Filters, Transmission } from "../types";
+import { InstructorDropdown } from "./InstructorDropdown";
 
 interface Props {
   cities: string[];
@@ -11,6 +12,13 @@ interface Props {
 }
 
 const categories: InstructorCategory[] = ["A", "B", "C", "D", "BE"];
+const transmissions: Transmission[] = ["Механіка", "Автомат"];
+const sorts = [
+  { value: "recommended", label: "Спочатку рекомендовані" },
+  { value: "price-asc", label: "Спочатку дешевші" },
+  { value: "price-desc", label: "Спочатку дорожчі" },
+  { value: "newest", label: "Нові профілі" }
+] as const;
 
 export function InstructorFilters({ cities, districts, filters, isOpen, onChange, onClose }: Props) {
   const update = (key: keyof Filters, value: string | number) => {
@@ -30,18 +38,8 @@ export function InstructorFilters({ cities, districts, filters, isOpen, onChange
           <div><p className="ins-eyebrow">Пошук</p><h3>Фільтри</h3></div>
           <button className="ins-icon-button ins-filter-close" type="button" aria-label="Закрити фільтри" onClick={onClose}>×</button>
         </div>
-        <label className="ins-field">Місто
-          <select value={filters.city} onChange={(event) => update("city", event.target.value)}>
-            <option value="">Усі міста</option>
-            {cities.map((city) => <option value={city} key={city}>{city}</option>)}
-          </select>
-        </label>
-        <label className="ins-field">Район
-          <select value={filters.district} onChange={(event) => update("district", event.target.value)} disabled={!districts.length}>
-            <option value="">Усі райони</option>
-            {districts.map((district) => <option value={district} key={district}>{district}</option>)}
-          </select>
-        </label>
+        <InstructorDropdown label="Місто" placeholder="Усі міста" options={cities.map((city) => ({ value: city, label: city }))} value={filters.city} onChange={(value) => update("city", value)} />
+        <InstructorDropdown label="Район" placeholder="Усі райони" options={districts.map((district) => ({ value: district, label: district }))} value={filters.district} onChange={(value) => update("district", value)} disabled={!districts.length} />
         <fieldset className="ins-filter-group">
           <legend>Категорія водіння</legend>
           <div className="ins-choice-list">
@@ -57,7 +55,7 @@ export function InstructorFilters({ cities, districts, filters, isOpen, onChange
         <fieldset className="ins-filter-group">
           <legend>Коробка передач</legend>
           <div className="ins-choice-list">
-            {(["Механіка", "Автомат"] as Transmission[]).map((transmission) => (
+            {transmissions.map((transmission) => (
               <label className="ins-check" key={transmission}>
                 <input type="radio" name="instructor-filter-transmission" checked={filters.transmission === transmission} onChange={() => update("transmission", transmission)} />
                 <span>{transmission}</span>
@@ -73,14 +71,7 @@ export function InstructorFilters({ cities, districts, filters, isOpen, onChange
             <label className="ins-field"><span className="ins-sr-only">Максимальна ціна</span><input type="number" min="0" placeholder="До" value={filters.maxPrice} onChange={(event) => update("maxPrice", event.target.value === "" ? "" : Number(event.target.value))} /></label>
           </div>
         </fieldset>
-        <label className="ins-field">Сортування
-          <select value={filters.sort} onChange={(event) => update("sort", event.target.value)}>
-            <option value="recommended">Спочатку рекомендовані</option>
-            <option value="price-asc">Спочатку дешевші</option>
-            <option value="price-desc">Спочатку дорожчі</option>
-            <option value="newest">Нові профілі</option>
-          </select>
-        </label>
+        <InstructorDropdown label="Сортування" placeholder="Оберіть порядок" options={sorts} value={filters.sort} onChange={(value) => update("sort", value)} allowEmpty={false} />
         <div className="ins-filter-actions">
           <button className="ins-text-button" type="button" onClick={clear}>Очистити</button>
           <button className="ins-button ins-button--primary ins-filter-apply" type="submit">Знайти</button>

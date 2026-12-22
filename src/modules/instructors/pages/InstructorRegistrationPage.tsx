@@ -3,6 +3,7 @@ import type { InstructorCategory, Transmission } from "../types";
 import { instructorPath, setInstructorMetadata } from "../routes";
 import { createInstructor, getOwnInstructor, resubmitOwnInstructor, updateOwnInstructor, type AdminInstructor } from "../services/instructorService";
 import { InstructorLogin, useInstructorAuth } from "../components/InstructorAuth";
+import { InstructorDropdown, type InstructorDropdownOption } from "../components/InstructorDropdown";
 import { PhoneInput } from "../components/PhoneInput";
 import { statusLabel } from "../statusLabels";
 
@@ -32,6 +33,16 @@ const emptyValues: RegistrationValues = {
   description: "", telegramUrl: "", viberUrl: "", consent: false
 };
 const categories: InstructorCategory[] = ["A", "B", "C", "D", "BE"];
+const transmissionOptions: InstructorDropdownOption<Transmission>[] = [
+  { value: "Механіка", label: "Механіка" },
+  { value: "Автомат", label: "Автомат" }
+];
+const durationOptions: InstructorDropdownOption<string>[] = [
+  { value: "45", label: "45 хвилин" },
+  { value: "60", label: "60 хвилин" },
+  { value: "90", label: "90 хвилин" },
+  { value: "120", label: "120 хвилин" }
+];
 
 function useObjectUrl(file: File | null) {
   const [url, setUrl] = useState("");
@@ -229,9 +240,9 @@ export function InstructorRegistrationPage() {
                   <label className="ins-field">Марка автомобіля<input required maxLength={50} value={values.carMake} onChange={(event) => set("carMake", event.target.value)} placeholder="Toyota" /></label>
                   <label className="ins-field">Модель<input required maxLength={50} value={values.carModel} onChange={(event) => set("carModel", event.target.value)} placeholder="Corolla" /></label>
                   <label className="ins-field">Рік випуску<input required type="number" min="1980" max={new Date().getFullYear() + 1} value={values.carYear} onChange={(event) => set("carYear", event.target.value)} placeholder="2021" /></label>
-                  <label className="ins-field">Коробка передач<select required value={values.transmission} onChange={(event) => set("transmission", event.target.value)}><option value="">Оберіть тип</option><option>Механіка</option><option>Автомат</option></select></label>
+                  <InstructorDropdown label="Коробка передач" placeholder="Оберіть тип" options={transmissionOptions} value={values.transmission} onChange={(value) => set("transmission", value)} required />
                   <label className="ins-field">Вартість заняття, грн<input required type="number" min="1" max="100000" value={values.price} onChange={(event) => set("price", event.target.value)} placeholder="800" /></label>
-                  <label className="ins-field">Тривалість заняття<select required value={values.durationMinutes} onChange={(event) => set("durationMinutes", event.target.value)}><option value="45">45 хвилин</option><option value="60">60 хвилин</option><option value="90">90 хвилин</option><option value="120">120 хвилин</option></select></label>
+                  <InstructorDropdown label="Тривалість заняття" placeholder="Оберіть тривалість" options={durationOptions} value={values.durationMinutes} onChange={(value) => set("durationMinutes", value)} required allowEmpty={false} />
                   <label className="ins-field ins-field--full">Про твій підхід до навчання<textarea required minLength={30} maxLength={1000} rows={5} value={values.description} onChange={(event) => set("description", event.target.value)} placeholder="Кому підійдуть заняття, що ви практикуєте та як будуєте навчання…" /><small>{values.description.length}/1000 символів</small></label>
                 </div>
               </section>

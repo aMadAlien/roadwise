@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { claimInstructor, getAdminInstructors, updateInstructorModeration, type AdminInstructor, type AdminInstructorPage, type AdminInstructorSort, type AdminInstructorStatus, type InstructorStatus } from "../services/instructorService";
+import { InstructorDropdown, type InstructorDropdownOption } from "../components/InstructorDropdown";
 import { instructorPath, setInstructorMetadata } from "../routes";
 import { statusLabel } from "../statusLabels";
 
@@ -9,6 +10,14 @@ const statuses: { value: AdminInstructorStatus; label: string }[] = [
   { value: "APPROVED", label: "Активні" },
   { value: "DEACTIVATED", label: "Деактивовані" },
   { value: "REJECTED", label: "Відхилені" }
+];
+const sortOptions: InstructorDropdownOption<AdminInstructorSort>[] = [
+  { value: "newest", label: "Спочатку нові" },
+  { value: "oldest", label: "Спочатку старі" },
+  { value: "name-asc", label: "Прізвище: А–Я" },
+  { value: "name-desc", label: "Прізвище: Я–А" },
+  { value: "price-asc", label: "Ціна: від нижчої" },
+  { value: "price-desc", label: "Ціна: від вищої" }
 ];
 
 function AdminPhoto({ url, token, alt }: { url: string; token: string; alt: string }) {
@@ -181,21 +190,9 @@ export function InstructorAdminPage() {
           <div className="ins-admin-tabs" aria-label="Статус анкет">
             {statuses.map((item) => <button key={item.value} type="button" className={`ins-button ${status === item.value ? "ins-button--primary" : "ins-button--outline"}`} aria-pressed={status === item.value} onClick={() => { if (status !== item.value) { setStatus(item.value); setPage(1); setResult(null); setExpanded(""); } }}>{item.label}{counts && ` (${counts[item.value]})`}</button>)}
           </div>
-          <label className="ins-field ins-admin-sort">Сортування
-            <select value={sort} onChange={(event) => {
-              const value = event.target.value;
-              if (value === "newest" || value === "oldest" || value === "name-asc" || value === "name-desc" || value === "price-asc" || value === "price-desc") {
-                setSort(value); setPage(1); setResult(null); setExpanded("");
-              }
-            }}>
-              <option value="newest">Спочатку нові</option>
-              <option value="oldest">Спочатку старі</option>
-              <option value="name-asc">Прізвище: А–Я</option>
-              <option value="name-desc">Прізвище: Я–А</option>
-              <option value="price-asc">Ціна: від нижчої</option>
-              <option value="price-desc">Ціна: від вищої</option>
-            </select>
-          </label>
+          <InstructorDropdown className="ins-admin-sort" label="Сортування" placeholder="Оберіть порядок" options={sortOptions} value={sort} onChange={(value) => {
+            if (value) { setSort(value); setPage(1); setResult(null); setExpanded(""); }
+          }} allowEmpty={false} />
           {loading && <p role="status">Завантажуємо анкети…</p>}
           {!loading && !error && result?.instructors.length === 0 && <p>Анкет із цим статусом немає.</p>}
           {!loading && result?.instructors.map((instructor) => (
