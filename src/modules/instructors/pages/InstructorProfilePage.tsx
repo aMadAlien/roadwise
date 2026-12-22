@@ -66,7 +66,7 @@ export function InstructorProfilePage({ slug }: { slug: string }) {
         <div className="ins-profile-columns">
           <div className="ins-profile-details">
             <section className="ins-profile-section">
-              <p className="ins-eyebrow">Підхід до навчання</p><h2>Про заняття</h2><p>{instructor.description}</p>
+              <p className="ins-eyebrow">Підхід до навчання</p><h2>Про заняття</h2><p className="ins-formatted-text">{instructor.description}</p>
             </section>
             <section className="ins-profile-section">
               <p className="ins-eyebrow">Автомобіль для практики</p><h2>{instructor.carMake} {instructor.carModel}</h2>

@@ -56,6 +56,12 @@ body.instructors-mode {
   white-space: nowrap;
   clip-path: inset(50%);
 }
+.ins-formatted-text,
+.ins-card-description,
+.ins-school-description {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
 
 .ins-header {
   position: relative;
@@ -1030,15 +1036,11 @@ body.instructors-mode {
   font-size: 11px;
 }
 .ins-card-description {
-  display: -webkit-box;
   min-height: 48px;
   margin: 11px 0 13px;
-  overflow: hidden;
   color: var(--ins-muted);
   font-size: 12px;
   line-height: 1.6;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
 }
 .ins-card-link {
   width: 100%;
@@ -2492,15 +2494,11 @@ body.instructors-mode {
   color: var(--ins-green);
 }
 .ins-school-description {
-  display: -webkit-box;
   min-height: 34px;
-  overflow: hidden;
   margin: 9px 0;
   color: var(--ins-muted);
   font-size: 11px;
   line-height: 1.5;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
 }
 .ins-school-tags {
   display: flex;

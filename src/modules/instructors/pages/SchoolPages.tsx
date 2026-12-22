@@ -410,7 +410,7 @@ export function MySchools() {
       <div className="flex flex-col gap-3 mb-5">
         {schools.map((school) => <article className="ins-admin-card" key={school.id}>
           <h2>{school.name || statusLabel("DRAFT")}</h2><p>Модерація: {statusLabel(school.moderationStatus || "")} · Публікація: {statusLabel(school.publicationStatus || "")}</p>
-          {school.moderationNote && <p className="ins-form-notice" role="note"><strong>Коментар модератора:</strong> {school.moderationNote}</p>}
+          {school.moderationNote && <p className="ins-form-notice ins-formatted-text" role="note"><strong>Коментар модератора:</strong> {school.moderationNote}</p>}
           <a className="ins-button ins-button--outline" href={instructorPath(`/instructors/schools/edit/${school.id}`)}>Редагувати</a>
         </article>)}
       </div>
@@ -528,10 +528,10 @@ export function SchoolEditor({ id }: { id?: string }) {
       </section>
       <section className="ins-form-section"><h2>4. Перевірка та публікація</h2>
         <p><strong>{form.name || "Назва автошколи"}</strong> · {form.city || "Місто"} · {form.address || "Адреса"}</p>
-        <p>{form.shortDescription}</p><p>Категорії: {form.categories.join(", ") || "не обрано"} · {formatLabels[form.theoryFormat] || "Формат не обрано"}</p>
+        <p className="ins-formatted-text">{form.shortDescription}</p><p>Категорії: {form.categories.join(", ") || "не обрано"} · {formatLabels[form.theoryFormat] || "Формат не обрано"}</p>
         <p>Обов’язкові: назва, місто, адреса, телефон, категорії та формат навчання.</p>
         {school && <p>Модерація: {statusLabel(school.moderationStatus || "")} · Публікація: {statusLabel(school.publicationStatus || "")}</p>}
-        {school?.moderationNote && <p className="ins-form-notice" role="note"><strong>Коментар модератора:</strong> {school.moderationNote}</p>}
+        {school?.moderationNote && <p className="ins-form-notice ins-formatted-text" role="note"><strong>Коментар модератора:</strong> {school.moderationNote}</p>}
         {error && <p className="ins-form-error" role="alert">{error}</p>}
         {notice && <p className="ins-form-notice" role="status">{notice}</p>}
         <button className="ins-button ins-button--primary mt-4" type="submit" disabled={busy}>Зберегти та надіслати</button>{" "}
@@ -570,8 +570,8 @@ export function SchoolProfile({ slug }: { slug: string }) {
     <a className="ins-back-link" href={instructorPath("/instructors/schools")}>← Усі автошколи</a>
     <section className="ins-profile-section">
       {school.logoUrl && <img src={school.logoUrl} alt="" width="180" />}
-      <h1>{school.name}</h1><p>{school.city} · {school.address}</p><p>{school.shortDescription}</p>
-      <p>{school.description}</p><p>Телефон: <a href={`tel:${school.phone}`}>{school.phone}</a></p>
+      <h1>{school.name}</h1><p>{school.city} · {school.address}</p><p className="ins-formatted-text">{school.shortDescription}</p>
+      <p className="ins-formatted-text">{school.description}</p><p>Телефон: <a href={`tel:${school.phone}`}>{school.phone}</a></p>
       {school.email && <p>Email: <a href={`mailto:${school.email}`}>{school.email}</a></p>}
       {school.website && <p><a href={school.website} target="_blank" rel="noreferrer">Сайт автошколи</a></p>}
       {school.socialUrls.map((url) => <p key={url}><a href={url} target="_blank" rel="noreferrer">{url}</a></p>)}
@@ -688,7 +688,7 @@ export function SchoolAdmin() {
       {!loading && schools.map((school) => <article className="ins-admin-card" key={school.id}>
         <h2>{school.name}</h2><p>{school.city} · {school.address} · {school.phone}</p>
         <p>Статус: {statusLabel(school.moderationStatus || "")} · {statusLabel(school.publicationStatus || "")}</p>
-        <p>{school.shortDescription}</p><p>{school.description}</p><p>Категорії: {school.categories.join(", ")} · {formatLabels[school.theoryFormat]}</p>
+        <p className="ins-formatted-text">{school.shortDescription}</p><p className="ins-formatted-text">{school.description}</p><p>Категорії: {school.categories.join(", ")} · {formatLabels[school.theoryFormat]}</p>
         <p>{school.email} {school.website} {school.socialUrls.join(" ")}</p>
         <p>Ціни: теорія {school.theoryPrice ?? "—"} / практика {school.practicePrice ?? "—"} · {school.duration}</p>
         {school.logoUrl && <img src={school.logoUrl} alt="Логотип автошколи" width="100" />}

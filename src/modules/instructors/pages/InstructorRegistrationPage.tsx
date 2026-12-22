@@ -280,7 +280,7 @@ export function InstructorRegistrationPage() {
             </fieldset>
           </form>
           <div>
-            {existing?.moderationNote && <p className="ins-form-error !text-sm italic mt-3 !mt-0" role="note"><strong>Коментар модератора:</strong> {existing.moderationNote}</p>}
+            {existing?.moderationNote && <p className="ins-form-error ins-formatted-text !text-sm italic mt-3 !mt-0" role="note"><strong>Коментар модератора:</strong> {existing.moderationNote}</p>}
             <aside className="ins-preview" aria-label="Попередній перегляд профілю">
               <p className="ins-eyebrow">Попередній перегляд</p>
               <div className="ins-preview-card">

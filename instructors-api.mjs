@@ -27,10 +27,10 @@ function text(value, label, min, max, optional = false, multiline = false) {
   const result = value.trim();
   if (optional && !result) return null;
   const controlCharacters = multiline ? /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/ : /[\u0000-\u001f\u007f]/;
-  if (result.length < min || result.length > max || controlCharacters.test(result)) {
+  if (result.length < min || (multiline ? value.length : result.length) > max || controlCharacters.test(value)) {
     throw new InputError(`Некоректне поле: ${label}.`);
   }
-  return result;
+  return multiline ? value : result;
 }
 
 function number(value, label, min, max) {
@@ -134,7 +134,7 @@ async function readRegistration(request) {
     const fail = (message) => { error ||= new InputError(message); };
     parser.on("field", (name, value, info) => {
       if (info.valueTruncated || Object.hasOwn(fields, name)) fail("Некоректні поля форми.");
-      fields[name] = value;
+      fields[name] = name === "description" ? value.replace(/\r\n/g, "\n") : value;
     });
     parser.on("file", (name, stream, info) => {
       const contents = [];
@@ -469,7 +469,7 @@ export async function handleInstructors(request, response, { prisma, sendJson, r
           !Object.keys(payload).length ||
           (payload.status !== undefined && !["APPROVED", "REJECTED", "PENDING", "DEACTIVATED"].includes(payload.status)) ||
           (payload.moderationNote !== undefined && (typeof payload.moderationNote !== "string" ||
-            payload.moderationNote.trim().length > 1000 || /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(payload.moderationNote)))) {
+            payload.moderationNote.length > 1000 || /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(payload.moderationNote)))) {
         throw new InputError("Некоректний статус.");
       }
       if (payload.status === "REJECTED" && !payload.moderationNote?.trim()) {
@@ -477,7 +477,7 @@ export async function handleInstructors(request, response, { prisma, sendJson, r
       }
       const data = {
         ...(payload.status ? { status: payload.status } : {}),
-        ...(payload.moderationNote !== undefined ? { moderationNote: payload.moderationNote.trim() || null } : {})
+        ...(payload.moderationNote !== undefined ? { moderationNote: payload.moderationNote.trim() ? payload.moderationNote : null } : {})
       };
       const result = await prisma.instructor.updateMany({ where: { id: adminMatch[1] }, data });
       if (!result.count) sendJson(response, 404, { error: "Анкету не знайдено." });

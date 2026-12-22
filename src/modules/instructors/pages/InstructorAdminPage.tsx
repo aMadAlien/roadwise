@@ -58,7 +58,7 @@ function InstructorDetails({ instructor, token }: { instructor: AdminInstructor;
       <p><strong>Досвід:</strong> {instructor.experienceYears} років · <strong>Автомобіль:</strong> {instructor.carMake} {instructor.carModel}, {instructor.carYear}, {instructor.transmission}</p>
       <p><strong>Заняття:</strong> {instructor.price} грн / {instructor.durationMinutes} хв</p>
       <p><strong>Telegram:</strong> {instructor.telegramUrl || "не вказано"} · <strong>Viber:</strong> {instructor.viberUrl || "не вказано"}</p>
-      <p><strong>Опис:</strong> {instructor.description}</p>
+      <p className="ins-formatted-text"><strong>Опис:</strong> {instructor.description}</p>
       <p><strong>Подано:</strong> {new Date(instructor.createdAt).toLocaleString("uk-UA")}</p>
       <div className="ins-admin-photos">
         {instructor.portraitUrl && <AdminPhoto url={instructor.portraitUrl} token={token} alt="Фото інструктора" />}

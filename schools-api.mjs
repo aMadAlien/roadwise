@@ -20,17 +20,17 @@ class InputError extends Error {
   }
 }
 
-function boundedText(value, field, max, required = false) {
+function boundedText(value, field, max, required = false, multiline = false) {
   if (value === undefined || value === null || value === "") {
     if (required) throw new InputError(`Вкажіть ${field}.`);
     return "";
   }
-  if (typeof value !== "string" || value.trim().length > max || /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(value)) {
+  if (typeof value !== "string" || (multiline ? value.length : value.trim().length) > max || /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(value)) {
     throw new InputError(`Некоректне поле: ${field}.`);
   }
   const result = value.trim();
   if (required && !result) throw new InputError(`Вкажіть ${field}.`);
-  return result;
+  return multiline ? value : result;
 }
 
 function urls(value) {
@@ -76,8 +76,8 @@ export function validateSchool(value, submit) {
   if (typeof value.individualSchedule !== "boolean") throw new InputError("Некоректний графік.");
   return {
     name: boundedText(value.name, "назву", 120, submit),
-    shortDescription: boundedText(value.shortDescription, "короткий опис", 300) || null,
-    description: boundedText(value.description, "опис", 4000) || null,
+    shortDescription: boundedText(value.shortDescription, "короткий опис", 300, false, true) || null,
+    description: boundedText(value.description, "опис", 4000, false, true) || null,
     city: boundedText(value.city, "місто", 80, submit),
     address: boundedText(value.address, "адресу", 250, submit), phone, email: email || null,
     website: website ? urls([website])[0] : null,
@@ -303,7 +303,7 @@ export async function handleSchools(request, response, { prisma, sendJson, repor
           !Object.keys(body).length ||
           (body.status !== undefined && !["APPROVED", "REJECTED"].includes(body.status)) ||
           (body.moderationNote !== undefined && (typeof body.moderationNote !== "string" ||
-            body.moderationNote.trim().length > 1000 || /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(body.moderationNote)))) {
+            body.moderationNote.length > 1000 || /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(body.moderationNote)))) {
         throw new InputError("Некоректний коментар або статус.");
       }
       if (body.status === "REJECTED" && !body.moderationNote?.trim()) {
@@ -314,7 +314,7 @@ export async function handleSchools(request, response, { prisma, sendJson, repor
           moderationStatus: body.status,
           publicationStatus: body.status === "APPROVED" ? "PUBLISHED" : "HIDDEN"
         } : {}),
-        ...(body.moderationNote !== undefined ? { moderationNote: body.moderationNote.trim() || null } : {})
+        ...(body.moderationNote !== undefined ? { moderationNote: body.moderationNote.trim() ? body.moderationNote : null } : {})
       };
       const result = await prisma.drivingSchool.updateMany({
         where: { id: moderate[1], ...(body.status ? { moderationStatus: { in: ["PENDING", "REJECTED"] } } : {}) },

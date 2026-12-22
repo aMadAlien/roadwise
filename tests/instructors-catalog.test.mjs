@@ -33,6 +33,13 @@ test("instructor registration validates and normalizes submitted fields", () => 
   assert.equal(instructor.email, null);
 });
 
+test("instructor descriptions retain whitespace and emoji without weakening validation", () => {
+  const description = "  🚗 Спокійні заняття з водіння.\n\n  Практика у місті.  \n";
+  assert.equal(validateInstructor({ ...validFields, description }).description, description);
+  assert.throws(() => validateInstructor({ ...validFields, description: " ".repeat(1001) }), /опис/);
+  assert.throws(() => validateInstructor({ ...validFields, description: `${description}\u0000` }), /опис/);
+});
+
 test("registration rejects invalid contacts, fields and client-controlled moderation status", () => {
   assert.throws(() => validateInstructor({ ...validFields, phone: "call me" }), /номер телефону/);
   assert.throws(() => validateInstructor({ ...validFields, email: "not-an-email" }), /email/);
@@ -117,6 +124,8 @@ test("pending profiles are hidden by the public profile query", async () => {
 test("submission stores validated fields and assigns pending status itself", async () => {
   const form = new FormData();
   for (const [key, value] of Object.entries(validFields)) form.append(key, value);
+  const description = "  🚗 Практичні заняття з водіння.\n\n  Безпечний рух у місті.  \n";
+  form.set("description", description);
   const request = new Request("http://localhost/api/instructors", { method: "POST", body: form });
   let created;
   const response = {};
@@ -143,6 +152,7 @@ test("submission stores validated fields and assigns pending status itself", asy
   assert.match(created.slug, /^instructor-[a-f0-9]{24}$/);
   assert.equal(created.firstName, "Олена");
   assert.deepEqual(created.districts, ["Подільський", "Оболонський"]);
+  assert.equal(created.description, description);
 });
 
 test("submission decodes and stores uploaded photos as optimized JPEGs", async () => {
@@ -267,10 +277,10 @@ test("instructor moderator notes are private and can be saved with a rejection",
   await handleInstructors({
     method: "PATCH", url: "/api/admin/instructors/123e4567-e89b-12d3-a456-426614174000",
     headers: { authorization: `Bearer ${adminKey}` },
-    async *[Symbol.asyncIterator]() { yield Buffer.from(JSON.stringify({ status: "REJECTED", moderationNote: "  Додайте фото автомобіля.  " })); }
+    async *[Symbol.asyncIterator]() { yield Buffer.from(JSON.stringify({ status: "REJECTED", moderationNote: "  Додайте фото 🚗\n\n  автомобіля.  " })); }
   }, response, config);
   assert.equal(response.status, 200);
-  assert.deepEqual(update.data, { status: "REJECTED", moderationNote: "Додайте фото автомобіля." });
+  assert.deepEqual(update.data, { status: "REJECTED", moderationNote: "  Додайте фото 🚗\n\n  автомобіля.  " });
 });
 
 test("instructor owner can read moderator note while public results cannot", async () => {

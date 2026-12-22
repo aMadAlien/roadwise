@@ -29,6 +29,16 @@ test("school form validates required data and rejects unsafe external URLs", () 
   assert.throws(() => validateSchool({ ...validSchool, theoryFormat: "UNKNOWN" }, true), /формат/);
 });
 
+test("school descriptions retain whitespace and emoji while enforcing field limits", () => {
+  const shortDescription = "  🚗 Теорія\n\n  і практика.  \n";
+  const description = "\n📚 Навчання\n  у своєму темпі.\n";
+  const saved = validateSchool({ ...validSchool, shortDescription, description }, true);
+  assert.equal(saved.shortDescription, shortDescription);
+  assert.equal(saved.description, description);
+  assert.throws(() => validateSchool({ ...validSchool, shortDescription: " ".repeat(301) }, true), /короткий опис/);
+  assert.throws(() => validateSchool({ ...validSchool, description: "\u0000" }, true), /опис/);
+});
+
 test("school creation requires a Telegram account and stores submissions privately for review", async () => {
   const denied = {};
   await handleSchools(bodyRequest("/api/schools", "POST", { action: "submit", school: validSchool }), denied,
@@ -144,14 +154,15 @@ test("school moderation comments can be saved privately without changing status"
   const response = {};
   let update;
   const adminKey = "a".repeat(40);
+  const note = "  Додайте адресу 📍\n\n  та фото школи.  ";
   await handleSchools({
     method: "PATCH", url: "/api/admin/schools/123e4567-e89b-12d3-a456-426614174000",
     headers: { authorization: `Bearer ${adminKey}`, "content-type": "application/json" },
-    async *[Symbol.asyncIterator]() { yield Buffer.from('{"moderationNote":"Додайте адресу школи."}'); }
+    async *[Symbol.asyncIterator]() { yield Buffer.from(JSON.stringify({ moderationNote: note })); }
   }, response, config({ drivingSchool: { updateMany: async (query) => { update = query; return { count: 1 }; } } }));
   assert.equal(response.status, 200);
   assert.deepEqual(update.where, { id: "123e4567-e89b-12d3-a456-426614174000" });
-  assert.deepEqual(update.data, { moderationNote: "Додайте адресу школи." });
+  assert.deepEqual(update.data, { moderationNote: note });
 
   const emptyReason = {};
   await handleSchools({
