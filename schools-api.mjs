@@ -112,7 +112,7 @@ async function json(request) {
 
 function schoolResult(school, owner = false, admin = false) {
   const { images, moderationNote, ...data } = school;
-  const prefix = admin ? "/api/admin/schools/images/" : "/api/schools/images/";
+  const prefix = "/api/schools/images/";
   return {
     ...data,
     logoUrl: images.find((image) => image.kind === "logo") ? `${prefix}${images.find((image) => image.kind === "logo").id}` : "",
@@ -143,8 +143,10 @@ async function ownedSchool(prisma, id, ownerTelegramId) {
 export async function handleSchools(request, response, { prisma, sendJson, reportCriticalError, adminKey, allowAdminFailure }) {
   const url = new URL(request.url, "http://localhost");
   const pathname = url.pathname;
-  const admin = pathname === "/api/admin/schools" || pathname.startsWith("/api/admin/schools/");
-  if (!admin && pathname !== "/api/schools" && !pathname.startsWith("/api/schools/") &&
+  const publicImageRequest = request.method === "GET" &&
+    /^\/api\/(?:admin\/)?schools\/images\/[a-f0-9-]{36}$/i.test(pathname);
+  const admin = !publicImageRequest && (pathname === "/api/admin/schools" || pathname.startsWith("/api/admin/schools/"));
+  if (!admin && !publicImageRequest && pathname !== "/api/schools" && !pathname.startsWith("/api/schools/") &&
       pathname !== "/api/memberships" && !pathname.startsWith("/api/memberships/")) return false;
   if (admin && !isAdmin(request, adminKey)) {
     if (allowAdminFailure && !allowAdminFailure(request, response)) return true;
@@ -238,12 +240,14 @@ export async function handleSchools(request, response, { prisma, sendJson, repor
     if (imageMatch && request.method === "GET") {
       const image = await prisma.schoolImage.findUnique({
         where: { id: imageMatch[2] },
-        select: { content: true, school: { select: { ownerTelegramId: true, moderationStatus: true, publicationStatus: true } } }
+        select: { content: true }
       });
-      const visible = image && (admin || (image.school.moderationStatus === "APPROVED" && image.school.publicationStatus === "PUBLISHED") ||
-        (request.telegramUser && image.school.ownerTelegramId === BigInt(request.telegramUser.telegramId)));
-      if (!visible) throw new InputError("Фото не знайдено.", 404);
-      response.writeHead(200, { "Content-Type": "image/jpeg", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" });
+      if (!image) throw new InputError("Фото не знайдено.", 404);
+      response.writeHead(200, {
+        "Content-Type": "image/jpeg",
+        "Cache-Control": "public, max-age=31536000, immutable",
+        "X-Content-Type-Options": "nosniff"
+      });
       response.end(image.content);
       return true;
     }

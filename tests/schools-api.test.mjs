@@ -68,6 +68,31 @@ test("public school search exposes only approved published schools", async () =>
   assert.equal(response.payload.schools[0].moderationNote, undefined);
 });
 
+test("school images are public and cacheable, including legacy admin image URLs", async () => {
+  const imageId = "123e4567-e89b-12d3-a456-426614174000";
+  const content = Buffer.from("test image");
+  for (const prefix of ["/api/schools/images", "/api/admin/schools/images"]) {
+    const response = {
+      writeHead(status, headers) { this.status = status; this.headers = headers; },
+      end(body) { this.body = body; }
+    };
+    const handled = await handleSchools({
+      method: "GET", url: `${prefix}/${imageId}`, headers: {}
+    }, response, config({
+      schoolImage: { findUnique: async () => ({ content }) }
+    }));
+    assert.equal(handled, true);
+    assert.equal(response.status, 200);
+    assert.equal(response.headers["Cache-Control"], "public, max-age=31536000, immutable");
+    assert.equal(response.body, content);
+  }
+
+  const protectedResponse = {};
+  await handleSchools({ method: "GET", url: "/api/admin/schools", headers: {} }, protectedResponse,
+    config({ drivingSchool: {} }));
+  assert.equal(protectedResponse.status, 401);
+});
+
 test("school moderation lists all statuses with counts, sorting and pagination and can reapprove rejected schools", async () => {
   const calls = [];
   const prisma = {
