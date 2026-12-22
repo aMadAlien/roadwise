@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { instructorPath } from "../routes";
 import { InstructorLogin, useInstructorAuth } from "../components/InstructorAuth";
 import { InstructorDropdown, type InstructorDropdownOption } from "../components/InstructorDropdown";
@@ -14,10 +14,20 @@ type SchoolData = {
 type School = Omit<SchoolData, "shortDescription" | "description" | "email" | "website" | "duration"> & {
   id: string; slug: string; shortDescription: string | null; description: string | null;
   email: string | null; website: string | null; duration: string | null;
+  createdAt: string;
   logoUrl: string; photoUrls: string[]; moderationStatus?: string; publicationStatus?: string;
   moderationNote?: string | null;
   instructors?: { slug: string; firstName: string; lastName: string; city: string }[];
 };
+type SchoolCatalogFilters = {
+  search: string;
+  city: string;
+  category: string;
+  categories: string[];
+  formats: string[];
+  maxPrice: number;
+};
+type SchoolSort = "newest" | "name" | "price";
 type SchoolModerationStatus = "PENDING" | "APPROVED" | "REJECTED" | "ALL";
 type SchoolAdminSort = "newest" | "oldest" | "name-asc" | "name-desc" |
   "theory-price-asc" | "theory-price-desc" | "practice-price-asc" | "practice-price-desc";
@@ -25,6 +35,9 @@ type SchoolAdminResult = {
   schools: School[]; total: number; page: number; limit: number;
   counts: Record<SchoolModerationStatus, number>;
 };
+function isSchoolSort(value: string): value is SchoolSort {
+  return value === "newest" || value === "name" || value === "price";
+}
 function isSchoolAdminSort(value: string): value is SchoolAdminSort {
   return ["newest", "oldest", "name-asc", "name-desc", "theory-price-asc", "theory-price-desc",
     "practice-price-asc", "practice-price-desc"].includes(value);
@@ -42,6 +55,13 @@ const emptySchool: SchoolData = {
 const formatLabels: Record<string, string> = { ONLINE: "Онлайн", OFFLINE: "Офлайн", MIXED: "Змішаний" };
 const options = ["A", "B", "C", "D", "BE"];
 const formatOptions: InstructorDropdownOption<string>[] = Object.entries(formatLabels).map(([value, label]) => ({ value, label }));
+const schoolCatalogSortOptions: InstructorDropdownOption<SchoolSort>[] = [
+  { value: "newest", label: "Спочатку нові" },
+  { value: "name", label: "Назва: А–Я" },
+  { value: "price", label: "Спочатку дешевші" }
+];
+const schoolPageSize = 6;
+const maxSchoolPrice = 50000;
 const schoolSortOptions: InstructorDropdownOption<SchoolAdminSort>[] = [
   { value: "newest", label: "Спочатку нові" },
   { value: "oldest", label: "Спочатку старі" },
@@ -80,36 +100,233 @@ function toForm(school: School): SchoolData {
 
 export function SchoolCatalog() {
   const [schools, setSchools] = useState<School[]>([]);
-  const [city, setCity] = useState("");
-  const [category, setCategory] = useState("");
+  const [filters, setFilters] = useState<SchoolCatalogFilters>({
+    search: "", city: "", category: "", categories: [], formats: [], maxPrice: maxSchoolPrice
+  });
+  const [sort, setSort] = useState<SchoolSort>("newest");
+  const [page, setPage] = useState(1);
+  const [filterOpen, setFilterOpen] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
+  const searchRef = useRef<HTMLInputElement>(null);
+  const resultsRef = useRef<HTMLElement>(null);
+
   useEffect(() => {
     const controller = new AbortController();
-    const params = new URLSearchParams();
-    if (city) params.set("city", city);
-    if (category) params.set("category", category);
     setLoading(true);
     setError("");
-    void request<{ schools: School[] }>(`/api/schools?${params}`, { signal: controller.signal }).then((data) => setSchools(data.schools))
+    void request<{ schools: School[] }>("/api/schools", { signal: controller.signal }).then((data) => setSchools(data.schools))
       .catch((err: unknown) => { if (!controller.signal.aborted) setError(message(err)); })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
-  }, [city, category]);
-  return <main className="ins-main ins-content">
-    <div className="ins-section-heading"><div><p className="ins-eyebrow">Навчання водінню</p><h1>Автошколи</h1></div>
-      <a className="ins-button ins-button--primary" href={instructorPath("/instructors/schools/mine")}>Мої автошколи</a></div>
-    <div className="ins-form-grid">
-      <label className="ins-field">Місто<input value={city} onChange={(event) => setCity(event.target.value)} /></label>
-      <InstructorDropdown label="Категорія" placeholder="Усі категорії" options={options.map((item) => ({ value: item, label: item }))} value={category} onChange={setCategory} />
-    </div>
-    {loading ? <p role="status">Завантажуємо автошколи…</p> : error ? <p role="alert">{error}</p> :
-      schools.length ? <div className="ins-grid">{schools.map((school) => <article className="ins-admin-card" key={school.slug}>
-        {school.logoUrl && <img src={school.logoUrl} alt="" width="120" />}
-        <h2>{school.name}</h2><p>{school.city} · {school.address}</p><p>{school.shortDescription}</p>
-        <p>Категорії: {school.categories.join(", ")}</p>
-        <a className="ins-button ins-button--outline" href={instructorPath(`/instructors/schools/${school.slug}`)}>Переглянути</a>
-      </article>)}</div> : <p>За цими умовами автошкіл не знайдено.</p>}
+  }, []);
+
+  useEffect(() => {
+    if (!filterOpen) return;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setFilterOpen(false);
+    };
+    window.addEventListener("keydown", closeOnEscape);
+    return () => window.removeEventListener("keydown", closeOnEscape);
+  }, [filterOpen]);
+
+  useEffect(() => {
+    if (!filterOpen || !window.matchMedia("(max-width: 760px)").matches) return;
+    const body = document.body;
+    const scrollY = window.scrollY;
+    const previousStyles = {
+      position: body.style.position, top: body.style.top, left: body.style.left,
+      right: body.style.right, width: body.style.width, overflow: body.style.overflow
+    };
+    body.style.position = "fixed";
+    body.style.top = `-${scrollY}px`;
+    body.style.left = "0";
+    body.style.right = "0";
+    body.style.width = "100%";
+    body.style.overflow = "hidden";
+    return () => {
+      body.style.position = previousStyles.position;
+      body.style.top = previousStyles.top;
+      body.style.left = previousStyles.left;
+      body.style.right = previousStyles.right;
+      body.style.width = previousStyles.width;
+      body.style.overflow = previousStyles.overflow;
+      window.scrollTo(0, scrollY);
+    };
+  }, [filterOpen]);
+
+  const cities = useMemo(() => [...new Set(schools.map((school) => school.city))].sort((a, b) => a.localeCompare(b, "uk")), [schools]);
+  const filteredSchools = useMemo(() => {
+    const search = filters.search.trim().toLocaleLowerCase("uk");
+    const matches = schools.filter((school) => {
+      const schoolPrice = school.theoryPrice ?? school.practicePrice;
+      return (!search || `${school.name} ${school.city} ${school.shortDescription || ""}`.toLocaleLowerCase("uk").includes(search)) &&
+        (!filters.city || school.city === filters.city) &&
+        (!filters.category || school.categories.includes(filters.category)) &&
+        (!filters.categories.length || filters.categories.some((category) => school.categories.includes(category))) &&
+        (!filters.formats.length || filters.formats.includes(school.theoryFormat)) &&
+        (schoolPrice === null || schoolPrice <= filters.maxPrice);
+    });
+    return matches.sort((a, b) => {
+      if (sort === "name") return a.name.localeCompare(b.name, "uk");
+      if (sort === "price") return (a.theoryPrice ?? a.practicePrice ?? Infinity) - (b.theoryPrice ?? b.practicePrice ?? Infinity);
+      return Date.parse(b.createdAt) - Date.parse(a.createdAt);
+    });
+  }, [schools, filters, sort]);
+  const pageCount = Math.ceil(filteredSchools.length / schoolPageSize);
+  const pageSchools = filteredSchools.slice((page - 1) * schoolPageSize, page * schoolPageSize);
+  const updateFilters = (update: Partial<SchoolCatalogFilters>) => {
+    setFilters((current) => ({ ...current, ...update }));
+    setPage(1);
+  };
+  const toggleValue = (values: string[], value: string) =>
+    values.includes(value) ? values.filter((item) => item !== value) : [...values, value];
+  const submitFilters = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setFilterOpen(false);
+  };
+  const clearFilters = () => {
+    updateFilters({ search: "", city: "", category: "", categories: [], formats: [], maxPrice: maxSchoolPrice });
+    setSort("newest");
+  };
+  const formatPrice = (price: number | null) => price === null ? "За запитом" : `${new Intl.NumberFormat("uk-UA").format(price)} грн`;
+  const openFilters = () => {
+    if (window.matchMedia("(max-width: 760px)").matches) setFilterOpen(true);
+    else document.getElementById("school-filters")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+
+  return <main className="ins-main ins-school-page">
+    <section className="ins-school-hero">
+      <div className="ins-school-hero-art" aria-hidden="true"><span /><i /><b /></div>
+      <div className="ins-school-hero-copy">
+        <div className="ins-school-hero-top">
+          <button className="ins-school-eyebrow" type="button" onClick={() => searchRef.current?.focus()}>
+            <span aria-hidden="true">⌖</span> Знайдіть автошколу поруч
+          </button>
+          <a className="ins-school-my-link" href={instructorPath("/instructors/schools/mine")}>Мої автошколи <span aria-hidden="true">↗</span></a>
+        </div>
+        <h1>Автошколи <span>України</span></h1>
+        <p>Обирайте серед перевірених автошкіл, порівнюйте умови та починайте свій шлях до водійського посвідчення.</p>
+      </div>
+      <div className="ins-school-search">
+        <label className="ins-school-search-text">
+          <span className="ins-sr-only">Пошук автошколи</span>
+          <span aria-hidden="true">⌕</span>
+          <input ref={searchRef} value={filters.search} onChange={(event) => updateFilters({ search: event.target.value })}
+            placeholder="Пошук за назвою або містом…" />
+        </label>
+        <InstructorDropdown label="Місто" placeholder="Усі міста"
+          options={cities.map((city) => ({ value: city, label: city }))} value={filters.city}
+          onChange={(value) => updateFilters({ city: value })} />
+        <InstructorDropdown label="Категорія" placeholder="Усі категорії"
+          options={options.map((category) => ({ value: category, label: category }))} value={filters.category}
+          onChange={(value) => updateFilters({ category: value, categories: [] })} />
+        <button className="ins-button ins-button--primary ins-school-filter-toggle" type="button" onClick={openFilters}>
+          <span aria-hidden="true">☷</span> Фільтри
+        </button>
+      </div>
+    </section>
+
+    <section className="ins-school-results" id="school-results" ref={resultsRef} aria-labelledby="ins-school-results-title">
+      {filterOpen && <button className="ins-filter-scrim ins-school-filter-scrim" type="button" aria-label="Закрити фільтри" onClick={() => setFilterOpen(false)} />}
+      <form id="school-filters" className={`ins-filters ins-school-filters${filterOpen ? " is-open" : ""}`} onSubmit={submitFilters}>
+        <div className="ins-filters-heading">
+          <div><p className="ins-eyebrow">Пошук</p><h3>Фільтри</h3></div>
+          <button className="ins-icon-button ins-filter-close" type="button" aria-label="Закрити фільтри" onClick={() => setFilterOpen(false)}>×</button>
+        </div>
+        <InstructorDropdown label="Місто" placeholder="Усі міста"
+          options={cities.map((city) => ({ value: city, label: city }))} value={filters.city}
+          onChange={(value) => updateFilters({ city: value })} />
+        <fieldset className="ins-filter-group">
+          <legend>Категорія</legend>
+          <div className="ins-choice-list">
+            {options.map((category) => <label className="ins-check" key={category}>
+              <input type="checkbox" checked={filters.categories.includes(category)}
+                onChange={() => updateFilters({ category: "", categories: toggleValue(filters.categories, category) })} />
+              <span>{category}</span>
+            </label>)}
+          </div>
+        </fieldset>
+        <fieldset className="ins-filter-group">
+          <legend>Форма навчання</legend>
+          <div className="ins-choice-list">
+            {Object.entries(formatLabels).map(([value, label]) => <label className="ins-check" key={value}>
+              <input type="checkbox" checked={filters.formats.includes(value)}
+                onChange={() => updateFilters({ formats: toggleValue(filters.formats, value) })} />
+              <span>{label}</span>
+            </label>)}
+          </div>
+        </fieldset>
+        <label className="ins-field ins-school-price-filter">
+          <span>Ціна курсу: до {new Intl.NumberFormat("uk-UA").format(filters.maxPrice)} грн</span>
+          <input type="range" min="0" max={maxSchoolPrice} step="500" value={filters.maxPrice}
+            onChange={(event) => updateFilters({ maxPrice: Number(event.target.value) })} />
+          <span className="ins-school-price-range"><span>від 0</span><span>до 50 000</span></span>
+        </label>
+        <div className="ins-filter-actions">
+          <button className="ins-text-button" type="button" onClick={clearFilters}>Очистити</button>
+          <button className="ins-button ins-button--primary ins-filter-apply" type="submit">Застосувати</button>
+        </div>
+      </form>
+
+      <div className="ins-school-list">
+        <div className="ins-school-list-heading">
+          <div>
+            <p className="ins-school-count">{loading ? "Завантажуємо автошколи…" : `Знайдено: ${filteredSchools.length} ${filteredSchools.length === 1 ? "автошкола" : filteredSchools.length >= 2 && filteredSchools.length <= 4 ? "автошколи" : "автошкіл"}`}</p>
+            <h2 id="ins-school-results-title">Оберіть свою автошколу</h2>
+          </div>
+          <InstructorDropdown label="Сортувати" placeholder="Спочатку нові" options={schoolCatalogSortOptions}
+            value={sort} onChange={(value) => { if (isSchoolSort(value)) { setSort(value); setPage(1); } }} allowEmpty={false} />
+        </div>
+        {loading ? <div className="ins-empty-state" role="status">Завантажуємо автошколи…</div>
+          : error ? <div className="ins-empty-state" role="alert">{error}</div>
+            : filteredSchools.length ? <>
+              <div className="ins-school-grid">
+                {pageSchools.map((school) => {
+                  const profileUrl = instructorPath(`/instructors/schools/${school.slug}`);
+                  const photo = school.photoUrls[0] || school.logoUrl;
+                  return <article className="ins-card ins-school-card" key={school.slug}>
+                    <a className="ins-card-photo ins-school-photo" href={profileUrl} aria-label={`Переглянути ${school.name}`}>
+                      {photo ? <img src={photo} alt="" loading="lazy" /> :
+                        <div className="ins-school-photo-placeholder" aria-hidden="true">
+                          <svg viewBox="0 0 160 72" focusable="false">
+                            <path d="M20 48h8l10-20c2-4 5-6 10-6h48c5 0 9 2 12 6l12 20h12a6 6 0 0 1 6 6v6H14v-6a6 6 0 0 1 6-6Z" />
+                            <path d="m43 28-8 17h36V27H48c-2 0-4 0-5 1Zm34-1v18h39l-10-16c-1-1-3-2-5-2H77Z" />
+                            <circle cx="42" cy="59" r="9" /><circle cx="117" cy="59" r="9" />
+                          </svg>
+                          <span>{school.categories.join(" · ")}</span><b>ROADWISE</b>
+                        </div>}
+                      <span className="ins-school-badge"><span aria-hidden="true">✦</span> Перевірена</span>
+                    </a>
+                    <div className="ins-card-body ins-school-card-body">
+                      <h3 className="ins-card-title"><a href={profileUrl}>{school.name}</a></h3>
+                      <p className="ins-school-location"><span aria-hidden="true">⌖</span>{school.city}{school.address ? ` · ${school.address}` : ""}</p>
+                      {school.shortDescription && <p className="ins-school-description">{school.shortDescription}</p>}
+                      <div className="ins-school-tags">{school.categories.map((category) => <span key={category}>{category}</span>)}</div>
+                      <ul className="ins-school-details">
+                        <li><span aria-hidden="true">▣</span> {school.theoryFormat ? formatLabels[school.theoryFormat] : "Формат за запитом"}</li>
+                        <li><span aria-hidden="true">◷</span> Теорія: {formatPrice(school.theoryPrice)}</li>
+                        {school.practicePrice !== null && <li><span aria-hidden="true">↗</span> Практика: {formatPrice(school.practicePrice)}</li>}
+                      </ul>
+                      <a className="ins-button ins-button--primary ins-school-details-link" href={profileUrl}>Детальніше <span aria-hidden="true">→</span></a>
+                    </div>
+                  </article>;
+                })}
+              </div>
+              {pageCount > 1 && <nav className="ins-school-pagination" aria-label="Сторінки автошкіл">
+                <button className="ins-school-page-button" type="button" disabled={page === 1} aria-label="Попередня сторінка" onClick={() => setPage((current) => current - 1)}>‹</button>
+                {Array.from({ length: pageCount }, (_, index) => index + 1).map((pageNumber) =>
+                  <button className={`ins-school-page-button${page === pageNumber ? " is-active" : ""}`} type="button"
+                    aria-current={page === pageNumber ? "page" : undefined} key={pageNumber} onClick={() => setPage(pageNumber)}>{pageNumber}</button>)}
+                <button className="ins-school-page-button" type="button" disabled={page === pageCount} aria-label="Наступна сторінка" onClick={() => setPage((current) => current + 1)}>›</button>
+              </nav>}
+            </> : <div className="ins-empty-state">
+              <span aria-hidden="true">⌕</span><h3>Автошкіл не знайдено</h3>
+              <p>Змініть місто або послабте фільтри, щоб побачити інші варіанти.</p>
+              <button className="ins-text-button" type="button" onClick={clearFilters}>Очистити фільтри</button>
+            </div>}
+      </div>
+    </section>
   </main>;
 }
 
