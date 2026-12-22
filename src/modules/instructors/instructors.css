@@ -22,6 +22,7 @@ body.instructors-mode {
     radial-gradient(ellipse at 0 42rem, rgb(53 119 83 / 11%), transparent 38rem), var(--ins-bg);
   color: var(--ins-text);
   font-family: "DM Sans", "Roboto", sans-serif;
+  overflow: hidden;
 }
 
 .ins-platform *,
@@ -120,7 +121,7 @@ body.instructors-mode {
   min-height: 42px;
   align-items: center;
   gap: 12px;
-  padding: 0 16px;
+  padding: 0 16px !important;
   border: 1px solid var(--ins-border);
   border-radius: 12px;
   background: rgb(32 56 50 / 72%);
@@ -1634,7 +1635,7 @@ body.instructors-mode {
   }
   .ins-header-cta {
     min-height: 38px;
-    padding: 0 10px;
+    padding: 0 10px !important;
     font-size: 12px;
   }
   .ins-content {
