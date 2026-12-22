@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { InstructorCatalogPage } from "./pages/InstructorCatalogPage";
 import { InstructorProfilePage } from "./pages/InstructorProfilePage";
 import { InstructorRegistrationPage } from "./pages/InstructorRegistrationPage";
@@ -40,12 +40,22 @@ export function isInstructorRoute(pathname: string) {
 
 export function InstructorPlatform({ onReady }: { onReady: () => void }) {
   const route = instructorRoute(instructorPagePath(window.location.pathname));
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   // const { session } = useInstructorAuth();
 
   useEffect(() => {
     document.body.classList.add("instructors-mode");
     return () => document.body.classList.remove("instructors-mode");
   }, []);
+
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setMobileMenuOpen(false);
+    };
+    window.addEventListener("keydown", closeOnEscape);
+    return () => window.removeEventListener("keydown", closeOnEscape);
+  }, [mobileMenuOpen]);
 
   useEffect(() => {
     if (route.page !== "catalog") onReady();
@@ -58,14 +68,24 @@ export function InstructorPlatform({ onReady }: { onReady: () => void }) {
           <span className="ins-brand-mark" aria-hidden="true">R</span>
           <span>roadwise<small>ТВОЯ ДОРОГА ДО ВПЕВНЕНОСТІ</small></span>
         </a>
-        <nav className="ins-nav" aria-label="Навігація платформи">
-          <a className={route.page === "catalog" ? "is-active" : ""} href={instructorPath("/instructors")}>Інструктори</a>
-          <a className={route.page === "schools" ? "is-active" : ""} href={instructorPath("/instructors/schools")}>Автошколи</a>
+        {mobileMenuOpen && <button className="ins-menu-backdrop" type="button" aria-label="Закрити меню" onClick={() => setMobileMenuOpen(false)} />}
+        <nav id="ins-mobile-navigation" className={`ins-nav${mobileMenuOpen ? " is-open" : ""}`} aria-label="Навігація платформи">
+          <a className={route.page === "catalog" ? "is-active" : ""} href={instructorPath("/instructors")} onClick={() => setMobileMenuOpen(false)}>Інструктори</a>
+          <a className={route.page === "schools" ? "is-active" : ""} href={instructorPath("/instructors/schools")} onClick={() => setMobileMenuOpen(false)}>Автошколи</a>
 
-          <InstructorHeaderLinks />
+          <InstructorHeaderLinks onNavigate={() => setMobileMenuOpen(false)} />
+          <AuthenticatedHeaderLinks onNavigate={() => setMobileMenuOpen(false)} />
         </nav>
-        <AuthenticatedHeaderLinks />
-
+        <button
+          className={`ins-mobile-menu-toggle${mobileMenuOpen ? " is-open" : ""}`}
+          type="button"
+          aria-label={mobileMenuOpen ? "Закрити меню" : "Відкрити меню"}
+          aria-expanded={mobileMenuOpen}
+          aria-controls="ins-mobile-navigation"
+          onClick={() => setMobileMenuOpen((open) => !open)}
+        >
+          <span /><span /><span />
+        </button>
       </header>
       {route.page === "catalog" && <InstructorCatalogPage onReady={onReady} />}
       {route.page === "profile" && <InstructorProfilePage slug={route.slug} />}
@@ -84,28 +104,28 @@ export function InstructorPlatform({ onReady }: { onReady: () => void }) {
 }
 
 
-const InstructorHeaderLinks = () => {
+const InstructorHeaderLinks = ({ onNavigate }: { onNavigate: () => void }) => {
   const { session } = useInstructorAuth();
   const route = instructorRoute(instructorPagePath(window.location.pathname));
 
   if (!session?.authenticated) return (
-    <a className={route.page === "register" ? "is-active" : ""} href={instructorPath("/instructors/register")}>Для інструкторів</a>
+    <a className={route.page === "register" ? "is-active" : ""} href={instructorPath("/instructors/register")} onClick={onNavigate}>Для інструкторів</a>
   );
   return (
     <>
       {/* <a className={route.page === "profile" ? "is-active" : ""} href={instructorPath("/instructors/profile")}>Мій профіль</a> */}
-      <a className={route.page === "memberships" ? "is-active" : ""} href={instructorPath("/instructors/memberships")}>Заявки</a>
+      <a className={route.page === "memberships" ? "is-active" : ""} href={instructorPath("/instructors/memberships")} onClick={onNavigate}>Заявки</a>
     </>
   );
 };
 
-const AuthenticatedHeaderLinks = () => {
+const AuthenticatedHeaderLinks = ({ onNavigate }: { onNavigate: () => void }) => {
   const { session } = useInstructorAuth();
 
   if (!session?.authenticated) return (
-    <a className="ins-header-cta" href={instructorPath("/instructors/register")}>Створити профіль <span aria-hidden="true">↗</span></a>
+    <a className="ins-header-cta" href={instructorPath("/instructors/register")} onClick={onNavigate}>Створити профіль <span aria-hidden="true">↗</span></a>
   );
   return (
-    <a className="ins-header-cta" href={instructorPath("/instructors/profile")}>Мій профіль <span aria-hidden="true">↗</span></a>
+    <a className="ins-header-cta" href={instructorPath("/instructors/profile")} onClick={onNavigate}>Мій профіль <span aria-hidden="true">↗</span></a>
   );
 };

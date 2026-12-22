@@ -272,18 +272,13 @@ export async function handleSchools(request, response, { prisma, sendJson, repor
       };
       if (!Object.hasOwn(orders, sort)) throw new InputError("Некоректне сортування.");
       const limit = 20;
-      const where = {
-        publicationStatus: { not: "DRAFT" },
-        ...(status === "ALL" ? {} : { moderationStatus: status })
-      };
+      const where = status === "ALL" ? {} : { moderationStatus: status };
       const [schools, groups] = await Promise.all([
         prisma.drivingSchool.findMany({
           where, select: { ...publicSchool, moderationStatus: true, publicationStatus: true, moderationNote: true },
           orderBy: orders[sort], skip: (page - 1) * limit, take: limit
         }),
-        prisma.drivingSchool.groupBy({
-          by: ["moderationStatus"], where: { publicationStatus: { not: "DRAFT" } }, _count: { _all: true }
-        })
+        prisma.drivingSchool.groupBy({ by: ["moderationStatus"], _count: { _all: true } })
       ]);
       const counts = { ALL: 0, PENDING: 0, APPROVED: 0, REJECTED: 0 };
       for (const group of groups) {

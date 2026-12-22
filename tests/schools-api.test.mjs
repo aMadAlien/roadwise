@@ -70,18 +70,14 @@ test("public school search exposes only approved published schools", async () =>
 
 test("school moderation lists all statuses with counts, sorting and pagination and can reapprove rejected schools", async () => {
   const calls = [];
-  let countQuery;
   const prisma = {
     drivingSchool: {
       findMany: async (query) => { calls.push(query); return []; },
-      groupBy: async (query) => {
-        countQuery = query;
-        return [
-          { moderationStatus: "PENDING", _count: { _all: 3 } },
-          { moderationStatus: "APPROVED", _count: { _all: 21 } },
-          { moderationStatus: "REJECTED", _count: { _all: 2 } }
-        ];
-      },
+      groupBy: async () => [
+        { moderationStatus: "PENDING", _count: { _all: 3 } },
+        { moderationStatus: "APPROVED", _count: { _all: 21 } },
+        { moderationStatus: "REJECTED", _count: { _all: 2 } }
+      ],
       updateMany: async (query) => { calls.push(query); return { count: 1 }; }
     }
   };
@@ -89,8 +85,7 @@ test("school moderation lists all statuses with counts, sorting and pagination a
   const all = {};
   await handleSchools({ method: "GET", url: "/api/admin/schools?status=ALL&page=2&sort=practice-price-desc", headers }, all, config(prisma));
   assert.equal(all.status, 200);
-  assert.deepEqual(calls[0].where, { publicationStatus: { not: "DRAFT" } });
-  assert.deepEqual(countQuery.where, { publicationStatus: { not: "DRAFT" } });
+  assert.deepEqual(calls[0].where, {});
   assert.deepEqual(calls[0].orderBy, [{ practicePrice: "desc" }, { id: "desc" }]);
   assert.equal(calls[0].skip, 20);
   assert.equal(calls[0].take, 20);
@@ -99,7 +94,7 @@ test("school moderation lists all statuses with counts, sorting and pagination a
 
   const rejected = {};
   await handleSchools({ method: "GET", url: "/api/admin/schools?status=REJECTED&page=1&sort=name-asc", headers }, rejected, config(prisma));
-  assert.deepEqual(calls[1].where, { publicationStatus: { not: "DRAFT" }, moderationStatus: "REJECTED" });
+  assert.deepEqual(calls[1].where, { moderationStatus: "REJECTED" });
   assert.deepEqual(calls[1].orderBy, [{ name: "asc" }, { id: "asc" }]);
 
   const reapproved = {};

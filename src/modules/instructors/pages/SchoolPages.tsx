@@ -157,7 +157,7 @@ export function MySchools() {
       {error && <p role="alert">{error}</p>}
       <div className="flex flex-col gap-3 mb-5">
         {schools.map((school) => <article className="ins-admin-card" key={school.id}>
-          <h2>{school.name || statusLabel("DRAFT")}</h2><p>{school.publicationStatus === "DRAFT" ? "Статус: Чернетка" : `Модерація: ${statusLabel(school.moderationStatus || "")} · Публікація: ${statusLabel(school.publicationStatus || "")}`}</p>
+          <h2>{school.name || statusLabel("DRAFT")}</h2><p>Модерація: {statusLabel(school.moderationStatus || "")} · Публікація: {statusLabel(school.publicationStatus || "")}</p>
           {school.moderationNote && <p className="ins-form-notice" role="note"><strong>Коментар модератора:</strong> {school.moderationNote}</p>}
           <a className="ins-button ins-button--outline" href={instructorPath(`/instructors/schools/edit/${school.id}`)}>Редагувати</a>
         </article>)}
@@ -233,7 +233,7 @@ export function SchoolEditor({ id }: { id?: string }) {
   if (loading) return <main className="ins-main ins-content" role="status">Завантажуємо анкету…</main>;
   if (id && !school) return <main className="ins-main ins-content" role="alert">{error || "Анкету не знайдено."}</main>;
   return <main className="ins-main ins-content"><h1>{school ? "Редагувати автошколу" : "Додати автошколу"}</h1>
-    <form className="ins-register-form" onSubmit={(event: FormEvent) => { event.preventDefault(); void save("draft"); }}>
+    <form className="ins-register-form" onSubmit={(event: FormEvent) => { event.preventDefault(); void save("submit"); }}>
       <section className="ins-form-section"><h2>1. Основна інформація</h2><div className="ins-form-grid">
         <label className="ins-field">Назва<input maxLength={120} value={form.name} onChange={(e) => set("name", e.target.value)} /></label>
         <label className="ins-field">Місто<input maxLength={80} value={form.city} onChange={(e) => set("city", e.target.value)} /></label>
@@ -278,13 +278,12 @@ export function SchoolEditor({ id }: { id?: string }) {
         <p><strong>{form.name || "Назва автошколи"}</strong> · {form.city || "Місто"} · {form.address || "Адреса"}</p>
         <p>{form.shortDescription}</p><p>Категорії: {form.categories.join(", ") || "не обрано"} · {formatLabels[form.theoryFormat] || "Формат не обрано"}</p>
         <p>Обов’язкові: назва, місто, адреса, телефон, категорії та формат навчання.</p>
-        {school && <p>{school.publicationStatus === "DRAFT" ? "Статус: Чернетка" : `Модерація: ${statusLabel(school.moderationStatus || "")} · Публікація: ${statusLabel(school.publicationStatus || "")}`}</p>}
+        {school && <p>Модерація: {statusLabel(school.moderationStatus || "")} · Публікація: {statusLabel(school.publicationStatus || "")}</p>}
         {school?.moderationNote && <p className="ins-form-notice" role="note"><strong>Коментар модератора:</strong> {school.moderationNote}</p>}
         {error && <p className="ins-form-error" role="alert">{error}</p>}
         {notice && <p className="ins-form-notice" role="status">{notice}</p>}
-        <button className="ins-button ins-button--primary mt-4" type="submit" disabled={busy}>{school && school.publicationStatus !== "DRAFT" ? "Зберегти зміни" : "Зберегти чернетку"}</button>{" "}
-        {(!school || school.publicationStatus === "DRAFT" || school.moderationStatus === "REJECTED") &&
-          <button className="ins-button ins-button--outline" type="button" disabled={busy} onClick={() => void save("submit")}>Надіслати на модерацію</button>}{" "}
+        <button className="ins-button ins-button--primary mt-4" type="submit" disabled={busy}>Зберегти та надіслати</button>{" "}
+        <button className="ins-button ins-button--outline" type="button" disabled={busy} onClick={() => void save("draft")}>Зберегти чернетку</button>{" "}
         {school?.moderationStatus === "APPROVED" && <button className="ins-button ins-button--outline" type="button" disabled={busy} onClick={() => void save(school.publicationStatus === "PUBLISHED" ? "hide" : "publish")}>{school.publicationStatus === "PUBLISHED" ? "Приховати" : "Опублікувати"}</button>}
       </section>
     </form>
