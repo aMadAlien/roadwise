@@ -7,7 +7,7 @@ export type InstructorDropdownOption<T extends string> = {
 };
 
 type Props<T extends string> = {
-  label: string;
+  label?: string;
   placeholder: string;
   options: readonly InstructorDropdownOption<T>[];
   value: T | "";
@@ -135,7 +135,7 @@ export function InstructorDropdown<T extends string>({
 
   return (
     <div ref={rootRef} className={`ins-field ins-dropdown-field ${className}${open ? " is-open" : ""}${invalid ? " is-invalid" : ""}`}>
-      <label id={`${id}-label`} htmlFor={`${id}-trigger`}>{label}</label>
+      {label ? <label id={`${id}-label`} htmlFor={`${id}-trigger`}>{label}</label> : null}
       <button
         ref={triggerRef}
         id={`${id}-trigger`}

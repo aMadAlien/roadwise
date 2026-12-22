@@ -52,7 +52,7 @@ const emptySchool: SchoolData = {
   website: "", socialUrls: [], categories: [], theoryFormat: "", theoryPrice: null, practicePrice: null,
   duration: "", transmissions: [], individualSchedule: false
 };
-const formatLabels: Record<string, string> = { ONLINE: "Онлайн", OFFLINE: "Офлайн", MIXED: "Змішаний" };
+const formatLabels: Record<string, string> = { ONLINE: "Онлайн", OFFLINE: "Очна", MIXED: "Змішаний" };
 const options = ["A", "B", "C", "D", "BE"];
 const formatOptions: InstructorDropdownOption<string>[] = Object.entries(formatLabels).map(([value, label]) => ({ value, label }));
 const schoolCatalogSortOptions: InstructorDropdownOption<SchoolSort>[] = [
@@ -110,6 +110,8 @@ export function SchoolCatalog() {
   const [loading, setLoading] = useState(true);
   const searchRef = useRef<HTMLInputElement>(null);
   const resultsRef = useRef<HTMLElement>(null);
+
+  const { session } = useInstructorAuth();
 
   useEffect(() => {
     const controller = new AbortController();
@@ -201,9 +203,14 @@ export function SchoolCatalog() {
       <div className="ins-school-hero-copy">
         <div className="ins-school-hero-top">
           <button className="ins-school-eyebrow" type="button" onClick={() => searchRef.current?.focus()}>
-            <span aria-hidden="true">⌖</span> Знайдіть автошколу поруч
+            <svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24"><title>location</title><path fill="currentColor" d="M19 9A7 7 0 1 0 5 9c0 1.387.409 2.677 1.105 3.765h-.008L12 22l5.903-9.235h-.007A6.97 6.97 0 0 0 19 9m-7 3a3 3 0 1 1 0-6a3 3 0 0 1 0 6" /></svg>
+            Знайдіть автошколу поруч
           </button>
-          <a className="ins-school-my-link" href={instructorPath("/instructors/schools/mine")}>Мої автошколи <span aria-hidden="true">↗</span></a>
+          {
+            session?.authenticated ?
+              <a className="ins-school-my-link" href={instructorPath("/instructors/schools/mine")}>Мої автошколи <span aria-hidden="true">↗</span></a>
+              : null
+          }
         </div>
         <h1>Автошколи <span>України</span></h1>
         <p>Обирайте серед перевірених автошкіл, порівнюйте умови та починайте свій шлях до водійського посвідчення.</p>
@@ -215,14 +222,15 @@ export function SchoolCatalog() {
           <input ref={searchRef} value={filters.search} onChange={(event) => updateFilters({ search: event.target.value })}
             placeholder="Пошук за назвою або містом…" />
         </label>
-        <InstructorDropdown label="Місто" placeholder="Усі міста"
+        <InstructorDropdown placeholder="Усі міста"
           options={cities.map((city) => ({ value: city, label: city }))} value={filters.city}
           onChange={(value) => updateFilters({ city: value })} />
-        <InstructorDropdown label="Категорія" placeholder="Усі категорії"
+        <InstructorDropdown placeholder="Усі категорії"
           options={options.map((category) => ({ value: category, label: category }))} value={filters.category}
           onChange={(value) => updateFilters({ category: value, categories: [] })} />
-        <button className="ins-button ins-button--primary ins-school-filter-toggle" type="button" onClick={openFilters}>
-          <span aria-hidden="true">☷</span> Фільтри
+        <button className="ins-button ins-button--primary ins-school-filter-toggle min-md:hidden" type="button" onClick={openFilters}>
+          <svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24"><g fill="currentColor"><path d="M22 7.25H16C15.59 7.25 15.25 6.91 15.25 6.5C15.25 6.09 15.59 5.75 16 5.75H22C22.41 5.75 22.75 6.09 22.75 6.5C22.75 6.91 22.41 7.25 22 7.25Z" /><path d="M6 7.25H2C1.59 7.25 1.25 6.91 1.25 6.5C1.25 6.09 1.59 5.75 2 5.75H6C6.41 5.75 6.75 6.09 6.75 6.5C6.75 6.91 6.41 7.25 6 7.25Z" /><path d="M10 10.75C7.66 10.75 5.75 8.84 5.75 6.5C5.75 4.16 7.66 2.25 10 2.25C12.34 2.25 14.25 4.16 14.25 6.5C14.25 8.84 12.34 10.75 10 10.75ZM10 3.75C8.48 3.75 7.25 4.98 7.25 6.5C7.25 8.02 8.48 9.25 10 9.25C11.52 9.25 12.75 8.02 12.75 6.5C12.75 4.98 11.52 3.75 10 3.75Z" /><path d="M22 18.25H18C17.59 18.25 17.25 17.91 17.25 17.5C17.25 17.09 17.59 16.75 18 16.75H22C22.41 16.75 22.75 17.09 22.75 17.5C22.75 17.91 22.41 18.25 22 18.25Z" /><path d="M8 18.25H2C1.59 18.25 1.25 17.91 1.25 17.5C1.25 17.09 1.59 16.75 2 16.75H8C8.41 16.75 8.75 17.09 8.75 17.5C8.75 17.91 8.41 18.25 8 18.25Z" /><path d="M14 21.75C11.66 21.75 9.75 19.84 9.75 17.5C9.75 15.16 11.66 13.25 14 13.25C16.34 13.25 18.25 15.16 18.25 17.5C18.25 19.84 16.34 21.75 14 21.75ZM14 14.75C12.48 14.75 11.25 15.98 11.25 17.5C11.25 19.02 12.48 20.25 14 20.25C15.52 20.25 16.75 19.02 16.75 17.5C16.75 15.98 15.52 14.75 14 14.75Z" /></g></svg>
+          Фільтри
         </button>
       </div>
     </section>
@@ -231,7 +239,9 @@ export function SchoolCatalog() {
       {filterOpen && <button className="ins-filter-scrim ins-school-filter-scrim" type="button" aria-label="Закрити фільтри" onClick={() => setFilterOpen(false)} />}
       <form id="school-filters" className={`ins-filters ins-school-filters${filterOpen ? " is-open" : ""}`} onSubmit={submitFilters}>
         <div className="ins-filters-heading">
-          <div><p className="ins-eyebrow">Пошук</p><h3>Фільтри</h3></div>
+          <div><p className="ins-eyebrow">Пошук</p><h3 className="flex items-center gap-1">
+            <svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24"><path fill="#9cdbb0" d="M11 20q-.425 0-.712-.288T10 19v-6L4.2 5.6q-.375-.5-.112-1.05T5 4h14q.65 0 .913.55T19.8 5.6L14 13v6q0 .425-.288.713T13 20z" /></svg>
+            Фільтри</h3></div>
           <button className="ins-icon-button ins-filter-close" type="button" aria-label="Закрити фільтри" onClick={() => setFilterOpen(false)}>×</button>
         </div>
         <InstructorDropdown label="Місто" placeholder="Усі міста"
@@ -273,7 +283,7 @@ export function SchoolCatalog() {
         <div className="ins-school-list-heading">
           <div>
             <p className="ins-school-count">{loading ? "Завантажуємо автошколи…" : `Знайдено: ${filteredSchools.length} ${filteredSchools.length === 1 ? "автошкола" : filteredSchools.length >= 2 && filteredSchools.length <= 4 ? "автошколи" : "автошкіл"}`}</p>
-            <h2 id="ins-school-results-title">Оберіть свою автошколу</h2>
+            {/* <h2 id="ins-school-results-title">Оберіть свою автошколу</h2> */}
           </div>
           <InstructorDropdown label="Сортувати" placeholder="Спочатку нові" options={schoolCatalogSortOptions}
             value={sort} onChange={(value) => { if (isSchoolSort(value)) { setSort(value); setPage(1); } }} allowEmpty={false} />
@@ -296,16 +306,30 @@ export function SchoolCatalog() {
                           </svg>
                           <span>{school.categories.join(" · ")}</span><b>ROADWISE</b>
                         </div>}
-                      <span className="ins-school-badge"><span aria-hidden="true">✦</span> Перевірена</span>
+                      {/* <span className="ins-school-badge"><span aria-hidden="true">✦</span> Перевірена</span> */}
                     </a>
                     <div className="ins-card-body ins-school-card-body">
                       <h3 className="ins-card-title"><a href={profileUrl}>{school.name}</a></h3>
-                      <p className="ins-school-location"><span aria-hidden="true">⌖</span>{school.city}{school.address ? ` · ${school.address}` : ""}</p>
+                      <p className="ins-school-location flex gap-2">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="14px" height="14px" viewBox="0 0 24 24"><title>location</title><path fill="currentColor" d="M19 9A7 7 0 1 0 5 9c0 1.387.409 2.677 1.105 3.765h-.008L12 22l5.903-9.235h-.007A6.97 6.97 0 0 0 19 9m-7 3a3 3 0 1 1 0-6a3 3 0 0 1 0 6" /></svg>
+                        {school.city}{school.address ? ` · ${school.address}` : ""}</p>
                       {school.shortDescription && <p className="ins-school-description">{school.shortDescription}</p>}
-                      <div className="ins-school-tags">{school.categories.map((category) => <span key={category}>{category}</span>)}</div>
+                      {/* <div className="ins-school-tags">{school.categories.map((category) => <span key={category}>{category}</span>)}</div> */}
                       <ul className="ins-school-details">
-                        <li><span aria-hidden="true">▣</span> {school.theoryFormat ? formatLabels[school.theoryFormat] : "Формат за запитом"}</li>
-                        <li><span aria-hidden="true">◷</span> Теорія: {formatPrice(school.theoryPrice)}</li>
+                        <li className="flex gap-2">
+                          <svg xmlns="http://www.w3.org/2000/svg" width="14px" height="14px" viewBox="0 0 24 24"><title>car-3-fill</title><path fill="currentColor" d="M20.438 9H21.6c.1.011.152.016.236.077c.112.082.149.192.164.323c.068.606-.03 1.045-.63 1.257c.403.977.559 1.729.457 2.79l-.725 5.801a2 2 0 0 1-.185.625c-.72 1.487-2.936 1.51-3.694.046c-.154-.299-.196-.589-.223-.919H7c-.027.33-.069.62-.223.919c-.758 1.464-2.974 1.441-3.694-.046a2 2 0 0 1-.185-.625l-.725-5.801c-.102-1.061.054-1.813.457-2.79c-.6-.212-.698-.65-.63-1.257c.015-.131.052-.241.164-.323c.084-.061.136-.066.236-.077h1.163c.664-1.162 1.29-2.348 1.993-3.488c.211-.343.454-.643.775-.889c.534-.411 1.163-.601 1.83-.623h7.678c1.103.037 2.026.572 2.605 1.512c.703 1.14 1.329 2.326 1.994 3.488m-2.03 4.846l-.145.052l-2.743 1.481c-.194.131-.282.363-.144.574c.084.128.203.169.35.178l2.314-.093c.226-.022.427-.085.603-.233c.234-.197.34-.467.357-.766v-.701c-.024-.301-.271-.557-.592-.492m-13.101.031c-.195.087-.29.253-.307.461v.701c.017.299.123.569.357.766c.176.148.377.211.603.233l2.314.093c.147-.009.266-.05.35-.178c.138-.211.05-.443-.144-.574l-2.743-1.481c-.139-.061-.284-.086-.43-.021M8.161 6q-.563.03-.869.504l-1.714 3c-.257.513-.099 1.152.447 1.404c.151.07.255.083.421.092h11.108c.43-.023.806-.261.948-.682c.095-.28.05-.554-.08-.814l-1.714-3A1.05 1.05 0 0 0 15.839 6Z" /></svg>
+                          Категорія: {school.categories ? school.categories.join(" · ") : "Категорія за запитом"}</li>
+                        <li className="flex gap-2">
+                          <svg xmlns="http://www.w3.org/2000/svg" width="14px" height="14px" viewBox="0 0 24 24"><title>baseline-laptop</title><path fill="currentColor" d="M20 18c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2H4c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2H0v2h24v-2zM4 6h16v10H4z" /></svg>
+                          Формат теорії: {school.theoryFormat ? formatLabels[school.theoryFormat] : "Формат за запитом"}</li>
+                        <li className="flex gap-2">
+                          <svg xmlns="http://www.w3.org/2000/svg" width="14px" height="14px" viewBox="0 0 24 24"><title>setting-1-filled</title><path fill="currentColor" d="M14.82 1H9.18l-.647 3.237a8.5 8.5 0 0 0-1.52.88l-3.13-1.059l-2.819 4.884l2.481 2.18a8.6 8.6 0 0 0 0 1.756l-2.481 2.18l2.82 4.884l3.129-1.058c.472.342.98.638 1.52.879L9.18 23h5.64l.647-3.237a8.5 8.5 0 0 0 1.52-.88l3.13 1.059l2.82-4.884l-2.482-2.18a8.6 8.6 0 0 0 0-1.756l2.481-2.18l-2.82-4.884l-3.128 1.058a8.5 8.5 0 0 0-1.52-.879zM12 16a4 4 0 1 1 0-8a4 4 0 0 1 0 8" /></svg>                          Тип КПП: {school.transmissions}</li>
+                        {
+                          school.individualSchedule &&
+                          <li className="flex gap-2">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="14px" height="14px" viewBox="0 0 24 24"><title>lightning-solid</title><path fill="currentColor" d="M14.604 2.76a20.5 20.5 0 0 0-4.637 0l-1.595.182a.5.5 0 0 0-.441.453l-.123 1.382a39.5 39.5 0 0 0 0 6.983l.123 1.382a.5.5 0 0 0 .498.456H10.5V21a.5.5 0 0 0 .89.312l.391-.49a35.5 35.5 0 0 0 5.497-9.676l.19-.507A.5.5 0 0 0 17 9.963h-2.713l2.325-6.352a.5.5 0 0 0-.413-.669z" /></svg>                          Індивідуальний графік</li>
+                        }
+
                         {school.practicePrice !== null && <li><span aria-hidden="true">↗</span> Практика: {formatPrice(school.practicePrice)}</li>}
                       </ul>
                       <a className="ins-button ins-button--primary ins-school-details-link" href={profileUrl}>Детальніше <span aria-hidden="true">→</span></a>
